@@ -1,4 +1,4 @@
-# KP26 Shrink v1.1.0 — Release notes (prepared 2026-12-24)
+# KP26 Shrink v1.1.0 — Release notes (published 2026-12-24)
 
 Author: Keyur Shaileshkumar Patel · KP26 Research Lab (independent) ·
 ORCID https://orcid.org/0009-0008-5261-043X
@@ -6,8 +6,9 @@ Conducted independently; not an official Brunel University London project.
 
 **OSF registration:** https://osf.io/sbda3/overview (approved 2026-12-24,
 public; DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3)).
-Repository public and Zenodo-connected by the author, so publishing
-this GitHub Release archives it on Zenodo.
+Repository public; this GitHub Release is archived on Zenodo:
+[10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) (record https://zenodo.org/records/25616748; concept DOI
+[10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747) for all versions).
 
 ## What this is
 Verifiable adaptive storage & reconstruction: exact, perceptual and
@@ -32,7 +33,7 @@ Shrink comes from codecs/recipes; KP26 is the seal/gate/verify wrapper.
 App video PSNR is not measured in-app (declared, never claimed).
 Exact mode is bit-identical and hash-proven; Smart/Max are perceptual.
 
-## Release assets to attach
+## Release assets attached
 | File | Bytes | SHA-256 |
 |---|---:|---|
 | `KP26-Shrink-OS.apk` | 41,516 | `fb2f48221ea35a8aedcbee757102b32f671b8bca4e6dd3ff783515b8fd47430d` |

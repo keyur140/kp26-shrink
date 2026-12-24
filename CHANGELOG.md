@@ -4,9 +4,10 @@
 - Both PDFs uploaded to OSF Storage and verified listed:
   `OSF_Registration_KP26_Shrink.pdf`,
   `KP26_Shrink_Report_2026-12-24.pdf`.
-- Repository made public; author connected it to Zenodo. First
-  GitHub Release v1.1.0 (APK versionCode 13 + PDFs) follows this
-  DOI logging so Zenodo archives that exact release.
+- Repository made public; author connected it to Zenodo. GitHub
+  Release v1.1.0 (APK versionCode 13 + PDFs) published and archived
+  on Zenodo: [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) (record https://zenodo.org/records/25616748;
+  concept DOI [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747)).
 - References added (KP26 Method/kp26kit foundation, ORCID, standards,
   codecs, prior art) in `docs/REFERENCES.md`, README, CITATION.cff
   and report PDF. 44/44 tests.

@@ -4,11 +4,11 @@
 
 Author: Keyur Shaileshkumar Patel · ORCID [0009-0008-5261-043X](https://orcid.org/0009-0008-5261-043X) · GitHub [@keyur140](https://github.com/keyur140)
 
-Status: research prototype — engine v0.5.0-intelligent + kp26store, **KP26 Shrink OS app v1.1.0** (2026-12-24). **OSF registration approved 2026-12-24:** [https://osf.io/sbda3/overview](https://osf.io/sbda3/overview) — DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3). Repository is public and connected to Zenodo by the author; first GitHub Release v1.1.0 follows this DOI logging so Zenodo can archive it.
+Status: research prototype — engine v0.5.0-intelligent + kp26store, **KP26 Shrink OS app v1.1.0** (2026-12-24). **OSF registration approved 2026-12-24:** [https://osf.io/sbda3/overview](https://osf.io/sbda3/overview) — DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3). **Release v1.1.0 published** and archived on Zenodo: [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) (record [https://zenodo.org/records/25616748](https://zenodo.org/records/25616748); concept DOI [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747) for all versions).
 
 ![KP26 Shrink banner](assets/banner.svg)
 
-![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-44%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-research%20prototype-orange) ![Licence](https://img.shields.io/badge/licence-AGPL--3.0--only-blue) ![App](https://img.shields.io/badge/app-v1.1.0-purple) [![OSF DOI](https://img.shields.io/badge/OSF%20DOI-10.17605%2FOSF.IO%2FSBDA3-teal)](https://doi.org/10.17605/OSF.IO/SBDA3)
+![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-44%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-research%20prototype-orange) ![Licence](https://img.shields.io/badge/licence-AGPL--3.0--only-blue) ![App](https://img.shields.io/badge/app-v1.1.0-purple) [![OSF DOI](https://img.shields.io/badge/OSF%20DOI-10.17605%2FOSF.IO%2FSBDA3-teal)](https://doi.org/10.17605/OSF.IO/SBDA3) [![Zenodo DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25616748.svg)](https://doi.org/10.5281/zenodo.25616748)
 
 ## At a glance
 
@@ -26,8 +26,9 @@ Status: research prototype — engine v0.5.0-intelligent + kp26store, **KP26 Shr
 | **Store** | `kp26store.py`: content-defined chunking, dedup, incremental, parity repair, digital twin |
 | **Results** | [docs/RESULTS_2026-12-24.md](docs/RESULTS_2026-12-24.md) · [Report PDF](docs/KP26_Shrink_Report_2026-12-24.pdf) |
 | **OSF registration** | [https://osf.io/sbda3/overview](https://osf.io/sbda3/overview) — approved 2026-12-24, **DOI [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3)** · pack: [docs/OSF_REGISTRATION_PACK.md](docs/OSF_REGISTRATION_PACK.md) · [PDF](docs/OSF_Registration_KP26_Shrink.pdf) (both PDFs uploaded to OSF Storage) |
+| **Zenodo archive** | v1.1.0 [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) · concept [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747) · [record](https://zenodo.org/records/25616748) |
 | **App** | **KP26 Shrink OS** (`app/`, hosted copy in `docs/` for GitHub Pages): installable PWA library — add photos/videos/files, sealed on-device, browse/search/preview, open any .kp26 with seal verification |
-| **Wiki** | [GitHub Wiki](https://github.com/keyur140/kp26-shrink/wiki) · [docs/wiki](docs/wiki/Home.md) — contracts, format, app, benchmarks, security, roadmap |
+| **Wiki** | [docs/wiki](docs/wiki/Home.md) — contracts, format, app, benchmarks, security, roadmap |
 
 ![Architecture](assets/architecture.svg)
 
@@ -168,17 +169,15 @@ manifests and truncated containers. v1 containers still verify/unpack.
 
 ## Downloads
 
-**No GitHub Release exists yet** and no APK is published for download
-at this stage. OSF registration is approved (DOI [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3),
-above); the repository is public and Zenodo-connected by the author.
-A signed APK Release (v1.1.0, versionCode 13) with the report and OSF
-PDFs is prepared as the first release now that the OSF DOI is logged
-here, so Zenodo archives that exact release. Until then, build
-from source (below) or use the PWA / Python engine from a clone.
+**Release v1.1.0 is published** (APK versionCode 13 + report and OSF
+PDFs): https://github.com/keyur140/kp26-shrink/releases/tag/v1.1.0 —
+archived on Zenodo as [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) (concept DOI
+[10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747)). OSF registration is approved
+(DOI [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3), above).
 
 | Platform | Get it |
 |---|---|
-| **Android phone** | No Release APK yet (see above). Build `KP26-Shrink-OS.apk` from source with `android/build-apk.sh`; signing password is supplied via the `KP26_KEYSTORE_PASSWORD` environment variable, never committed |
+| **Android phone** | Release APK: https://github.com/keyur140/kp26-shrink/releases/tag/v1.1.0 — or build `KP26-Shrink-OS.apk` from source with `android/build-apk.sh`; signing password is supplied via the `KP26_KEYSTORE_PASSWORD` environment variable, never committed |
 | **Any browser / iPhone / desktop** | KP26 Shrink OS PWA in `app/` (hosted copy in `docs/` for GitHub Pages) — installable, offline |
 | **Python (Windows/macOS/Linux)** | clone this repo: `kp26shrink.py`, `kp26verify.py`, `kp26store.py` |
 | **Rebuild the APK** | `KP26_KEYSTORE_PASSWORD=... android/build-apk.sh` (aapt2 + javac + d8, no Gradle) |
@@ -215,6 +214,8 @@ WebP, Android MediaCodec, PSNR/SSIM, acknowledged prior art
 (restic/Borg/IPFS/BagIt/OCFL/Nix) and the AGPL-3.0 / CC BY-NC-ND 4.0
 licences. OSF registration: https://osf.io/sbda3/overview (approved 2026-12-24; DOI
 [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3)).
+Zenodo software archive v1.1.0: [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748)
+(concept DOI [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747)).
 
 ## Author
 

@@ -7,9 +7,9 @@ Documents licence: CC BY-NC-ND 4.0 (`LICENSE-DOCS.md`).
 
 Only verified links are listed. OSF registration approved 2026-12-24:
 https://osf.io/sbda3/overview — DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3).
-That is the OSF registration DOI for KP26 Shrink; no separate Zenodo
-software DOI is claimed until Zenodo issues one;
-when issued it will be added here, in `README.md` and in `CITATION.cff`.
+That is the OSF registration DOI. The Zenodo software DOI for
+release v1.1.0 is [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) (record https://zenodo.org/records/25616748;
+concept DOI [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747) for all versions).
 
 ## Foundation: KP26 Method / kp26kit
 
@@ -28,6 +28,9 @@ for this project's preservation contracts, sealing and verification design.
   https://osf.io/sbda3/overview — DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3)
 - Open Science Framework (OSF), preregistration and project hosting —
   https://osf.io (author profile: https://osf.io/user/e2k6f)
+- KP26 Shrink v1.1.0, Zenodo software archive —
+  https://zenodo.org/records/25616748 — DOI: [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748)
+  (concept DOI [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747))
 - Zenodo, research software archiving and DOIs for GitHub releases —
   https://zenodo.org
 - GitHub, source hosting — https://github.com/keyur140/kp26-shrink

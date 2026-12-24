@@ -13,3 +13,4 @@ keywords = ["compression","preservation","verification","reproducibility","kp26"
 [project.urls]
 Homepage = "https://github.com/keyur140/kp26-shrink"
 OSF = "https://doi.org/10.17605/OSF.IO/SBDA3"
+Zenodo = "https://doi.org/10.5281/zenodo.25616748"

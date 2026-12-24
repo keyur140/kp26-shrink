@@ -1,1 +1,44 @@
-{"title":"KP26 Shrink: Verifiable Adaptive Storage and Reconstruction Engine","upload_type":"software","description":"Preservation-contract storage: exact, perceptual and regenerative modes, measured quality gates, SHA-256/Merkle-sealed .kp26 containers, independent verifier, chunk store with parity repair, KP26 Shrink OS app v1.1.0. OSF preregistration DOI 10.17605/OSF.IO/SBDA3.","creators":[{"name":"Patel, Keyur Shaileshkumar","orcid":"0009-0008-5261-043X","affiliation":"KP26 Research Lab (independent); MSc Artificial Intelligence, Brunel University London"}],"keywords":["KP26","compression","preservation","verification","reproducibility","Merkle tree","SHA-256"],"license":"AGPL-3.0-only","related_identifiers":[{"identifier":"10.17605/OSF.IO/SBDA3","relation":"isSupplementTo","scheme":"doi"},{"identifier":"https://github.com/keyur140/kp26-method","relation":"references","scheme":"url"}]}
+{
+  "title": "KP26 Shrink: Verifiable Adaptive Storage and Reconstruction Engine",
+  "upload_type": "software",
+  "description": "Preservation-contract storage: exact, perceptual and regenerative modes, measured quality gates, SHA-256/Merkle-sealed .kp26 containers, independent verifier, chunk store with parity repair, KP26 Shrink OS app v1.1.0. OSF preregistration DOI 10.17605/OSF.IO/SBDA3. v1.1.0 archived as 10.5281/zenodo.25616748 (concept 10.5281/zenodo.25616747).",
+  "creators": [
+    {
+      "name": "Patel, Keyur Shaileshkumar",
+      "orcid": "0009-0008-5261-043X",
+      "affiliation": "KP26 Research Lab (independent); MSc Artificial Intelligence, Brunel University London"
+    }
+  ],
+  "keywords": [
+    "KP26",
+    "compression",
+    "preservation",
+    "verification",
+    "reproducibility",
+    "Merkle tree",
+    "SHA-256"
+  ],
+  "license": "AGPL-3.0-only",
+  "related_identifiers": [
+    {
+      "identifier": "10.17605/OSF.IO/SBDA3",
+      "relation": "isSupplementTo",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "https://github.com/keyur140/kp26-method",
+      "relation": "references",
+      "scheme": "url"
+    },
+    {
+      "identifier": "10.5281/zenodo.25616748",
+      "relation": "isIdenticalTo",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.25616747",
+      "relation": "isVersionOf",
+      "scheme": "doi"
+    }
+  ]
+}

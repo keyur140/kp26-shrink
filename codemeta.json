@@ -1,1 +1,40 @@
-{"@context":"https://doi.org/10.5063/schema/codemeta-2.0","@type":"SoftwareSourceCode","name":"KP26 Shrink","description":"Verifiable adaptive storage and reconstruction engine: exact, perceptual and regenerative preservation with measured quality gates and Merkle-sealed .kp26 containers.","codeRepository":"https://github.com/keyur140/kp26-shrink","license":"https://spdx.org/licenses/AGPL-3.0-only.html","version":"1.1.0","datePublished":"2026-12-24","author":{"@type":"Person","givenName":"Keyur Shaileshkumar","familyName":"Patel","@id":"https://orcid.org/0009-0008-5261-043X","affiliation":"KP26 Research Lab (independent)"},"keywords":["compression","preservation","verification","reproducibility","kp26"],"programmingLanguage":["Python","JavaScript","Java"],"runtimePlatform":"Python 3.12","relatedLink":["https://doi.org/10.17605/OSF.IO/SBDA3","https://github.com/keyur140/kp26-method"]}
+{
+  "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
+  "@type": "SoftwareSourceCode",
+  "name": "KP26 Shrink",
+  "description": "Verifiable adaptive storage and reconstruction engine: exact, perceptual and regenerative preservation with measured quality gates and Merkle-sealed .kp26 containers.",
+  "codeRepository": "https://github.com/keyur140/kp26-shrink",
+  "license": "https://spdx.org/licenses/AGPL-3.0-only.html",
+  "version": "1.1.0",
+  "datePublished": "2026-12-24",
+  "author": {
+    "@type": "Person",
+    "givenName": "Keyur Shaileshkumar",
+    "familyName": "Patel",
+    "@id": "https://orcid.org/0009-0008-5261-043X",
+    "affiliation": "KP26 Research Lab (independent)"
+  },
+  "keywords": [
+    "compression",
+    "preservation",
+    "verification",
+    "reproducibility",
+    "kp26"
+  ],
+  "programmingLanguage": [
+    "Python",
+    "JavaScript",
+    "Java"
+  ],
+  "runtimePlatform": "Python 3.12",
+  "relatedLink": [
+    "https://doi.org/10.17605/OSF.IO/SBDA3",
+    "https://github.com/keyur140/kp26-method",
+    "https://doi.org/10.5281/zenodo.25616748",
+    "https://doi.org/10.5281/zenodo.25616747"
+  ],
+  "identifier": "https://doi.org/10.5281/zenodo.25616748",
+  "sameAs": [
+    "https://zenodo.org/records/25616748"
+  ]
+}
