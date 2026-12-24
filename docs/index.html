@@ -76,6 +76,20 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:0 18px 30px;l
 background:var(--panel2);border:1px solid #ffffff2a;color:var(--text);
 padding:12px 20px;border-radius:999px;font-weight:700;display:none;z-index:20;
 max-width:92vw;text-align:center}
+
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);
+background:#0f2b26;color:#2ee6a8;border:1px solid #2ee6a8;border-radius:999px;
+padding:10px 18px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:60;
+max-width:92vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+#progress{position:fixed;left:16px;right:16px;bottom:24px;background:#101a33;
+border:1px solid #2a3a63;border-radius:16px;padding:12px 16px;display:none;z-index:60}
+#progressBar{height:8px;border-radius:99px;background:linear-gradient(90deg,#f5b942,#2ee6a8);
+width:0%;transition:width .2s}
+#progressText{display:block;margin-top:8px;color:#cfe0ff;font-size:13px}
+button:active{transform:scale(.97)}
+.card{transition:transform .15s,border-color .15s}
+.card:active{transform:scale(.98);border-color:#f5b942}
 </style>
 </head>
 <body>
@@ -283,6 +297,25 @@ async function openKp26(blob){
 
 /* ---------- UI ---------- */
 const $=id=>document.getElementById(id);
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');
+  if(navigator.vibrate)navigator.vibrate(30);
+  clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600);}
+function progress(pct,text){const box=$('progress');
+  if(pct===null){box.style.display='none';return;}
+  box.style.display='block';$('progressBar').style.width=pct+'%';
+  $('progressText').textContent=text;}
+async function saveToPhone(blob,name){
+  if(window.KP26Android&&window.KP26Android.saveFile){
+    const buf=new Uint8Array(await blob.arrayBuffer());let bin='';
+    for(let i=0;i<buf.length;i+=32768)
+      bin+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));
+    const ok=window.KP26Android.saveFile(name,blob.type||'application/octet-stream',btoa(bin));
+    toast(ok?('Saved to Downloads: '+name):'Save failed');
+    return ok;
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=name;a.click();toast('Downloading '+name);return true;
+}
 let items=[],filter="all",query="";
 const ICONS={image:"🖼️",video:"🎬",audio:"🎵",file:"📄"};
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";
