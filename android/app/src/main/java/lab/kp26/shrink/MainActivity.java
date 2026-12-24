@@ -15,6 +15,14 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.JavascriptInterface;
+import android.content.ContentValues;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.widget.Toast;
+import java.io.OutputStream;
 
 public class MainActivity extends Activity {
     private WebView webView;
@@ -45,6 +53,32 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        webView.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public boolean saveFile(String name, String mime, String base64) {
+                try {
+                    byte[] data = Base64.decode(base64, Base64.DEFAULT);
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                    values.put(MediaStore.Downloads.MIME_TYPE, mime);
+                    values.put(MediaStore.Downloads.RELATIVE_PATH,
+                            Environment.DIRECTORY_DOWNLOADS + "/KP26");
+                    Uri uri = getContentResolver().insert(
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri == null) return false;
+                    try (OutputStream out =
+                                 getContentResolver().openOutputStream(uri)) {
+                        out.write(data);
+                    }
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                            "Saved to Downloads/KP26: " + name,
+                            Toast.LENGTH_LONG).show());
+                    return true;
+                } catch (Exception e) {
+                    return false;
+                }
+            }
+        }, "KP26Android");
         setContentView(webView);
         webView.loadUrl("file:///android_asset/index.html");
     }
