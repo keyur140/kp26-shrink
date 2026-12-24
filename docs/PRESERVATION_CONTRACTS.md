@@ -1,5 +1,7 @@
 # Preservation Contracts & Roadmap v0.4 → v1.0
 
+Author: KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab · ORCID 0009-0008-5261-043X · CC BY-NC-ND 4.0 (see ../LICENSE-DOCS.md)
+
 Central idea: **every digital object gets a preservation contract**
 describing how it is stored, transformed, reconstructed, verified and
 trusted over time. The intelligence engine may recommend; the
