@@ -886,6 +886,12 @@ def main():
         p.add_argument("--mode", choices=["exact", "small", "tiny", "regenerative"],
                        default="small")
         p.add_argument("--profile", choices=list(PROFILES), default="smallest")
+        p.add_argument("--max-seconds", type=float,
+                       help="hard constraint: max encode seconds per candidate")
+        p.add_argument("--min-quality", type=float,
+                       help="hard constraint: minimum quality dB")
+        p.add_argument("--hardware", choices=list(HARDWARE_PROFILES),
+                       help="hardware profile (sets max-seconds budget)")
         if name == "pack": p.add_argument("-o", "--out")
     p = sub.add_parser("unpack"); p.add_argument("file"); p.add_argument("-o", "--out")
     p = sub.add_parser("info"); p.add_argument("file")
