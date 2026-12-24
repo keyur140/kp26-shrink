@@ -55,3 +55,6 @@
 ## 0.1.0 — 2026-12-24
 - First kp26shrink toolkit: pack/try/unpack/info, sealed .kp26
   containers, exact/small/tiny gates, bundles, atomic shrink test.
+
+## App v0.7.0 (2026-12-24)
+- Download wiring fix, .kp26 open-in-app, persistent storage.

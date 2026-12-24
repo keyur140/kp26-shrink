@@ -23,6 +23,11 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.widget.Toast;
 import java.io.OutputStream;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import android.webkit.WebResourceRequest;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 
 public class MainActivity extends Activity {
     private WebView webView;
@@ -80,7 +85,45 @@ public class MainActivity extends Activity {
             }
         }, "KP26Android");
         setContentView(webView);
+        webView.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                handleIntent(getIntent());
+            }
+        });
         webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent); setIntent(intent); handleIntent(intent);
+    }
+
+    private void handleIntent(Intent intent) {
+        if (intent == null) return;
+        Uri uri = null;
+        if (Intent.ACTION_VIEW.equals(intent.getAction())) uri = intent.getData();
+        else if (Intent.ACTION_SEND.equals(intent.getAction()))
+            uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (uri == null) return;
+        final Uri fileUri = uri;
+        new Thread(() -> {
+            try (InputStream in = getContentResolver().openInputStream(fileUri)) {
+                ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                byte[] chunk = new byte[65536]; int n;
+                while ((n = in.read(chunk)) > 0) buf.write(chunk, 0, n);
+                String b64 = Base64.encodeToString(buf.toByteArray(), Base64.NO_WRAP);
+                String name = "opened.kp26";
+                try (Cursor c = getContentResolver().query(fileUri,
+                        new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                    if (c != null && c.moveToFirst()) name = c.getString(0);
+                } catch (Exception ignored) {}
+                final String js = "window.openKp26FromNative&&openKp26FromNative('"
+                    + b64 + "','" + name.replace("'", "") + "')";
+                runOnUiThread(() -> webView.evaluateJavascript(js, null));
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    "KP26: could not open file", Toast.LENGTH_LONG).show());
+            }
+        }).start();
     }
 
     @Override

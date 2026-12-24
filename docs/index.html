@@ -199,6 +199,7 @@ function canonicalDeep(o){
 }
 
 /* ---------- library (IndexedDB, stays on device) ---------- */
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 const dbp=new Promise((res,rej)=>{
   const r=indexedDB.open("kp26-shrink-os",1);
   r.onupgradeneeded=()=>r.result.createObjectStore("items",{keyPath:"id"});
@@ -449,7 +450,7 @@ async function addFiles(fileList){
         await saveItem(manifest,container,opened.payload);
       }
       added++;
-    }catch(e){toast("Refused "+file.name+": "+e.message)}
+    }catch(e){toast("Could not hold "+file.name+": "+(e.name==="QuotaExceededError"?"phone storage quota — try Shrink mode":e.message))}
   }
   if(added)toast(added+" item(s) sealed into your library ✓");
   refresh();
@@ -507,9 +508,11 @@ async function showDetail(id){
   $("detail").classList.add("open");
   $("closeBtn").onclick=()=>{$("detail").classList.remove("open");
     URL.revokeObjectURL(url)};
-  $("dlPayload").onclick=()=>download(url,
+  $("dlPayload").onclick=()=>saveToPhone(
+    new Blob([opened.payload],{type:mime}),
     m.original_name.replace(/\.[^.]+$/,"")+"."+m.payload_ext);
-  $("dlKp26").onclick=()=>download(URL.createObjectURL(item.container),
+  $("dlKp26").onclick=async()=>saveToPhone(
+    item.container instanceof Blob?item.container:new Blob([item.container]),
     m.original_name.replace(/\.[^.]+$/,"")+".kp26");
   $("delBtn").onclick=async()=>{await dbDel(item.id);
     $("detail").classList.remove("open");toast("Removed");refresh()};
@@ -527,6 +530,7 @@ const drop=$("drop");
   e.preventDefault();drop.classList.add("over")}));
 ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{
   e.preventDefault();drop.classList.remove("over")}));
+window.openKp26FromNative=async(b64,name)=>{try{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);await addFiles([new File([u],name||"opened.kp26")]);toast("Opened "+(name||".kp26"))}catch(e){toast("Could not open: "+e.message)}};
 drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 refresh();
