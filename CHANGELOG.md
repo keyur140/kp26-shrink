@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0-trust — 2026-12-24
+- Independent verifier `kp26verify.py` (no shared code with packer).
+- Ed25519 signing (`keygen`/`sign`, OpenSSL), authenticity vs integrity.
+- Hostile-archive defence: traversal, symlinks, duplicates, entry/size/
+  ratio limits, recipe resource caps.
+- Formal container spec + preservation contracts (Levels 1-4, R0-R4).
+- Pareto frontier, content features, benchmark history database.
+- 30 tests.
+
 ## 0.3.0-universal — 2026-12-24
 - Segment-level quality gates (video/image/audio), A/V drift and
   resolution checks, VFR measurement fix.
