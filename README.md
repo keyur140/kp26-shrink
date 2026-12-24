@@ -1,0 +1,146 @@
+# KP26 Shrink
+
+**Verifiable adaptive storage & reconstruction engine** — KP26 Research Lab.
+
+Author: Keyur Shaileshkumar Patel · ORCID [0009-0008-5261-043X](https://orcid.org/0009-0008-5261-043X) · GitHub [@keyur140](https://github.com/keyur140)
+
+Status: private research prototype, v0.3.0-universal (2026-12-24). Not yet public.
+
+![KP26 Shrink banner](assets/banner.svg)
+
+![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-23%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-private%20prototype-orange)
+
+## At a glance
+
+| | |
+|---|---|
+| **Modes** | exact · small (30 dB) · tiny (24 dB) · regenerative |
+| **Profiles** | smallest · quality · fast · balanced |
+| **Media** | video (HEVC/AV1/H.264) · image (WebP/PNG/JPEG) · audio (FLAC/Opus/MP3) |
+| **Any file** | zstd · xz · lzma · bz2 · gzip · brotli · stored-raw |
+| **Gates** | average + worst-segment quality, A/V drift, resolution, hash |
+| **Container** | canonical manifest + payloads + integrity.json (Merkle root) |
+| **Guarantee** | payload never grows; failures recorded, never hidden |
+| **Tests** | 23 passing, incl. corruption, VFR, bundles, recipes |
+
+![Architecture](assets/architecture.svg)
+
+```mermaid
+flowchart LR
+    A[Any file] --> B[Sniff + analyse]
+    B --> C{Candidates}
+    C --> D[Gate: avg + segment + sync]
+    D -->|pass| E[Sealed .kp26 + Merkle]
+    D -->|fail| F[Recorded in manifest]
+    E --> G[Verify / unpack / regenerate]
+```
+
+## Benchmark v1
+
+![Benchmark chart](assets/benchmark-chart.svg)
+
+| Asset class | Example | Ratio | Quality |
+|---|---|---:|---|
+| Regenerative records | 20,000 JSON records from 52-byte recipe | **×15,897** | exact, hash-gated |
+| Structured text | repeated document | **×1,564** | exact |
+| Flat graphic | shapes on flat background | **×18.2** | exact |
+| Clean audio | sine tone | **×12.1** | 43.0 dB, segment ≥41.7 |
+| Code / JSON | source + records | ×8.7 / ×6.5 | exact |
+| Synthetic video | mandelbrot / testsrc | ×2.3 / ×1.4 | 33.5 / 37.9 dB |
+| Noisy photo | JPEG + noise | ×1.73 | 33.2 dB, segment ≥32.5 |
+| Random bytes | incompressible | ×1.0 | stored raw, honest floor |
+
+## Real-world test (author's own footage, 2026-12-24)
+
+| Input | Mode | Result | Quality |
+|---|---|---:|---|
+| Crowd video 22,014,970 B, 2320×1080 | small | **×4.17** HEVC CRF28 | 40.32 dB |
+| Same video | tiny | **×9.29** HEVC CRF34 | 37.37 dB |
+| Video + screenshot + audio bundle | tiny | **×9.13**, seal-verified unpack | gated |
+| Real photo | small | ×2.37 WebP | 41.1 dB |
+
+
+Pass it a photo, audio, video, document, dataset or any file — renamed or
+not, content is sniffed, not trusted by extension. It decides how the
+information should be preserved, shrinks it into a sealed `.kp26`
+container, and proves what can and cannot be recovered.
+
+**Preservation contract:** tell it what must survive — exactly,
+perceptually, or by regeneration — and it stores the minimum it can
+prove satisfies that contract, with the proof inside the file.
+
+## Use
+```bash
+python3 kp26shrink.py try    photo.jpg                 # every strategy, table, keep nothing
+python3 kp26shrink.py pack   photo.jpg                 # small mode, smallest profile
+python3 kp26shrink.py pack   song.wav --mode exact
+python3 kp26shrink.py pack   clip.mp4 --mode tiny --profile balanced
+python3 kp26shrink.py pack   records.recipe.json --mode regenerative
+python3 kp26shrink.py pack   folder/                   # one sealed bundle
+python3 kp26shrink.py verify archive.kp26              # integrity + Merkle + seals
+python3 kp26shrink.py unpack archive.kp26              # drives it back, verifies first
+python3 kp26shrink.py info   archive.kp26              # the sealed manifest
+python3 -m unittest discover -s tests -v                 # 23 tests
+python3 benchmark.py                                   # corpus v1 + RESULTS.md
+```
+
+## Modes (the preservation contract)
+- `exact` — lossless only; reconstruction must hash-match.
+- `small` — perceptual, 30 dB average floor **and** worst-segment floor
+  (24 dB), A/V drift ≤150 ms, resolution must match.
+- `tiny` — perceptual, 24 dB average / 18 dB segment floors.
+- `regenerative` — store a deterministic recipe (generator + seed +
+  parameters); unpack regenerates and hash-gates the output. Generators:
+  text-repeat, json-records, csv-series, gradient-image, sine-audio.
+
+Profiles (Pareto selection): `smallest` (default), `quality`, `fast`
+(least encode time), `balanced` (smallest within 3 dB of best quality).
+
+## How it decides
+Content sniffing (magic bytes → extension → ffprobe) + content analysis
+(entropy/complexity, dimensions, durations) recorded in the manifest.
+Candidates: image WebP-lossless/PNG/WebP-q/JPEG; audio FLAC/Opus/MP3;
+video HEVC+AAC / SVT-AV1+Opus / H.264+AAC with fps normalisation and a
+240 s speed gate; any file zstd/xz/lzma/bz2/gzip/brotli/raw.
+**Never-grow guarantee:** stored-raw is always a candidate, so the
+payload never exceeds the original. Every candidate — failures included —
+is recorded with size, quality, worst-segment quality, encode seconds,
+checks and gate thresholds, plus a plain-language decision explanation.
+
+Segment gates: video = worst 1-second PSNR segment (+ worst frame),
+image = worst 4×4 tile, audio = worst 1-second SNR segment. Averages
+cannot hide local damage.
+
+## Container v2
+Canonical JSON manifest (same content → same bytes → same hash) +
+payloads + `integrity.json` (manifest SHA-256, per-entry hashes, Merkle
+root). `verify` and `unpack` refuse corrupted payloads, tampered
+manifests and truncated containers. v1 containers still verify/unpack.
+
+## Measured (2026-12-24)
+- Real crowd video 22,014,970 B: small ×4.17 (HEVC CRF28, 40.32 dB),
+  tiny ×9.29 (HEVC CRF34, 37.37 dB); bundle with screenshot+audio ×9.13,
+  unpack seal-verified. See `docs/REAL_VIDEO_TEST.md`.
+- Benchmark corpus v1 (14 deterministic assets, dev/held-out split):
+  recipe-records ×15,897, text ×1,564, flat graphic ×18.2, sine ×12.1,
+  noisy photo ×1.73, random bytes ×1.0 (stored raw — honest floor).
+  See `benchmark/RESULTS.md`.
+- Shrink-26 / atomic test: repeated shrinking converges to a floor
+  (~66 KB image by gen ~14; bundle bottomed at pass 1), it does not
+  reach 1 KB/1 bit for real content. A hash is an address, not a
+  container (2-byte hash demo: 137,450 collisions in 200,000 files).
+
+## Honest limits
+- Shrink comes from codecs/recipes; KP26 is the seal/gate/verify wrapper.
+  Dedup, chunking, verified archives and reproducible generation have
+  prior art (restic/borg, IPFS, BagIt/OCFL, Nix); the contribution is
+  the combination under one preservation contract with measured gates.
+- Real camera media shrinks modestly; generated/structured content
+  enormously. Exact shrink of arbitrary real footage is not on offer.
+- Packing real video is slow (minutes at full resolution); candidate
+  pruning is the next speed work.
+- `.kp26` does not open natively on a phone yet — a viewer/unpack PWA
+  is on the roadmap (`docs/PROJECT_VISION_AND_ROADMAP.md`,
+  `docs/SECOND_OPINION_2026-12-24.md`).
+- No signatures yet (hash + Merkle prove integrity, not authorship);
+  Ed25519 planned when there is a second user.
