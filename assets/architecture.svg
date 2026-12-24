@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360">
+<rect width="1200" height="360" rx="20" fill="#0b1026"/>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#2dd4bf"/></marker></defs>
+<g font-family="Segoe UI,Arial" text-anchor="middle">
+<rect x="30" y="130" width="180" height="100" rx="16" fill="#123a5c"/><text x="120" y="172" font-size="21" font-weight="800" fill="#fff">Any file</text><text x="120" y="200" font-size="15" fill="#cfe8ff">sniff by content</text>
+<rect x="270" y="130" width="200" height="100" rx="16" fill="#0e5f56"/><text x="370" y="172" font-size="21" font-weight="800" fill="#fff">Analyse</text><text x="370" y="200" font-size="15" fill="#d7fff6">entropy · complexity</text>
+<rect x="530" y="60" width="220" height="240" rx="16" fill="#3b2f63"/><text x="640" y="102" font-size="21" font-weight="800" fill="#fff">Candidates</text>
+<text x="640" y="140" font-size="16" fill="#e6defc">HEVC · AV1 · H.264</text><text x="640" y="170" font-size="16" fill="#e6defc">WebP · Opus · FLAC</text>
+<text x="640" y="200" font-size="16" fill="#e6defc">zstd · brotli · lzma</text><text x="640" y="230" font-size="16" fill="#e6defc">recipe regeneration</text>
+<text x="640" y="268" font-size="15" fill="#f6c453">never-grow raw fallback</text>
+<rect x="810" y="130" width="180" height="100" rx="16" fill="#7c4a03"/><text x="900" y="164" font-size="21" font-weight="800" fill="#fff">Gate</text>
+<text x="900" y="192" font-size="15" fill="#ffe9bd">avg + segment + sync</text><text x="900" y="214" font-size="15" fill="#ffe9bd">failures recorded</text>
+<rect x="1030" y="130" width="150" height="100" rx="16" fill="#14532d"/><text x="1105" y="172" font-size="21" font-weight="800" fill="#fff">.kp26</text>
+<text x="1105" y="200" font-size="15" fill="#d9fbe5">sealed + Merkle</text>
+<g stroke="#2dd4bf" stroke-width="4"><line x1="214" y1="180" x2="264" y2="180" marker-end="url(#a)"/>
+<line x1="474" y1="180" x2="524" y2="180" marker-end="url(#a)"/>
+<line x1="754" y1="180" x2="804" y2="180" marker-end="url(#a)"/>
+<line x1="994" y1="180" x2="1024" y2="180" marker-end="url(#a)"/></g>
+<text x="600" y="338" font-size="17" fill="#9fb8d8">AI may propose one day — the benchmark measures, the verifier decides.</text>
+</g></svg>
