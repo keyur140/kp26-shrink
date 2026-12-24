@@ -2,8 +2,8 @@
 
 Author: KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab · ORCID 0009-0008-5261-043X · CC BY-NC-ND 4.0 (see ../LICENSE-DOCS.md)
 
-*Written 2026-12-24, local only. Nothing in this document has been published,
-put on GitHub, or submitted anywhere. Keyur framed this work hypothetically
+*Written 2026-12-24. Now in the private kp26-shrink repository;
+not published publicly or submitted anywhere. Keyur framed this work hypothetically
 as potentially his second-biggest research project so far, after the KP26
 Method itself, **if** he one day chooses to publish it publicly under his
 name (Keyur Shaileshkumar Patel). That is his decision, not made yet. This
@@ -315,6 +315,6 @@ Keyur Shaileshkumar Patel, consistent with his other public work.*
 
 ---
 
-*Status: local vision document only. Hypothetical publication framing
+*Status: vision document in private repo. Hypothetical publication framing
 recorded at Keyur's request; the decision, timing and form of any public
 release are his.*
