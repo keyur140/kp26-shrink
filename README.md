@@ -8,7 +8,7 @@ Status: private research prototype, v0.5.0-intelligent + kp26store (2026-12-24).
 
 ![KP26 Shrink banner](assets/banner.svg)
 
-![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-35%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-private%20prototype-orange)
+![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-38%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-private%20prototype-orange)
 
 ## At a glance
 
@@ -21,11 +21,12 @@ Status: private research prototype, v0.5.0-intelligent + kp26store (2026-12-24).
 | **Gates** | average + worst-segment quality, A/V drift, resolution, hash |
 | **Container** | canonical manifest + payloads + integrity.json (Merkle root) |
 | **Guarantee** | payload never grows; failures recorded, never hidden |
-| **Tests** | 35 passing, incl. corruption, hostile archives, signatures, chunk store, repair |
+| **Tests** | 38 passing, incl. corruption, hostile archives, signatures, chunk store, repair |
 | **Trust** | independent verifier (`kp26verify.py`, no shared code) + Ed25519 signing |
 | **Store** | `kp26store.py`: content-defined chunking, dedup, incremental, parity repair, digital twin |
 | **Results** | [docs/RESULTS_2026-12-24.md](docs/RESULTS_2026-12-24.md) |
-| **App** | **KP26 Shrink OS** (`app/`): installable PWA library — add photos/videos/files, sealed on-device, browse/search/preview, open any .kp26 with seal verification |
+| **App** | **KP26 Shrink OS** (`app/`, hosted copy in `docs/` for GitHub Pages): installable PWA library — add photos/videos/files, sealed on-device, browse/search/preview, open any .kp26 with seal verification |
+| **Wiki** | [docs/wiki](docs/wiki/Home.md) — contracts, format, app, benchmarks, security, roadmap |
 
 ![Architecture](assets/architecture.svg)
 
@@ -84,7 +85,7 @@ python3 kp26shrink.py pack   folder/                   # one sealed bundle
 python3 kp26shrink.py verify archive.kp26              # integrity + Merkle + seals
 python3 kp26shrink.py unpack archive.kp26              # drives it back, verifies first
 python3 kp26shrink.py info   archive.kp26              # the sealed manifest
-python3 -m unittest discover -s tests -v                 # 35 tests
+python3 -m unittest discover -s tests -v                 # 38 tests
 python3 benchmark.py                                   # corpus v1 + RESULTS.md
 ```
 
@@ -143,12 +144,30 @@ manifests and truncated containers. v1 containers still verify/unpack.
   enormously. Exact shrink of arbitrary real footage is not on offer.
 - Packing real video is slow (minutes at full resolution); candidate
   pruning is the next speed work.
-- `.kp26` does not open natively on a phone yet — a viewer/unpack PWA
-  is on the roadmap (`docs/PROJECT_VISION_AND_ROADMAP.md`,
-  `docs/SECOND_OPINION_2026-12-24.md`).
-- No signatures yet (hash + Merkle prove integrity, not authorship);
-  Ed25519 planned when there is a second user.
+- Browser packing (KP26 Shrink OS app) shrinks images and stores other
+  media exact; full codec candidate search stays in the Python engine.
+- Signing is Ed25519 via OpenSSL; key rotation/revocation and trusted
+  timestamps are not implemented yet.
 
+
+## Storage engine (`kp26store.py`)
+
+Content-defined chunking, content-addressed dedup store, incremental
+snapshots, partial reconstruction, XOR parity repair, health checks
+and a preservation digital twin:
+
+```bash
+python3 kp26store.py --store my-store snapshot snap1 photo.jpg video.mp4
+python3 kp26store.py --store my-store health snap1
+python3 kp26store.py --store my-store repair snap1
+python3 kp26store.py --store my-store twin snap1
+python3 kp26store.py --store my-store extract snap1 photo.jpg -o photo.jpg
+```
+
+Accounting is physical: `physical_bytes_on_disk` counts actual
+compressed chunk bytes including parity; `logical_dedup_ratio` is the
+logical deduplication measure. Snapshot manifests are hash-validated
+on every load.
 
 ## Author
 
