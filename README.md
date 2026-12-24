@@ -48,7 +48,7 @@ flowchart LR
 | Structured text | repeated document | **×1,564** | exact |
 | Flat graphic | shapes on flat background | **×18.2** | exact |
 | Clean audio | sine tone | **×12.1** | 43.0 dB, segment ≥41.7 |
-| Code / JSON | source + records | ×8.7 / ×6.5 | exact |
+| Code / JSON | source + records | ×8.9 / ×6.5 | exact |
 | Synthetic video | mandelbrot / testsrc | ×2.3 / ×1.4 | 33.5 / 37.9 dB |
 | Noisy photo | JPEG + noise | ×1.73 | 33.2 dB, segment ≥32.5 |
 | Random bytes | incompressible | ×1.0 | stored raw, honest floor |
@@ -83,7 +83,7 @@ python3 kp26shrink.py pack   folder/                   # one sealed bundle
 python3 kp26shrink.py verify archive.kp26              # integrity + Merkle + seals
 python3 kp26shrink.py unpack archive.kp26              # drives it back, verifies first
 python3 kp26shrink.py info   archive.kp26              # the sealed manifest
-python3 -m unittest discover -s tests -v                 # 23 tests
+python3 -m unittest discover -s tests -v                 # 34 tests
 python3 benchmark.py                                   # corpus v1 + RESULTS.md
 ```
 
