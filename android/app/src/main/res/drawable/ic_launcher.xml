@@ -1,0 +1,17 @@
+<!-- KP26 Shrink OS launcher icon. Author: KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab. AGPL-3.0-only. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="512" android:viewportHeight="512">
+    <path android:fillColor="#0b1026"
+        android:pathData="M110,0 L402,0 A110,110 0 0 1 512,110 L512,402 A110,110 0 0 1 402,512 L110,512 A110,110 0 0 1 0,402 L0,110 A110,110 0 0 1 110,0 Z"/>
+    <path android:fillColor="#0e5f56"
+        android:pathData="M0,340 L512,220 L512,402 A110,110 0 0 1 402,512 L110,512 A110,110 0 0 1 0,402 Z"/>
+    <!-- K -->
+    <path android:fillColor="#f6c453"
+        android:pathData="M120,140 L165,140 L165,225 L235,140 L290,140 L205,240 L295,350 L238,350 L165,262 L165,350 L120,350 Z"/>
+    <!-- 26 bars -->
+    <path android:fillColor="#2dd4bf"
+        android:pathData="M315,180 L400,180 L400,215 L350,215 L350,240 L400,240 L400,275 L315,275 Z"/>
+    <path android:fillColor="#f6c453"
+        android:pathData="M315,295 L400,295 L400,330 L350,330 L350,355 L400,355 L400,390 L315,390 Z"/>
+</vector>

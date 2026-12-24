@@ -9,12 +9,15 @@ BT="$SDK/build-tools/34.0.0"
 JAR="$SDK/platforms/android-34/android.jar"
 cp ../app/index.html app/src/main/assets/index.html
 mkdir -p build/classes build/dex
+"$BT/aapt2" compile --dir app/src/main/res -o build/res.zip
 "$BT/aapt2" link -o build/base.apk -I "$JAR" \
   --manifest app/src/main/AndroidManifest.xml -A app/src/main/assets \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code 8 \
-  --version-name 0.8.0
+  -R build/res.zip --auto-add-overlay \
+  --min-sdk-version 26 --target-sdk-version 34 --version-code 9 \
+  --version-name 0.9.0
 javac -source 17 -target 17 -cp "$JAR" -d build/classes \
-  app/src/main/java/lab/kp26/shrink/MainActivity.java
+  app/src/main/java/lab/kp26/shrink/MainActivity.java \
+  app/src/main/java/lab/kp26/shrink/VideoTranscoder.java
 "$BT/d8" --lib "$JAR" --min-api 26 --output build/dex \
   build/classes/lab/kp26/shrink/*.class
 cd build && zip -q base.apk -j dex/classes.dex && cd ..

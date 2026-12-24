@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="KP26 Shrink OS"
+        android:icon="@drawable/ic_launcher"
+        android:roundIcon="@drawable/ic_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:allowBackup="true">
         <activity android:name=".MainActivity" android:exported="true"

@@ -104,7 +104,7 @@ border-radius:16px;padding:12px 16px;color:#cfe0ff}
 </head>
 <body>
 <header>
-  <h1>KP26 <span class="gold">Shrink OS</span></h1>
+  <h1><svg width="44" height="44" viewBox="0 0 512 512" style="vertical-align:-8px;border-radius:10px" aria-label="KP26 logo"><rect width="512" height="512" rx="110" fill="#0b1026"/><text x="256" y="300" text-anchor="middle" font-family="Arial" font-size="190" font-weight="800" fill="#f6c453">K26</text><text x="256" y="390" text-anchor="middle" font-family="Arial" font-size="56" font-weight="700" fill="#2dd4bf">SHRINK OS</text></svg> KP26 <span class="gold">Shrink OS</span></h1>
   <div class="sub">Your sealed storage · exact, perceptual, regenerative · verified in your hand</div>
   <div class="stats" id="stats"></div>
 </header>
@@ -127,7 +127,20 @@ border-radius:16px;padding:12px 16px;color:#cfe0ff}
 
 <div id="detail"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
-<footer>KP26 Shrink OS · Author: Keyur Shaileshkumar Patel, KP26 Research Lab ·
+<footer>
+<details class="caps" style="text-align:left;max-width:640px;margin:14px auto">
+<summary>About KP26 Shrink OS v0.9.0 — who built it</summary>
+<ul>
+<li><b>Built by:</b> Keyur Shaileshkumar Patel, KP26 Research Lab (independent research lab).</li>
+<li><b>ORCID:</b> 0009-0008-5261-043X · <b>Licence:</b> AGPL-3.0-only (code).</li>
+<li><b>Affiliations:</b> (1) MSc Artificial Intelligence student, Department of Computer Science, Brunel University London, UK; (2) Independent researcher. Conducted independently; not an official Brunel University London project.</li>
+<li><b>Exact · identical:</b> bit-identical storage, SHA-256 seal proves it.</li>
+<li><b>Shrink · smaller:</b> photos shrink to WebP, videos transcode natively on Android (MediaCodec AVC, 720p max) or in browser, files/audio gzip exact. If already at max shrink, held exact and declared — never silently degraded.</li>
+<li><b>Downloads:</b> Download file saves the real file to Downloads/KP26; Download .kp26 saves the sealed container there too.</li>
+<li><b>.kp26 files:</b> tap a downloaded .kp26 file and choose KP26 Shrink OS — it opens here, seal checked.</li>
+<li>Your library lives on this device (IndexedDB). Nothing is uploaded anywhere.</li>
+</ul></details>
+KP26 Shrink OS v0.9.0 · Author: Keyur Shaileshkumar Patel, KP26 Research Lab ·
 ORCID 0009-0008-5261-043X · AGPL-3.0-only<br>
 Your library lives on this device (IndexedDB). Nothing is uploaded anywhere.</footer>
 
@@ -238,6 +251,63 @@ async function shrinkImage(file){
   }catch(e){/* fall through to exact */}
   return null;
 }
+
+/* Native Android video shrink: chunked bridge to MediaCodec transcoder.
+   Returns {data,ext,strategy,exact} or null. Retries once at lower
+   bitrate if first result is not smaller ("already shrunk? try max"). */
+const nativeShrinkWaiters={};
+window.onNativeShrink=(id,ok,size,err)=>{
+  const w=nativeShrinkWaiters[id]; if(!w)return;
+  delete nativeShrinkWaiters[id];
+  ok?w.resolve(size):w.reject(new Error(err||"native shrink failed"));
+};
+window.onNativeShrinkProgress=(id,pct)=>{
+  progress(pct,"Shrinking video natively "+pct+"%");
+};
+function b64encodeChunk(u8){
+  let bin="";const step=32768;
+  for(let i=0;i<u8.length;i+=step)
+    bin+=String.fromCharCode.apply(null,u8.subarray(i,i+step));
+  return btoa(bin);
+}
+async function shrinkVideoNative(file){
+  const bridge=window.KP26Android;
+  if(!bridge||!bridge.beginShrink||!bridge.finishShrink)return null;
+  const id="v"+Date.now().toString(36);
+  try{
+    if(!bridge.beginShrink(id))return null;
+    const CHUNK=512*1024;
+    for(let off=0;off<file.size;off+=CHUNK){
+      const part=new Uint8Array(await file.slice(off,off+CHUNK).arrayBuffer());
+      if(!bridge.appendChunk(id,b64encodeChunk(part)))throw new Error("upload chunk failed");
+      progress(Math.round(off/file.size*20),"Sending video to native shrinker…");
+    }
+    for(const ratio of [35,18]){
+      const size=await new Promise((resolve,reject)=>{
+        nativeShrinkWaiters[id]={resolve,reject};
+        bridge.finishShrink(id,ratio);
+      });
+      if(size>0&&size<file.size){
+        const out=new Uint8Array(size);
+        for(let off=0;off<size;off+=CHUNK){
+          const b64=bridge.readResultChunk(id,off,CHUNK);
+          const bin=atob(b64);
+          for(let i=0;i<bin.length;i++)out[off+i]=bin.charCodeAt(i);
+        }
+        bridge.cleanupShrink(id);
+        return{data:out,ext:"mp4",
+          strategy:"native-mediacodec-avc-"+ratio+"pct (720p max)",exact:false};
+      }
+      toast("Video already small — trying max shrink…");
+    }
+    bridge.cleanupShrink(id);
+    return null;
+  }catch(e){
+    try{bridge.cleanupShrink(id)}catch(_){}
+    toast("Native video shrink failed: "+e.message);
+    return null;
+  }
+}
 async function shrinkVideo(file){
   return new Promise(resolve=>{
     const url=URL.createObjectURL(file);
@@ -310,10 +380,10 @@ async function packFile(file){
   }
   if(packMode==="small"&&kind==="video"){
     toast('Shrinking video in app…');
-    const shrunk=await shrinkVideo(file);
+    const shrunk=(await shrinkVideoNative(file))||(await shrinkVideo(file));
     if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
                exact=false;mode="small"}
-    else toast('Video shrink unavailable/not smaller on this phone — held exact, declared');
+    else toast('Video already at max shrink / not smaller — held exact, declared');
   }
   const manifest={
     format:"kp26shrink/2",original_name:file.name,kind,mode,
@@ -326,7 +396,7 @@ async function packFile(file){
       guarantee:exact?"bit-identical reconstruction; original SHA-256 must match"
                      :"declared transformation; hashes of original and payload recorded"},
     decision:strategy+" selected in KP26 Shrink OS; seal verified on open.",
-    tool_version:"kp26-shrink-os/1.0",created_at:new Date().toISOString(),
+    tool_version:"kp26-shrink-os/0.9.0",created_at:new Date().toISOString(),
   };
   const manifestBytes=new TextEncoder().encode(canonicalDeep(manifest));
   const entryHashes={"manifest.json":await sha256hex(manifestBytes),

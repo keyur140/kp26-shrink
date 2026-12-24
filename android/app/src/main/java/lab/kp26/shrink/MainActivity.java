@@ -23,6 +23,12 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.widget.Toast;
 import java.io.OutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.RandomAccessFile;
+import java.util.HashMap;
+import java.util.Map;
 import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
 import android.webkit.WebResourceRequest;
@@ -82,6 +88,84 @@ public class MainActivity extends Activity {
                 } catch (Exception e) {
                     return false;
                 }
+            }
+            // ---- native video shrink (chunked, avoids huge base64 strings) ----
+            private final Map<String, File> shrinkIn = new HashMap<>();
+            private final Map<String, File> shrinkOut = new HashMap<>();
+            private File shrinkDir() {
+                File d = new File(getCacheDir(), "kp26shrink");
+                if (!d.exists()) d.mkdirs();
+                return d;
+            }
+            @JavascriptInterface
+            public boolean beginShrink(String id) {
+                try {
+                    File f = new File(shrinkDir(), id + ".in");
+                    if (f.exists()) f.delete();
+                    f.createNewFile();
+                    shrinkIn.put(id, f);
+                    return true;
+                } catch (Exception e) { return false; }
+            }
+            @JavascriptInterface
+            public boolean appendChunk(String id, String base64) {
+                try {
+                    File f = shrinkIn.get(id);
+                    if (f == null) return false;
+                    try (FileOutputStream out = new FileOutputStream(f, true)) {
+                        out.write(Base64.decode(base64, Base64.DEFAULT));
+                    }
+                    return true;
+                } catch (Exception e) { return false; }
+            }
+            @JavascriptInterface
+            public void finishShrink(String id, int ratioPercent) {
+                new Thread(() -> {
+                    try {
+                        File in = shrinkIn.get(id);
+                        if (in == null) throw new Exception("no input");
+                        File out = new File(shrinkDir(), id + ".out.mp4");
+                        if (out.exists()) out.delete();
+                        VideoTranscoder.transcode(in, out,
+                                Math.max(5, Math.min(90, ratioPercent)) / 100.0,
+                                pct -> runOnUiThread(() ->
+                                    webView.evaluateJavascript(
+                                        "window.onNativeShrinkProgress&&"
+                                        + "onNativeShrinkProgress('" + id + "',"
+                                        + pct + ")", null)));
+                        shrinkOut.put(id, out);
+                        long size = out.length();
+                        runOnUiThread(() -> webView.evaluateJavascript(
+                                "window.onNativeShrink&&onNativeShrink('"
+                                + id + "',true," + size + ",'')", null));
+                    } catch (Exception e) {
+                        String msg = String.valueOf(e.getMessage())
+                                .replace("'", "").replace("\\n", " ");
+                        runOnUiThread(() -> webView.evaluateJavascript(
+                                "window.onNativeShrink&&onNativeShrink('"
+                                + id + "',false,0,'" + msg + "')", null));
+                    }
+                }).start();
+            }
+            @JavascriptInterface
+            public String readResultChunk(String id, long offset, int length) {
+                try {
+                    File f = shrinkOut.get(id);
+                    if (f == null || offset >= f.length()) return "";
+                    int len = (int) Math.min(length, f.length() - offset);
+                    byte[] data = new byte[len];
+                    try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
+                        raf.seek(offset); raf.readFully(data);
+                    }
+                    return Base64.encodeToString(data, Base64.NO_WRAP);
+                } catch (Exception e) { return ""; }
+            }
+            @JavascriptInterface
+            public void cleanupShrink(String id) {
+                File in = shrinkIn.remove(id);
+                File out = shrinkOut.remove(id);
+                if (in != null) in.delete();
+                if (out != null) out.delete();
             }
         }, "KP26Android");
         setContentView(webView);

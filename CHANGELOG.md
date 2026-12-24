@@ -58,3 +58,8 @@
 
 ## App v0.7.0 (2026-12-24)
 - Download wiring fix, .kp26 open-in-app, persistent storage.
+
+### App v0.9.0 (2026-12-24)
+- Native Android video transcoding (MediaCodec AVC, 720p max, ~35% bitrate capped 1.5 Mbps, audio passthrough, rotation preserved) via chunked bridge; retry at 18% if not smaller, else held exact declared. Fixes video held exact x1 in Shrink mode.
+- Launcher icon/logo (vector, zero dependency), header logo mark, About section (author, ORCID, affiliations, licence, modes, downloads, .kp26 open).
+- Zero external dependencies: no CDN/libs, everything on-device in APK, offline.
