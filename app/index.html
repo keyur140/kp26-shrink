@@ -253,17 +253,21 @@ async function shrinkVideo(file){
         const stream=canvas.captureStream(30);
         try{const vs=video.captureStream?video.captureStream():null;
           if(vs)vs.getAudioTracks().forEach(t=>stream.addTrack(t));}catch(e){}
-        const mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
-          ?'video/webm;codecs=vp9,opus':'video/webm';
+        if(!window.MediaRecorder){resolve(null);return;}
+        const candidates=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'];
+        const mime=candidates.find(c=>MediaRecorder.isTypeSupported(c));
+        if(!mime){resolve(null);return;}
+        const targetBps=Math.max(400000,Math.min(2500000,
+          Math.floor(file.size*8/Math.max(1,video.duration)*0.35)));
         const rec=new MediaRecorder(stream,{mimeType:mime,
-          videoBitsPerSecond:2500000,audioBitsPerSecond:96000});
+          videoBitsPerSecond:targetBps,audioBitsPerSecond:96000});
         const chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
         rec.onstop=async()=>{
           URL.revokeObjectURL(url);
           const blob=new Blob(chunks,{type:'video/webm'});
           if(blob.size>0&&blob.size<file.size)
-            resolve({data:new Uint8Array(await blob.arrayBuffer()),ext:'webm',
-              strategy:'webm-vp9-2.5Mbps (browser)',exact:false});
+            resolve({data:new Uint8Array(await blob.arrayBuffer()),ext:mime.includes('mp4')?'mp4':'webm',
+              strategy:'browser-recode-'+Math.round(targetBps/1000)+'kbps',exact:false});
           else resolve(null);
         };
         const draw=()=>{if(video.ended||video.paused){if(rec.state!=='inactive')rec.stop();return;}
@@ -309,7 +313,7 @@ async function packFile(file){
     const shrunk=await shrinkVideo(file);
     if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
                exact=false;mode="small"}
-    else toast('Video shrink not smaller — held exact');
+    else toast('Video shrink unavailable/not smaller on this phone — held exact, declared');
   }
   const manifest={
     format:"kp26shrink/2",original_name:file.name,kind,mode,
