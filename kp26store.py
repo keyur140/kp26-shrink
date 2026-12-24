@@ -101,20 +101,39 @@ class Store:
                 for i, b in enumerate(raw):
                     parity[i] ^= b
             pid, _ = self.put_chunk(bytes(parity))
-            manifest["parity"].append({"group": group, "parity_chunk": pid,
-                                       "parity_bytes": len(parity)})
-        manifest["stats"] = {"logical_bytes": total_bytes,
-                             "new_bytes_stored": new_bytes,
-                             "dedup_ratio": round(total_bytes / max(1, new_bytes), 3),
-                             "chunks": len(all_chunk_ids),
-                             "unique_chunks": len(set(all_chunk_ids))}
+            manifest["parity"].append({
+                "group": group, "parity_chunk": pid,
+                "parity_bytes": len(parity),
+                "chunk_lengths": {cid: len(self.get_chunk(cid))
+                                  for cid in group}})
+        # Physical accounting: actual compressed bytes on disk for every
+        # chunk this snapshot references, parity included.
+        referenced = set(all_chunk_ids) | {p["parity_chunk"]
+                                           for p in manifest["parity"]}
+        physical = sum(self._chunk_path(cid).stat().st_size
+                       for cid in referenced if self.has_chunk(cid))
+        manifest["stats"] = {
+            "logical_bytes": total_bytes,
+            "new_logical_bytes": new_bytes,
+            "logical_dedup_ratio": round(total_bytes / max(1, new_bytes), 3),
+            "physical_bytes_on_disk": physical,
+            "physical_ratio": round(total_bytes / max(1, physical), 3),
+            "chunks": len(all_chunk_ids),
+            "unique_chunks": len(set(all_chunk_ids))}
         manifest["manifest_sha256"] = sha(canonical(
             {k: v for k, v in manifest.items() if k != "manifest_sha256"}))
         (self.root / "snapshots" / f"{name}.json").write_bytes(canonical(manifest))
         return manifest
 
     def load(self, name):
-        return json.loads((self.root / "snapshots" / f"{name}.json").read_text())
+        m = json.loads((self.root / "snapshots" / f"{name}.json").read_text())
+        recorded = m.get("manifest_sha256")
+        actual = sha(canonical({k: v for k, v in m.items()
+                                if k != "manifest_sha256"}))
+        if recorded != actual:
+            raise ValueError(f"snapshot {name} manifest hash mismatch: "
+                             "metadata tampered or corrupted, refusing")
+        return m
 
     def extract(self, name, arcname):
         """Partial reconstruction: one file, hash-verified."""
@@ -161,9 +180,10 @@ class Store:
                             raw = self.get_chunk(other)
                             for i, b in enumerate(raw):
                                 parity[i] ^= b
-                        # Trim padding: original length from file layout is
-                        # recovered by hash search over plausible lengths.
-                        for length in range(len(parity), -1, -1):
+                        length = p.get("chunk_lengths", {}).get(cid)
+                        candidates = [length] if length is not None else \
+                            range(len(parity), -1, -1)
+                        for length in candidates:
                             if sha(bytes(parity[:length])) == cid:
                                 path = self._chunk_path(cid)
                                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -186,8 +206,9 @@ class Store:
             "object": name, "format": m["format"],
             "preservation_mode": "EXACT (chunked, content-addressed)",
             "logical_bytes": m["stats"]["logical_bytes"],
-            "new_bytes_stored": m["stats"]["new_bytes_stored"],
-            "dedup_ratio": m["stats"]["dedup_ratio"],
+            "physical_bytes_on_disk": m["stats"].get("physical_bytes_on_disk"),
+            "logical_dedup_ratio": m["stats"].get("logical_dedup_ratio"),
+            "physical_ratio": m["stats"].get("physical_ratio"),
             "files": {k: {"bytes": v["bytes"], "sha256": v["sha256"],
                           "chunks": len(v["chunks"])}
                       for k, v in m["files"].items()},
