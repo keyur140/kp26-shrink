@@ -20,7 +20,7 @@ from pathlib import Path
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tiff"}
 AUDIO_EXT = {".wav", ".flac", ".mp3", ".opus", ".ogg", ".m4a", ".aac"}
 VIDEO_EXT = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
-VERSION = "0.3.0-universal"  # Phase 1 gates + universal sniff/profiles/recipe
+VERSION = "0.4.0-trust"  # independent verifier, signatures, hostile defence
 SEGMENT_TOLERANCE_DB = 6.0  # worst segment may sit this far below the floor
 MAX_AV_DRIFT_MS = 150.0
 
@@ -68,6 +68,15 @@ def verify_container(container):
     are verified by payload hash only and reported as such."""
     with zipfile.ZipFile(container) as z:
         names = z.namelist()
+        if len(names) > 10_000:
+            raise ValueError("too many entries")
+        if len(set(names)) != len(names):
+            raise ValueError("duplicate entry names")
+        for info in z.infolist():
+            if info.filename.startswith("/") or ".." in Path(info.filename).parts:
+                raise ValueError(f"path traversal entry {info.filename!r}")
+            if ((info.external_attr >> 16) & 0o170000) == 0o120000:
+                raise ValueError(f"symlink entry {info.filename!r}")
         mbytes = z.read("manifest.json")
         m = json.loads(mbytes)
         report = {"format": m.get("format"), "entries": names,
@@ -75,7 +84,7 @@ def verify_container(container):
         if report["integrity_file"]:
             integ = json.loads(z.read("integrity.json"))
             actual = {n: sha_bytes(z.read(n)) for n in names
-                      if n != "integrity.json"}
+                      if n not in ("integrity.json", "signature.json")}
             if actual != integ["entry_hashes"]:
                 raise ValueError(f"entry hashes mismatch: {actual} != "
                                  f"{integ['entry_hashes']}")
@@ -110,6 +119,63 @@ def kind_of(p):
     e = Path(p).suffix.lower()
     return ("image" if e in IMAGE_EXT else "audio" if e in AUDIO_EXT
             else "video" if e in VIDEO_EXT else "file")
+
+# ---------------- Ed25519 signing (authenticity, not just integrity) ----------------
+def keygen(key_path, pub_path):
+    run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(key_path)])
+    run(["openssl", "pkey", "-in", str(key_path), "-pubout", "-out", str(pub_path)])
+    return key_id(pub_path)
+
+def key_id(pub_path):
+    return sha_bytes(Path(pub_path).read_bytes())[:16]
+
+def sign_container(container, key_path, pub_path=None):
+    """Add signature.json: Ed25519 over the canonical manifest bytes.
+    Integrity (hash/Merkle) proves contents match the manifest; the
+    signature proves who committed to that manifest."""
+    with zipfile.ZipFile(container) as z:
+        entries = {n: z.read(n) for n in z.namelist()}
+    if "manifest.json" not in entries:
+        sys.exit("cannot sign: no manifest.json")
+    with tempfile.TemporaryDirectory() as td:
+        msg = Path(td) / "manifest.bin"; msg.write_bytes(entries["manifest.json"])
+        sig = Path(td) / "sig.bin"
+        run(["openssl", "pkeyutl", "-sign", "-inkey", str(key_path),
+             "-rawin", "-in", str(msg), "-out", str(sig)])
+        signature = {"algorithm": "Ed25519", "signed": "manifest.json",
+                     "signature_hex": sig.read_bytes().hex(),
+                     "key_id": key_id(pub_path) if pub_path else None,
+                     "tool_version": VERSION}
+    entries["signature.json"] = canonical_json(signature)
+    tmp_out = str(container) + ".tmp"
+    with zipfile.ZipFile(tmp_out, "w", zipfile.ZIP_STORED) as z:
+        for name, data in entries.items():
+            z.writestr(name, data)
+    Path(tmp_out).replace(container)
+    return signature
+
+def preservation_contract(mode, best=None):
+    levels = {
+        "exact": ("Level 1 — EXACT", "bit-identical reconstruction; "
+                  "original SHA-256 must match; failure = refusal"),
+        "small": ("Level 2 — PERCEPTUAL", "declared transformation; "
+                  "30 dB average + 24 dB worst-segment floors; A/V drift "
+                  "<=150 ms; hashes of original and payload recorded"),
+        "tiny": ("Level 2 — PERCEPTUAL", "declared transformation; "
+                 "24 dB average + 18 dB worst-segment floors"),
+        "regenerative": ("Level 3 — REGENERATIVE", "deterministic recipe; "
+                         "regenerated output must hash-match; R1 same-"
+                         "environment reproducibility class"),
+    }
+    level, guarantee = levels.get(mode, (mode, ""))
+    return {"level": level, "guarantee": guarantee,
+            "semantic_level_4": "experimental, not claimed by this tool"}
+
+def environment_record():
+    import platform
+    return {"python": platform.python_version(),
+            "platform": platform.platform(),
+            "tool_version": VERSION}
 
 # ---------------- universal content sniffing & analysis ----------------
 def sniff_kind(path):
@@ -157,10 +223,36 @@ def content_analysis(path, kind):
     if kind == "image":
         try:
             from PIL import Image
+            import numpy as np
             with Image.open(path) as im:
                 info["width"], info["height"] = im.size
+                arr = np.asarray(im.convert("L"), dtype=np.float64)
+            info["edge_energy"] = round(float(np.mean(np.abs(np.diff(arr, axis=1)))
+                                              + np.mean(np.abs(np.diff(arr, axis=0)))), 3)
+            info["texture"] = "smooth" if info["edge_energy"] < 2 else \
+                "moderate" if info["edge_energy"] < 10 else "detailed"
         except Exception:
             pass
+    if kind == "file":
+        text = sample.decode("utf-8", "ignore")
+        if text.strip().startswith(("{", "[")):
+            try:
+                obj = json.loads(Path(path).read_text())
+                info["structure"] = "json"
+                info["top_level"] = type(obj).__name__
+                info["records"] = len(obj) if isinstance(obj, list) else None
+            except Exception:
+                pass
+        elif "," in text[:2000] and "\n" in text[:2000]:
+            lines = text.splitlines()
+            info["structure"] = "csv-like"
+            info["columns"] = lines[0].count(",") + 1 if lines else 0
+            info["sample_rows"] = len(lines)
+        elif text:
+            words = text.split()
+            info["structure"] = "text"
+            info["word_repetition"] = round(
+                1 - len(set(words)) / max(1, len(words)), 3)
     if kind in ("video", "audio"):
         info.update({k: v for k, v in _stream_durations(path).items()})
     info["guidance"] = {
@@ -175,6 +267,13 @@ def generate_from_recipe(recipe):
     """Deterministic generators only. Returns (filename, bytes).
     The recipe is the storage; regeneration must hash-match or refuse."""
     kind = recipe["generator"]
+    # Hostile-recipe resource caps: a recipe must never allocate unboundedly.
+    for field, cap in (("repeats", 1_000_000), ("count", 5_000_000),
+                       ("width", 16384), ("height", 16384), ("seconds", 3600)):
+        if field in recipe and float(recipe[field]) > cap:
+            raise ValueError(f"recipe {field}={recipe[field]} exceeds cap {cap}")
+    if len(str(recipe.get("text", ""))) > 1_000_000:
+        raise ValueError("recipe text too large")
     if kind == "text-repeat":
         return recipe.get("filename", "generated.txt"), \
             (recipe["text"] * int(recipe["repeats"])).encode()
@@ -228,6 +327,10 @@ def pack_recipe(src, out_path):
         "exact_reconstruction": True, "quality_db": None,
         "segment_min_db": None, "encode_seconds": 0.0, "checks": {},
         "generated_filename": filename,
+        "contract": preservation_contract("regenerative"),
+        "reproducibility": {"class": "R1", "environment": environment_record(),
+                            "generator": recipe["generator"],
+                            "seed": recipe.get("seed")},
         "shrink_ratio": round(len(generated) / len(payload), 2),
         "decision": (f"regenerative: {len(payload)}-byte recipe regenerates "
                      f"{len(generated):,} bytes; output SHA-256 gate on unpack."),
@@ -465,8 +568,29 @@ FLOORS = {"exact": None, "small": 30.0, "tiny": 24.0}  # dB quality floor for lo
 
 PROFILES = ("smallest", "quality", "fast", "balanced")
 
-def select_best(cands, profile="smallest"):
+def pareto_frontier(cands):
+    """Non-dominated passing candidates over (bytes, -quality, seconds)."""
     passing = [c for c in cands if c["passes_gate"]]
+    def key(c):
+        return (len(c["data"]), -(c["quality_db"] or 60),
+                c.get("encode_seconds") or 0)
+    front = []
+    for c in passing:
+        kc = key(c)
+        if not any(all(a <= b for a, b in zip(key(o), kc)) and
+                   any(a < b for a, b in zip(key(o), kc))
+                   for o in passing if o is not c):
+            front.append(c["strategy"])
+    return front
+
+def select_best(cands, profile="smallest", max_seconds=None, min_quality=None):
+    passing = [c for c in cands if c["passes_gate"]]
+    if max_seconds is not None:
+        passing = [c for c in passing
+                   if (c.get("encode_seconds") or 0) <= max_seconds] or passing
+    if min_quality is not None:
+        passing = [c for c in passing
+                   if c["exact"] or (c["quality_db"] or 0) >= min_quality] or passing
     if not passing:
         return None
     if profile == "quality":
@@ -558,7 +682,8 @@ def pack_bundle(sources, mode, out_path, profile='smallest'):
             "payload_sha256": sha_bytes(best["data"]),
             "exact_reconstruction": best["exact"], "quality_db": best["quality_db"],
             "shrink_ratio": round(f.stat().st_size / len(best["data"]), 2),
-            "profile": profile, "content_analysis": content_analysis(f, kind),
+            "profile": profile, "contract": preservation_contract(mode),
+            "content_analysis": content_analysis(f, kind),
             "decision": decision_explanation(best, cands, f.stat().st_size, mode),
             "all_candidates": candidate_summary(cands)})
     manifest = {"format": "kp26shrink-bundle/2", "mode": mode, "items": items,
@@ -584,7 +709,8 @@ def pack(src, mode, out_path, profile='smallest'):
         "segment_min_db": best.get("segment_min_db"),
         "encode_seconds": best.get("encode_seconds"),
         "checks": best.get("checks", {}),
-        "profile": profile, "content_analysis": content_analysis(src, kind),
+        "profile": profile, "contract": preservation_contract(mode),
+        "content_analysis": content_analysis(src, kind),
         "decision": decision_explanation(best, cands, src.stat().st_size, mode),
         "all_candidates": candidate_summary(cands),
     }
@@ -684,6 +810,9 @@ def main():
     p = sub.add_parser("unpack"); p.add_argument("file"); p.add_argument("-o", "--out")
     p = sub.add_parser("info"); p.add_argument("file")
     p = sub.add_parser("verify"); p.add_argument("file")
+    p = sub.add_parser("keygen"); p.add_argument("key"); p.add_argument("pub")
+    p = sub.add_parser("sign"); p.add_argument("file")
+    p.add_argument("--key", required=True); p.add_argument("--pub")
     a = ap.parse_args()
     if a.cmd == "try":
         kind, cands = evaluate(a.file, a.mode); show_table(a.file, kind, cands)
@@ -723,6 +852,13 @@ def main():
             m, out, exact_now = res
             print(f"unpacked -> {out}  (seal OK, exact reconstruction: {exact_now}, "
                   f"strategy was {m['strategy']})")
+    elif a.cmd == "keygen":
+        kid = keygen(a.key, a.pub)
+        print(f"Ed25519 keypair written: {a.key} (private, keep secret) "
+              f"{a.pub} (public) key_id={kid}")
+    elif a.cmd == "sign":
+        sig = sign_container(a.file, a.key, a.pub)
+        print(f"signed {a.file} Ed25519 key_id={sig['key_id']}")
     elif a.cmd == "verify":
         try:
             report = verify_container(a.file)
