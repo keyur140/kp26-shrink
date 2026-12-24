@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Phase 1 test suite: measurement gates, container integrity, corruption.
+Run: python3 -m unittest test_kp26shrink -v   (from this folder)"""
+import io, json, subprocess, sys, tempfile, unittest, zipfile
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import kp26shrink as ks
+
+def make_image(path, size=(320, 240)):
+    from PIL import Image
+    import numpy as np
+    x = np.linspace(0, 255, size[0])[None, :].repeat(size[1], 0)
+    y = np.linspace(0, 255, size[1])[:, None].repeat(size[0], 1)
+    img = np.stack([x, y, 255 - x], -1).astype(np.uint8)
+    img[40:90, 40:120] = (200, 30, 30)
+    Image.fromarray(img).save(path, format="PNG")
+
+def make_audio(path, seconds=3):
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                    "-i", f"sine=frequency=440:duration={seconds}",
+                    "-ac", "1", str(path)], check=True)
+
+def make_video(path, vfr=False, seconds=3):
+    # testsrc2 = moving pattern; VFR variant drops frames irregularly,
+    # mimicking phone variable-frame-rate timing.
+    vf = "fps=30" + (",select='not(mod(n\\,7))'" if vfr else "")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                    "-i", f"testsrc2=size=320x240:rate=30:duration={seconds}",
+                    "-f", "lavfi", "-i", f"sine=frequency=660:duration={seconds}",
+                    "-map", "0:v", "-map", "1:a", "-vf", vf, "-fps_mode", "vfr" if vfr else "cfr",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-shortest", "-f", "mp4", str(path)], check=True)
+
+class TestCanonicalAndMerkle(unittest.TestCase):
+    def test_canonical_stable(self):
+        a = ks.canonical_json({"b": 1, "a": [2, 3]})
+        b = ks.canonical_json({"a": [2, 3], "b": 1})
+        self.assertEqual(a, b)
+
+    def test_merkle_detects_change(self):
+        h1 = {"manifest.json": ks.sha_bytes(b"m"), "payload.mp4": ks.sha_bytes(b"x")}
+        h2 = dict(h1, **{"payload.mp4": ks.sha_bytes(b"y")})
+        self.assertNotEqual(ks.merkle_root(h1), ks.merkle_root(h2))
+
+class TestGateLogic(unittest.TestCase):
+    def cand(self, **kw):
+        base = dict(strategy="t", ext="mp4", data=b"x" * 100, exact=False,
+                    quality_db=40.0, segment_min_db=38.0, encode_seconds=1.0,
+                    checks={"av_drift_ms": 10.0, "resolution_match": True},
+                    canonical_sha="0" * 64)
+        base.update(kw)
+        return base
+
+    def gate(self, c, mode="small"):
+        # reuse evaluate's gate rules via a monkeypatched candidate fn
+        orig = ks.video_candidates
+        ks.video_candidates = lambda src, m, tmp: [c]
+        try:
+            _, cands = ks.evaluate("x.mp4", mode)
+        finally:
+            ks.video_candidates = orig
+        return cands[0]["passes_gate"]
+
+    def test_good_candidate_passes(self):
+        self.assertTrue(self.gate(self.cand()))
+
+    def test_average_hides_damage_fails(self):
+        # 40 dB average but one segment at 20 dB: must fail small gate.
+        self.assertFalse(self.gate(self.cand(segment_min_db=20.0)))
+
+    def test_av_drift_fails(self):
+        self.assertFalse(self.gate(self.cand(
+            checks={"av_drift_ms": 900.0, "resolution_match": True})))
+
+    def test_resolution_mismatch_fails(self):
+        self.assertFalse(self.gate(self.cand(
+            checks={"av_drift_ms": 0.0, "resolution_match": False})))
+
+    def test_below_floor_fails(self):
+        self.assertFalse(self.gate(self.cand(quality_db=29.0)))
+
+class TestRoundTripsAndCorruption(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.dir = Path(self.td.name)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def pack(self, src, mode="small"):
+        out = self.dir / (src.stem + ".kp26")
+        m = ks.pack(src, mode, out)
+        return out, m
+
+    def test_image_roundtrip_and_verify(self):
+        src = self.dir / "img.png"; make_image(src)
+        out, m = self.pack(src)
+        self.assertEqual(m["format"], "kp26shrink/2")
+        self.assertIn("selected", m["decision"])
+        report = ks.verify_container(out)
+        self.assertTrue(report["ok"] and report["integrity_file"])
+        _, back, exact = ks.unpack(out, self.dir / "back.png")
+        self.assertTrue(back.exists())
+
+    def test_text_exact_byte_identical(self):
+        src = self.dir / "note.txt"
+        src.write_bytes(b"KP26 preservation contract\n" * 200)
+        out, m = self.pack(src, "exact")
+        self.assertTrue(m["exact_reconstruction"])
+        _, back, exact = ks.unpack(out, self.dir / "back.txt")
+        self.assertTrue(exact)
+        self.assertEqual(back.read_bytes(), src.read_bytes())
+
+    def test_audio_roundtrip_segment_gate(self):
+        src = self.dir / "tone.wav"; make_audio(src)
+        out, m = self.pack(src)
+        self.assertTrue(ks.verify_container(out)["ok"])
+        for c in m["all_candidates"]:
+            self.assertIn("segment_min_db", c)
+
+    def test_video_roundtrip_sync_checks(self):
+        src = self.dir / "clip.mp4"; make_video(src)
+        out, m = self.pack(src)
+        self.assertTrue(ks.verify_container(out)["ok"])
+        self.assertTrue(m["checks"]["resolution_match"])
+        self.assertIsNotNone(m["segment_min_db"])
+
+    def test_vfr_video_measured_not_refused(self):
+        # The 2026-12-24 bug class: VFR timing must be normalised so a
+        # good encode is measured correctly, not gate-refused.
+        src = self.dir / "vfr.mp4"; make_video(src, vfr=True)
+        kind, cands = ks.evaluate(src, "small")
+        self.assertTrue(any(c["passes_gate"] for c in cands),
+                        f"all refused: {[(c['strategy'], c['quality_db']) for c in cands]}")
+
+    def test_bundle_roundtrip(self):
+        a = self.dir / "a.png"; make_image(a)
+        b = self.dir / "b.txt"; b.write_bytes(b"bundle test " * 100)
+        out = self.dir / "bundle.kp26"
+        m = ks.pack_bundle([a, b], "small", out)
+        self.assertEqual(m["format"], "kp26shrink-bundle/2")
+        self.assertTrue(ks.verify_container(out)["ok"])
+        _, out_dir, results = ks.unpack(out, self.dir / "bundle_back")
+        self.assertEqual(len(results), 2)
+
+    def _tamper(self, container, entry, fn):
+        with zipfile.ZipFile(container) as z:
+            entries = {n: z.read(n) for n in z.namelist()}
+        entries[entry] = fn(entries[entry])
+        bad = self.dir / "bad.kp26"
+        with zipfile.ZipFile(bad, "w", zipfile.ZIP_STORED) as z:
+            for n, d in entries.items():
+                z.writestr(n, d)
+        return bad
+
+    def test_corrupted_payload_refused(self):
+        src = self.dir / "img.png"; make_image(src)
+        out, m = self.pack(src)
+        payload = f"payload.{m['payload_ext']}"
+        bad = self._tamper(out, payload,
+                           lambda d: bytes([d[0] ^ 0xFF]) + d[1:])
+        with self.assertRaises(ValueError):
+            ks.verify_container(bad)
+        with self.assertRaises(SystemExit):
+            ks.unpack(bad, self.dir / "nope.png")
+
+    def test_tampered_manifest_refused(self):
+        src = self.dir / "img.png"; make_image(src)
+        out, m = self.pack(src)
+        def lie(d):
+            man = json.loads(d); man["shrink_ratio"] = 99999
+            return ks.canonical_json(man)
+        bad = self._tamper(out, "manifest.json", lie)
+        with self.assertRaises(ValueError):
+            ks.verify_container(bad)
+
+    def test_truncated_container_refused(self):
+        src = self.dir / "img.png"; make_image(src)
+        out, _ = self.pack(src)
+        bad = self.dir / "trunc.kp26"
+        bad.write_bytes(out.read_bytes()[:100])
+        with self.assertRaises(Exception):
+            ks.verify_container(bad)
+
+    def test_v1_container_still_verifies(self):
+        # Backward compatibility: v1 = manifest + payload, no integrity.
+        src = self.dir / "note.txt"; src.write_bytes(b"v1 " * 300)
+        kind, cands = ks.evaluate(src, "exact")
+        best = min((c for c in cands if c["passes_gate"]),
+                   key=lambda c: len(c["data"]))
+        manifest = {"format": "kp26shrink/1", "original_name": src.name,
+                    "kind": kind, "mode": "exact",
+                    "original_bytes": src.stat().st_size,
+                    "original_sha256": ks.sha_file(src),
+                    "canonical_sha256": best["canonical_sha"],
+                    "strategy": best["strategy"], "payload_ext": best["ext"],
+                    "payload_bytes": len(best["data"]),
+                    "payload_sha256": ks.sha_bytes(best["data"]),
+                    "exact_reconstruction": True, "quality_db": None,
+                    "shrink_ratio": 1.0, "all_candidates": []}
+        out = self.dir / "v1.kp26"
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
+            z.writestr("manifest.json", json.dumps(manifest, indent=2))
+            z.writestr(f"payload.{best['ext']}", best["data"])
+        report = ks.verify_container(out)
+        self.assertTrue(report["ok"])
+        self.assertFalse(report["integrity_file"])
+        _, back, exact = ks.unpack(out, self.dir / "v1_back.txt")
+        self.assertTrue(exact)
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
+
+class TestUniversal(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory(); self.dir = Path(self.td.name)
+    def tearDown(self): self.td.cleanup()
+
+    def test_sniff_photo_renamed_bin(self):
+        src = self.dir / "photo.bin"; make_image(src)
+        self.assertEqual(ks.sniff_kind(src), "image")
+
+    def test_sniff_video_renamed_dat(self):
+        src = self.dir / "clip.dat"; make_video(src)
+        self.assertEqual(ks.sniff_kind(src), "video")
+
+    def test_universal_file_strategies_exact(self):
+        src = self.dir / "data.log"
+        src.write_bytes(b"2026-12-24 INFO kp26 universal shrink test line\n" * 500)
+        out = self.dir / "data.kp26"
+        m = ks.pack(src, "exact", out)
+        names = [c["strategy"] for c in m["all_candidates"]]
+        for expected in ("zstd-19", "xz-9", "lzma-9", "bz2-9", "gzip-9"):
+            self.assertIn(expected, names)
+        self.assertIn("content_analysis", m)
+        _, back, exact = ks.unpack(out, self.dir / "back.log")
+        self.assertTrue(exact and back.read_bytes() == src.read_bytes())
+
+    def test_profiles_select_differently(self):
+        cands = [
+            dict(strategy="small-lowq", data=b"x" * 100, exact=False,
+                 quality_db=31.0, encode_seconds=5.0, passes_gate=True),
+            dict(strategy="big-highq", data=b"x" * 900, exact=False,
+                 quality_db=45.0, encode_seconds=1.0, passes_gate=True),
+        ]
+        self.assertEqual(ks.select_best(cands, "smallest")["strategy"], "small-lowq")
+        self.assertEqual(ks.select_best(cands, "quality")["strategy"], "big-highq")
+        self.assertEqual(ks.select_best(cands, "fast")["strategy"], "big-highq")
+        self.assertEqual(ks.select_best(cands, "balanced")["strategy"], "big-highq")
+
+    def test_recipe_regenerative_exact(self):
+        recipe = {"generator": "json-records", "seed": 26, "count": 5000,
+                  "filename": "records.json"}
+        src = self.dir / "records.recipe.json"
+        src.write_text(json.dumps(recipe))
+        out = self.dir / "records.kp26"
+        m = ks.pack_recipe(src, out)
+        self.assertGreater(m["shrink_ratio"], 50)
+        self.assertTrue(ks.verify_container(out)["ok"])
+        _, back, exact = ks.unpack(out, self.dir / "records_back.json")
+        self.assertTrue(exact)
+        self.assertEqual(ks.sha_file(back), m["original_sha256"])
+
+    def test_recipe_gradient_image(self):
+        recipe = {"generator": "gradient-image", "width": 800, "height": 600}
+        src = self.dir / "grad.recipe.json"; src.write_text(json.dumps(recipe))
+        out = self.dir / "grad.kp26"
+        m = ks.pack_recipe(src, out)
+        _, back, exact = ks.unpack(out, self.dir / "grad_back.png")
+        self.assertTrue(exact and back.exists())
