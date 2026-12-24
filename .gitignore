@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.kp26
+benchmark/corpus/
+benchmark/*.kp26
+*_back*
+.DS_Store
