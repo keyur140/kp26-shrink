@@ -150,6 +150,15 @@ manifests and truncated containers. v1 containers still verify/unpack.
   timestamps are not implemented yet.
 
 
+## Downloads (works everywhere)
+
+| Platform | Get it |
+|---|---|
+| **Android phone** | `KP26-Shrink-OS.apk` from Releases — install, add photos/videos, library stays on-device |
+| **Any browser / iPhone / desktop** | KP26 Shrink OS PWA in `app/` (hosted copy in `docs/`) — installable, offline |
+| **Python (Windows/macOS/Linux)** | clone this repo: `kp26shrink.py`, `kp26verify.py`, `kp26store.py` |
+| **Rebuild the APK** | `android/build-apk.sh` (aapt2 + javac + d8, no Gradle) |
+
 ## Storage engine (`kp26store.py`)
 
 Content-defined chunking, content-addressed dedup store, incremental
