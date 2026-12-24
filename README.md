@@ -4,11 +4,11 @@
 
 Author: Keyur Shaileshkumar Patel · ORCID [0009-0008-5261-043X](https://orcid.org/0009-0008-5261-043X) · GitHub [@keyur140](https://github.com/keyur140)
 
-Status: private research prototype, v0.3.0-universal (2026-12-24). Not yet public.
+Status: private research prototype, v0.4.0-trust (2026-12-24). Not yet public.
 
 ![KP26 Shrink banner](assets/banner.svg)
 
-![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-23%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-private%20prototype-orange)
+![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-30%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-private%20prototype-orange)
 
 ## At a glance
 
@@ -21,7 +21,8 @@ Status: private research prototype, v0.3.0-universal (2026-12-24). Not yet publi
 | **Gates** | average + worst-segment quality, A/V drift, resolution, hash |
 | **Container** | canonical manifest + payloads + integrity.json (Merkle root) |
 | **Guarantee** | payload never grows; failures recorded, never hidden |
-| **Tests** | 23 passing, incl. corruption, VFR, bundles, recipes |
+| **Tests** | 30 passing, incl. corruption, hostile archives, signatures, VFR |
+| **Trust** | independent verifier (`kp26verify.py`, no shared code) + Ed25519 signing |
 
 ![Architecture](assets/architecture.svg)
 
@@ -144,3 +145,21 @@ manifests and truncated containers. v1 containers still verify/unpack.
   `docs/SECOND_OPINION_2026-12-24.md`).
 - No signatures yet (hash + Merkle prove integrity, not authorship);
   Ed25519 planned when there is a second user.
+
+
+## Author
+
+| | |
+|---|---|
+| **Author** | **Keyur Shaileshkumar Patel** |
+| **Lab** | KP26 Research Lab (independent) |
+| **ORCID** | [0009-0008-5261-043X](https://orcid.org/0009-0008-5261-043X) |
+| **GitHub** | [@keyur140](https://github.com/keyur140) |
+| **Affiliation** | MSc Artificial Intelligence, Brunel University London |
+| **Contact** | kp26.research.lab@gmail.com |
+
+AI assistance disclosure: developed with AI assistance (Claude / Muse)
+under the author's direction. Research ideas, design decisions and
+responsibility are the author's; AI tools are not authors. See
+`NOTICE.md`. Licence: all rights reserved until the author chooses a
+licence; no public release has been made.
