@@ -4,11 +4,11 @@
 
 Author: Keyur Shaileshkumar Patel · ORCID [0009-0008-5261-043X](https://orcid.org/0009-0008-5261-043X) · GitHub [@keyur140](https://github.com/keyur140)
 
-Status: private research prototype, v0.4.0-trust (2026-12-24). Not yet public.
+Status: private research prototype, v0.5.0-intelligent + kp26store (2026-12-24). Not yet public.
 
 ![KP26 Shrink banner](assets/banner.svg)
 
-![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-30%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-private%20prototype-orange)
+![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-34%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-private%20prototype-orange)
 
 ## At a glance
 
@@ -21,8 +21,10 @@ Status: private research prototype, v0.4.0-trust (2026-12-24). Not yet public.
 | **Gates** | average + worst-segment quality, A/V drift, resolution, hash |
 | **Container** | canonical manifest + payloads + integrity.json (Merkle root) |
 | **Guarantee** | payload never grows; failures recorded, never hidden |
-| **Tests** | 30 passing, incl. corruption, hostile archives, signatures, VFR |
+| **Tests** | 34 passing, incl. corruption, hostile archives, signatures, chunk store, repair |
 | **Trust** | independent verifier (`kp26verify.py`, no shared code) + Ed25519 signing |
+| **Store** | `kp26store.py`: content-defined chunking, dedup, incremental, parity repair, digital twin |
+| **Results** | [docs/RESULTS_2026-12-24.md](docs/RESULTS_2026-12-24.md) |
 
 ![Architecture](assets/architecture.svg)
 
