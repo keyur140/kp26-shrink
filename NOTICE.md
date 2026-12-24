@@ -15,7 +15,7 @@ London, UK.
 
 | Part | Licence |
 |---|---|
-| Code: `kp26shrink.py`, `kp26verify.py`, `kp26atom.py`, `benchmark.py`, `tests/` | GNU Affero General Public License v3.0 only (`AGPL-3.0-only`, full text in [`LICENSE`](LICENSE)), or a paid commercial licence ([`COMMERCIAL.md`](COMMERCIAL.md)) |
+| Code: `kp26shrink.py`, `kp26verify.py`, `kp26store.py`, `kp26atom.py`, `benchmark.py`, `experiment_adaptive.py`, `app/`, `tests/` | GNU Affero General Public License v3.0 only (`AGPL-3.0-only`, full text in [`LICENSE`](LICENSE)), or a paid commercial licence ([`COMMERCIAL.md`](COMMERCIAL.md)) |
 | Documents: `README.md`, `docs/`, benchmark reports, diagrams in `assets/` | CC BY-NC-ND 4.0 ([`LICENSE-DOCS.md`](LICENSE-DOCS.md)), or a paid commercial licence ([`COMMERCIAL.md`](COMMERCIAL.md)) |
 
 ## In easy words
