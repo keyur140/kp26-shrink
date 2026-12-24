@@ -139,6 +139,7 @@ select{background:var(--panel);color:var(--text);border:1px solid #ffffff22;bord
 <div id="progress"><div id="progressBar"></div><span id="progressText"></span> <button class="secondary" id="cancelBtn" style="padding:6px 14px">Cancel</button></div>
 <main><div class="grid" id="grid"></div><div class="empty" id="empty"></div></main>
 
+<div id="errBox" style="display:none;position:fixed;inset:0;background:#05081add;z-index:80;padding:24px"><div class="sheet"><h2 style="color:#fb7185">Video shrink FAILED</h2><p id="errText" style="white-space:pre-wrap;line-height:1.6"></p><p>Item was kept EXACT and labelled FAILED-SHRINK — not silently. Screenshot this + diagnostics and send to KP26.</p><button onclick="document.getElementById('errBox').style.display='none'">OK, I see it</button></div></div>
 <div id="detail"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
 <footer>
@@ -410,7 +411,11 @@ async function packFile(file){
     const shrunk=(await shrinkVideoNative(file))||(await shrinkVideo(file));
     if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
                exact=false;mode=packMode}
-    else toast('Video held exact: '+(lastShrinkError||'already at max shrink'));
+    else{mode="failed-shrink";
+      const reason=lastShrinkError||'already at max shrink / not smaller';
+      document.getElementById('errText').textContent='Reason: '+reason+'\nFile: '+file.name+' ('+file.size+' bytes)\nMode: '+packMode;
+      document.getElementById('errBox').style.display='block';
+      toast('FAILED-SHRINK: '+reason);}
   }
   const manifest={
     format:"kp26shrink/2",original_name:file.name,kind,mode,
@@ -712,6 +717,9 @@ async function runDiagnostics(){
   }catch(e){lines.push("storage check error: "+e.message)}
   lines.push("mode: "+packMode);
   lines.push("last shrink error: "+(lastShrinkError||"none"));
+  try{lines.push("bridge echo roundtrip: "+(b&&b.echo?b.echo("kp26-test-26"):"missing"))}catch(e){lines.push("echo error: "+e.message)}
+  lines.push("progress element present: "+!!document.getElementById("progress"));
+  lines.push("mode buttons wired: exact/smart/max present="+!!($("modeExact")&&$("modeSmart")&&$("modeMax")));
   const el=document.getElementById("diagnostics");
   if(el)el.textContent=lines.join("\n");
   return lines;

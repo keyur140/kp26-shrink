@@ -171,6 +171,8 @@ public class MainActivity extends Activity {
                 + "\"download\":true,\"android\":" + Build.VERSION.SDK_INT + "}";
         }
         @JavascriptInterface
+        public String echo(String s) { return "echo-ok:" + s + ":" + s.length(); }
+        @JavascriptInterface
         public boolean saveFile(String name, String mime, String base64) {
             try {
                 byte[] data = Base64.decode(base64, Base64.DEFAULT);
