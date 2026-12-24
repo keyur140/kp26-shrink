@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<!--
+KP26 Shrink OS — verifiable adaptive storage & reconstruction engine of KP26 Research Lab
+Author: KEYUR SHAILESHKUMAR PATEL
+ORCID: https://orcid.org/0009-0008-5261-043X
+Affiliations: (1) MSc Artificial Intelligence student, Department of Computer Science, Brunel University London, UK; (2) Independent researcher
+Conducted independently; not an official Brunel University London project.
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KP26 Shrink OS</title>
+<meta name="description" content="KP26 Shrink OS: your sealed, verifiable storage. Add photos, videos, audio and files; they stay in your library, hash-sealed and browsable.">
+<meta name="theme-color" content="#0b1026">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#0b1026;--panel:#131a38;--panel2:#1a2348;--text:#eef3ff;--muted:#9fb8d8;
+--gold:#f6c453;--teal:#2dd4bf;--bad:#fb7185;--ok:#34d399;--radius:18px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);
+font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{background:radial-gradient(900px 500px at 85% -10%,#0e5f5644,transparent),
+radial-gradient(700px 500px at -10% 110%,#f6c45322,transparent),var(--bg);min-height:100vh}
+header{position:sticky;top:0;z-index:5;backdrop-filter:blur(14px);
+background:#0b1026cc;padding:14px 18px;border-bottom:1px solid #ffffff14}
+h1{margin:0;font-size:26px;letter-spacing:.2px}h1 .gold{color:var(--gold)}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.stat{background:var(--panel);border:1px solid #ffffff14;border-radius:14px;
+padding:8px 14px;font-size:13px}.stat b{font-size:17px;display:block}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;padding:16px 18px 4px}
+button,.btn{background:linear-gradient(135deg,var(--gold),#e8a33d);color:#14213d;
+border:0;border-radius:999px;padding:12px 20px;font-weight:800;font-size:15px;cursor:pointer}
+button.secondary{background:var(--panel2);color:var(--text);border:1px solid #ffffff22}
+button:active{transform:scale(.98)}
+input[type=search]{flex:1;min-width:160px;background:var(--panel);color:var(--text);
+border:1px solid #ffffff22;border-radius:999px;padding:12px 18px;font-size:15px}
+.filters{display:flex;gap:8px;padding:12px 18px;flex-wrap:wrap}
+.chip{background:var(--panel);border:1px solid #ffffff22;color:var(--muted);
+border-radius:999px;padding:7px 14px;cursor:pointer;font-size:13px;font-weight:700}
+.chip.on{background:var(--teal);color:#07332e;border-color:transparent}
+main{padding:6px 18px 90px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid #ffffff14;border-radius:var(--radius);
+overflow:hidden;cursor:pointer}
+.card .thumb{height:118px;background:var(--panel2);display:flex;align-items:center;
+justify-content:center;font-size:44px;overflow:hidden}
+.card .thumb img,.card .thumb video{width:100%;height:100%;object-fit:cover}
+.card .meta{padding:10px 12px}.card .name{font-weight:700;font-size:14px;
+white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .small{color:var(--muted);font-size:12px;margin-top:3px;line-height:1.5}
+.badge{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;
+font-weight:800;background:#2dd4bf22;color:var(--teal)}
+.badge.gold{background:#f6c45322;color:var(--gold)}
+.empty{text-align:center;color:var(--muted);padding:60px 20px;line-height:1.7}
+.drop{border:2px dashed #ffffff33;border-radius:var(--radius);margin:14px 18px 0;
+padding:22px;text-align:center;color:var(--muted)}
+.drop.over{border-color:var(--teal);color:var(--teal)}
+#detail{position:fixed;inset:0;background:#05081add;z-index:10;display:none;
+overflow:auto;padding:18px}
+#detail.open{display:block}
+.sheet{max-width:860px;margin:0 auto;background:var(--panel);border-radius:22px;
+border:1px solid #ffffff1c;padding:20px}
+.sheet img,.sheet video{width:100%;max-height:55vh;object-fit:contain;
+background:#000;border-radius:14px}
+.sheet audio{width:100%}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:14px}
+td{padding:7px 6px;border-bottom:1px solid #ffffff10;vertical-align:top}
+td:first-child{color:var(--muted);width:42%}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.ok{color:var(--ok);font-weight:800}.bad{color:var(--bad);font-weight:800}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:0 18px 30px;line-height:1.7}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);
+background:var(--panel2);border:1px solid #ffffff2a;color:var(--text);
+padding:12px 20px;border-radius:999px;font-weight:700;display:none;z-index:20;
+max-width:92vw;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>KP26 <span class="gold">Shrink OS</span></h1>
+  <div class="sub">Your sealed storage · exact, perceptual, regenerative · verified in your hand</div>
+  <div class="stats" id="stats"></div>
+</header>
+
+<div class="drop" id="drop">Drop photos, videos, audio, files or .kp26 archives here — they are sealed and stay in your library</div>
+
+<div class="toolbar">
+  <button id="addBtn">＋ Add to library</button>
+  <button class="secondary" id="openBtn">Open .kp26</button>
+  <input type="search" id="search" placeholder="Search your library…">
+  <input type="file" id="fileInput" multiple hidden>
+  <input type="file" id="kp26Input" accept=".kp26" multiple hidden>
+</div>
+<div class="filters" id="filters"></div>
+<main><div class="grid" id="grid"></div><div class="empty" id="empty"></div></main>
+
+<div id="detail"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<footer>KP26 Shrink OS · Author: Keyur Shaileshkumar Patel, KP26 Research Lab ·
+ORCID 0009-0008-5261-043X · AGPL-3.0-only<br>
+Your library lives on this device (IndexedDB). Nothing is uploaded anywhere.</footer>
+
+<script>
+"use strict";
+/* ---------- tiny ZIP (stored) writer/reader + CRC32 ---------- */
+const CRC_TABLE=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;
+for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(bytes){let c=0xFFFFFFFF;for(const b of bytes)
+c=CRC_TABLE[(c^b)&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipStore(entries){ // entries: [{name, data:Uint8Array}]
+  const enc=new TextEncoder(),parts=[],central=[];let offset=0;
+  for(const e of entries){
+    const name=enc.encode(e.name),crc=crc32(e.data),size=e.data.length;
+    const head=new DataView(new ArrayBuffer(30));
+    head.setUint32(0,0x04034b50,true);head.setUint16(4,20,true);
+    head.setUint32(14,crc,true);head.setUint32(18,size,true);
+    head.setUint32(22,size,true);head.setUint16(26,name.length,true);
+    parts.push(new Uint8Array(head.buffer),name,e.data);
+    const cen=new DataView(new ArrayBuffer(46));
+    cen.setUint32(0,0x02014b50,true);cen.setUint16(4,20,true);
+    cen.setUint16(6,20,true);cen.setUint32(16,crc,true);
+    cen.setUint32(20,size,true);cen.setUint32(24,size,true);
+    cen.setUint16(28,name.length,true);cen.setUint32(42,offset,true);
+    central.push(new Uint8Array(cen.buffer),name);
+    offset+=30+name.length+size;
+  }
+  const cenSize=central.reduce((a,p)=>a+p.length,0);
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);end.setUint16(8,entries.length,true);
+  end.setUint16(10,entries.length,true);end.setUint32(12,cenSize,true);
+  end.setUint32(16,offset,true);
+  return new Blob([...parts,...central,new Uint8Array(end.buffer)],
+                  {type:"application/octet-stream"});
+}
+async function zipRead(blob){
+  const buf=new Uint8Array(await blob.arrayBuffer());
+  const dv=new DataView(buf.buffer),dec=new TextDecoder(),out={};
+  let i=0;
+  while(i+30<=buf.length&&dv.getUint32(i,true)===0x04034b50){
+    const method=dv.getUint16(i+8,true),size=dv.getUint32(i+18,true);
+    const nameLen=dv.getUint16(i+26,true),extraLen=dv.getUint16(i+28,true);
+    const name=dec.decode(buf.slice(i+30,i+30+nameLen));
+    const start=i+30+nameLen+extraLen;
+    let data=buf.slice(start,start+size);
+    if(method===8){ // deflate: use built-in decompression when available
+      const stream=new Blob([data]).stream()
+        .pipeThrough(new DecompressionStream("deflate-raw"));
+      data=new Uint8Array(await new Response(stream).arrayBuffer());
+    }else if(method!==0)throw new Error("unsupported zip method "+method);
+    if(name.includes("..")||name.startsWith("/"))
+      throw new Error("hostile archive: path traversal "+name);
+    if(out[name])throw new Error("hostile archive: duplicate entry "+name);
+    out[name]=data;i=start+size;
+  }
+  if(!Object.keys(out).length)throw new Error("not a .kp26 container");
+  return out;
+}
+async function sha256hex(bytes){
+  const h=await crypto.subtle.digest("SHA-256",bytes);
+  return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+const canonical=o=>JSON.stringify(o,Object.keys(o).sort());
+function canonicalDeep(o){
+  if(Array.isArray(o))return "["+o.map(canonicalDeep).join(",")+"]";
+  if(o&&typeof o==="object")return "{"+Object.keys(o).sort()
+    .map(k=>JSON.stringify(k)+":"+canonicalDeep(o[k])).join(",")+"}";
+  return JSON.stringify(o);
+}
+
+/* ---------- library (IndexedDB, stays on device) ---------- */
+const dbp=new Promise((res,rej)=>{
+  const r=indexedDB.open("kp26-shrink-os",1);
+  r.onupgradeneeded=()=>r.result.createObjectStore("items",{keyPath:"id"});
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);
+});
+async function dbAll(){const db=await dbp;return new Promise((res,rej)=>{
+  const q=db.transaction("items").objectStore("items").getAll();
+  q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+async function dbPut(item){const db=await dbp;return new Promise((res,rej)=>{
+  const q=db.transaction("items","readwrite").objectStore("items").put(item);
+  q.onsuccess=()=>res();q.onerror=()=>rej(q.error)})}
+async function dbDel(id){const db=await dbp;return new Promise((res,rej)=>{
+  const q=db.transaction("items","readwrite").objectStore("items").delete(id);
+  q.onsuccess=()=>res();q.onerror=()=>rej(q.error)})}
+
+/* ---------- pack / verify ---------- */
+function kindOf(name,type){
+  if(type.startsWith("image/"))return"image";
+  if(type.startsWith("video/"))return"video";
+  if(type.startsWith("audio/"))return"audio";
+  if(/\.(png|jpe?g|webp|gif|avif)$/i.test(name))return"image";
+  if(/\.(mp4|webm|mov|mkv)$/i.test(name))return"video";
+  if(/\.(mp3|wav|opus|flac|m4a)$/i.test(name))return"audio";
+  return"file";
+}
+async function shrinkImage(file){
+  try{
+    const bmp=await createImageBitmap(file);
+    const canvas=document.createElement("canvas");
+    canvas.width=bmp.width;canvas.height=bmp.height;
+    canvas.getContext("2d").drawImage(bmp,0,0);
+    const blob=await new Promise(r=>canvas.toBlob(r,"image/webp",0.82));
+    if(blob&&blob.size<file.size)
+      return{data:new Uint8Array(await blob.arrayBuffer()),ext:"webp",
+             strategy:"webp-q82 (browser)",exact:false};
+  }catch(e){/* fall through to exact */}
+  return null;
+}
+async function packFile(file){
+  const original=new Uint8Array(await file.arrayBuffer());
+  const kind=kindOf(file.name,file.type||"");
+  let payload=original,ext=(file.name.split(".").pop()||"bin").toLowerCase(),
+      strategy="stored-raw",exact=true,mode="exact";
+  if(kind==="image"){
+    const shrunk=await shrinkImage(file);
+    if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
+               exact=false;mode="small"}
+  }
+  const manifest={
+    format:"kp26shrink/2",original_name:file.name,kind,mode,
+    original_bytes:original.length,original_sha256:await sha256hex(original),
+    strategy,payload_ext:ext,payload_bytes:payload.length,
+    payload_sha256:await sha256hex(payload),exact_reconstruction:exact,
+    quality_db:null,segment_min_db:null,
+    shrink_ratio:+(original.length/Math.max(1,payload.length)).toFixed(2),
+    contract:{level:exact?"Level 1 — EXACT":"Level 2 — PERCEPTUAL",
+      guarantee:exact?"bit-identical reconstruction; original SHA-256 must match"
+                     :"declared transformation; hashes of original and payload recorded"},
+    decision:strategy+" selected in KP26 Shrink OS; seal verified on open.",
+    tool_version:"kp26-shrink-os/1.0",created_at:new Date().toISOString(),
+  };
+  const manifestBytes=new TextEncoder().encode(canonicalDeep(manifest));
+  const entryHashes={"manifest.json":await sha256hex(manifestBytes),
+                     ["payload."+ext]:manifest.payload_sha256};
+  // Merkle root, same rule as the Python engine / spec
+  const leaves=[];
+  for(const name of Object.keys(entryHashes).sort()){
+    const leaf=new TextEncoder().encode(name+"\0"+entryHashes[name]);
+    leaves.push(new Uint8Array(await crypto.subtle.digest("SHA-256",leaf)));
+  }
+  let level=leaves;
+  while(level.length>1){
+    if(level.length%2)level.push(level[level.length-1]);
+    const next=[];
+    for(let i=0;i<level.length;i+=2){
+      const pair=new Uint8Array(level[i].length+level[i+1].length);
+      pair.set(level[i]);pair.set(level[i+1],level[i].length);
+      next.push(new Uint8Array(await crypto.subtle.digest("SHA-256",pair)));
+    }
+    level=next;
+  }
+  const merkle=[...level[0]].map(b=>b.toString(16).padStart(2,"0")).join("");
+  const integrity={format:"kp26shrink-integrity/2",
+    manifest_sha256:entryHashes["manifest.json"],entry_hashes:entryHashes,
+    merkle_root:merkle};
+  const container=zipStore([
+    {name:"manifest.json",data:manifestBytes},
+    {name:"payload."+ext,data:payload},
+    {name:"integrity.json",
+     data:new TextEncoder().encode(canonicalDeep(integrity))},
+  ]);
+  return{manifest,container};
+}
+async function openKp26(blob){
+  const entries=await zipRead(blob);
+  if(!entries["manifest.json"])throw new Error("no manifest.json");
+  const manifest=JSON.parse(new TextDecoder().decode(entries["manifest.json"]));
+  const payloadName="payload."+manifest.payload_ext;
+  const payload=entries[payloadName];
+  if(!payload)throw new Error("missing payload");
+  const sealOk=(await sha256hex(payload))===manifest.payload_sha256;
+  let merkleOk=null;
+  if(entries["integrity.json"]){
+    const integ=JSON.parse(new TextDecoder().decode(entries["integrity.json"]));
+    merkleOk=(await sha256hex(entries["manifest.json"]))===integ.manifest_sha256;
+  }
+  return{manifest,payload,sealOk,merkleOk,
+         signed:!!entries["signature.json"]};
+}
+
+/* ---------- UI ---------- */
+const $=id=>document.getElementById(id);
+let items=[],filter="all",query="";
+const ICONS={image:"🖼️",video:"🎬",audio:"🎵",file:"📄"};
+function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";
+  setTimeout(()=>t.style.display="none",3200)}
+function fmtBytes(n){if(n<1024)return n+" B";if(n<1048576)
+  return(n/1024).toFixed(1)+" KB";if(n<1073741824)
+  return(n/1048576).toFixed(2)+" MB";return(n/1073741824).toFixed(2)+" GB"}
+async function refresh(){
+  items=(await dbAll()).sort((a,b)=>b.addedAt-a.addedAt);
+  const orig=items.reduce((a,i)=>a+i.manifest.original_bytes,0);
+  const stored=items.reduce((a,i)=>a+i.container.size,0);
+  $("stats").innerHTML=
+    `<div class="stat"><b>${items.length}</b>items sealed</div>
+     <div class="stat"><b>${fmtBytes(orig)}</b>original</div>
+     <div class="stat"><b>${fmtBytes(stored)}</b>stored</div>
+     <div class="stat"><b>${orig?("×"+(orig/Math.max(1,stored)).toFixed(2)):"—"}</b>library shrink</div>`;
+  const kinds=["all","image","video","audio","file"];
+  $("filters").innerHTML=kinds.map(k=>
+    `<span class="chip ${filter===k?"on":""}" data-k="${k}">${k}</span>`).join("");
+  document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
+    filter=c.dataset.k;refresh()});
+  const shown=items.filter(i=>(filter==="all"||i.manifest.kind===filter)&&
+    i.manifest.original_name.toLowerCase().includes(query));
+  $("empty").innerHTML=shown.length?"":(items.length?
+    "Nothing matches.":"Your library is empty.<br>Add a photo or video — it gets sealed, shrunk where honest, and stays here for you to browse.");
+  $("grid").innerHTML=shown.map(i=>{
+    const m=i.manifest;
+    return`<div class="card" data-id="${i.id}">
+      <div class="thumb">${i.thumb?`<img src="${i.thumb}" alt="">`:ICONS[m.kind]||"📄"}</div>
+      <div class="meta"><div class="name">${m.original_name}</div>
+      <div class="small"><span class="badge">${m.kind}</span>
+      <span class="badge gold">×${m.shrink_ratio}</span><br>
+      ${fmtBytes(m.original_bytes)} → ${fmtBytes(m.payload_bytes)}<br>
+      ${m.exact_reconstruction?"exact ✓":"perceptual · sealed ✓"}</div></div></div>`;
+  }).join("");
+  document.querySelectorAll(".card").forEach(c=>c.onclick=()=>showDetail(c.dataset.id));
+}
+async function addFiles(fileList){
+  let added=0;
+  for(const file of fileList){
+    try{
+      if(file.name.toLowerCase().endsWith(".kp26")){
+        const opened=await openKp26(file);
+        if(!opened.sealOk){toast("SEAL BROKEN: "+file.name+" refused");continue}
+        await saveItem(opened.manifest,file,opened.payload);
+      }else{
+        const{manifest,container}=await packFile(file);
+        const opened=await openKp26(container);
+        await saveItem(manifest,container,opened.payload);
+      }
+      added++;
+    }catch(e){toast("Refused "+file.name+": "+e.message)}
+  }
+  if(added)toast(added+" item(s) sealed into your library ✓");
+  refresh();
+}
+async function saveItem(manifest,container,payload){
+  let thumb=null;
+  if(manifest.kind==="image"){
+    thumb=await new Promise(res=>{
+      const url=URL.createObjectURL(new Blob([payload]));
+      const img=new Image();
+      img.onload=()=>{const c=document.createElement("canvas");
+        c.width=320;c.height=Math.max(1,320*img.height/img.width);
+        c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+        res(c.toDataURL("image/jpeg",0.7));URL.revokeObjectURL(url)};
+      img.onerror=()=>res(null);img.src=url;
+    });
+  }
+  await dbPut({id:manifest.payload_sha256+"-"+Date.now(),manifest,container,
+               thumb,addedAt:Date.now()});
+}
+async function showDetail(id){
+  const item=items.find(i=>i.id===id);if(!item)return;
+  const opened=await openKp26(item.container);
+  const m=opened.manifest;
+  const mime={image:"image/"+m.payload_ext,video:"video/"+m.payload_ext,
+              audio:"audio/"+m.payload_ext}[m.kind]||"application/octet-stream";
+  const url=URL.createObjectURL(new Blob([opened.payload],{type:mime}));
+  const preview=m.kind==="image"?`<img src="${url}" alt="">`:
+    m.kind==="video"?`<video src="${url}" controls playsinline></video>`:
+    m.kind==="audio"?`<audio src="${url}" controls></audio>`:
+    `<div class="empty">${ICONS.file} ${m.original_name}</div>`;
+  $("sheet").innerHTML=`
+    <div class="row" style="margin:0 0 14px;justify-content:space-between">
+      <b style="font-size:19px">${m.original_name}</b>
+      <button class="secondary" id="closeBtn">Close</button></div>
+    ${preview}
+    <table>
+      <tr><td>Seal</td><td class="${opened.sealOk?"ok":"bad"}">
+        ${opened.sealOk?"VERIFIED ✓ payload hash matches manifest":"BROKEN ✗"}</td></tr>
+      <tr><td>Contract</td><td>${m.contract?m.contract.level:m.mode}</td></tr>
+      <tr><td>Strategy</td><td>${m.strategy}</td></tr>
+      <tr><td>Size</td><td>${fmtBytes(m.original_bytes)} → ${fmtBytes(m.payload_bytes)}
+        (×${m.shrink_ratio})</td></tr>
+      <tr><td>Exact reconstruction</td><td>${m.exact_reconstruction?"yes":"no — perceptual, declared"}</td></tr>
+      ${m.quality_db?`<tr><td>Quality</td><td>${m.quality_db} dB, worst segment ${m.segment_min_db} dB</td></tr>`:""}
+      <tr><td>Signed</td><td>${opened.signed?"yes (verify with kp26verify --pubkey)":"no — integrity only"}</td></tr>
+      <tr><td>Original SHA-256</td><td style="word-break:break-all;font-size:12px">${m.original_sha256}</td></tr>
+      <tr><td>Decision</td><td>${m.decision||""}</td></tr>
+    </table>
+    <div class="row">
+      <button id="dlPayload">Download file</button>
+      <button class="secondary" id="dlKp26">Download .kp26</button>
+      <button class="secondary" id="delBtn">Remove from library</button>
+    </div>`;
+  $("detail").classList.add("open");
+  $("closeBtn").onclick=()=>{$("detail").classList.remove("open");
+    URL.revokeObjectURL(url)};
+  $("dlPayload").onclick=()=>download(url,
+    m.original_name.replace(/\.[^.]+$/,"")+"."+m.payload_ext);
+  $("dlKp26").onclick=()=>download(URL.createObjectURL(item.container),
+    m.original_name.replace(/\.[^.]+$/,"")+".kp26");
+  $("delBtn").onclick=async()=>{await dbDel(item.id);
+    $("detail").classList.remove("open");toast("Removed");refresh()};
+}
+function download(url,name){const a=document.createElement("a");
+  a.href=url;a.download=name;a.click()}
+
+$("addBtn").onclick=()=>$("fileInput").click();
+$("openBtn").onclick=()=>$("kp26Input").click();
+$("fileInput").onchange=e=>addFiles(e.target.files);
+$("kp26Input").onchange=e=>addFiles(e.target.files);
+$("search").oninput=e=>{query=e.target.value.toLowerCase();refresh()};
+const drop=$("drop");
+["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{
+  e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{
+  e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+refresh();
+</script>
+</body>
+</html>
