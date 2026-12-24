@@ -85,6 +85,15 @@ def main():
             results.append({"file": f.name, "split": split, "failure": str(e)})
             print(f"{f.name:28} FAILED: {e}")
     (ROOT / "RESULTS.json").write_text(json.dumps(results, indent=2))
+    # Learning benchmark database: append-only structured history.
+    import datetime, platform
+    with open(ROOT / "history.jsonl", "a") as fh:
+        for r in results:
+            fh.write(json.dumps({**r, "candidates": len(r.get("candidates", [])),
+                                 "run_at": datetime.datetime.now(
+                                     datetime.timezone.utc).isoformat(),
+                                 "tool_version": ks.VERSION,
+                                 "platform": platform.platform()}) + "\n")
     lines = ["# KP26Shrink benchmark v1 (deterministic synthetic corpus)",
              "", "| File | Split | Mode | Original | Payload | Ratio | Strategy | Quality dB | Segment min | Verify |",
              "|---|---|---|---:|---:|---:|---|---:|---:|---|"]
