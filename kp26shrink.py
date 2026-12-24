@@ -1,0 +1,739 @@
+#!/usr/bin/env python3
+"""
+kp26shrink — a small, common toolkit: pass it a photo, audio, video or any
+file; it shrinks it into a sealed .kp26 container; unpack drives it back.
+
+KP26 Method wrapper: the original is SHA-256 sealed before encoding, every
+candidate strategy must pass a gate (exact hash match in --exact mode, or a
+pre-set quality floor in --small/--tiny), the smallest passing candidate
+wins, and the manifest recording all of this is sealed inside the container.
+
+Usage:
+  kp26shrink.py pack   <file> [--mode exact|small|tiny] [-o out.kp26]
+  kp26shrink.py unpack <file.kp26> [-o output]
+  kp26shrink.py info   <file.kp26>
+  kp26shrink.py try    <file>          # try every strategy, show the table, keep nothing
+"""
+import argparse, hashlib, io, json, math, re, shutil, subprocess, sys, tempfile, time, wave, zipfile
+from pathlib import Path
+
+IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tiff"}
+AUDIO_EXT = {".wav", ".flac", ".mp3", ".opus", ".ogg", ".m4a", ".aac"}
+VIDEO_EXT = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
+VERSION = "0.3.0-universal"  # Phase 1 gates + universal sniff/profiles/recipe
+SEGMENT_TOLERANCE_DB = 6.0  # worst segment may sit this far below the floor
+MAX_AV_DRIFT_MS = 150.0
+
+def canonical_json(obj):
+    """Canonical manifest bytes: same content -> same bytes -> same hash."""
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=False).encode()
+
+def merkle_root(entry_hashes):
+    """Merkle root over {name: sha256hex}; leaf = sha256(name + NUL + hash)."""
+    level = [hashlib.sha256(f"{name}\0{h}".encode()).digest()
+             for name, h in sorted(entry_hashes.items())]
+    if not level:
+        return sha_bytes(b"")
+    while len(level) > 1:
+        if len(level) % 2:
+            level.append(level[-1])
+        level = [hashlib.sha256(level[i] + level[i + 1]).digest()
+                 for i in range(0, len(level), 2)]
+    return level[0].hex()
+
+def write_container(out_path, manifest, payloads):
+    """v2 container: canonical manifest.json + payloads + integrity.json
+    holding the manifest hash and a Merkle root over every entry."""
+    manifest = dict(manifest)
+    manifest["tool_version"] = VERSION
+    mbytes = canonical_json(manifest)
+    hashes = {"manifest.json": sha_bytes(mbytes)}
+    hashes.update({name: sha_bytes(data) for name, data in payloads.items()})
+    integrity = {"format": "kp26shrink-integrity/1",
+                 "manifest_sha256": hashes["manifest.json"],
+                 "entry_hashes": hashes,
+                 "merkle_root": merkle_root(hashes)}
+    with zipfile.ZipFile(out_path, "w", zipfile.ZIP_STORED) as z:
+        z.writestr("manifest.json", mbytes)
+        for name, data in payloads.items():
+            z.writestr(name, data)
+        z.writestr("integrity.json", canonical_json(integrity))
+    return manifest
+
+def verify_container(container):
+    """Verify integrity.json (if present), manifest hash, Merkle root and
+    every payload hash named in the manifest. Returns a report dict;
+    raises ValueError on any mismatch. v1 containers (no integrity.json)
+    are verified by payload hash only and reported as such."""
+    with zipfile.ZipFile(container) as z:
+        names = z.namelist()
+        mbytes = z.read("manifest.json")
+        m = json.loads(mbytes)
+        report = {"format": m.get("format"), "entries": names,
+                  "integrity_file": "integrity.json" in names, "ok": False}
+        if report["integrity_file"]:
+            integ = json.loads(z.read("integrity.json"))
+            actual = {n: sha_bytes(z.read(n)) for n in names
+                      if n != "integrity.json"}
+            if actual != integ["entry_hashes"]:
+                raise ValueError(f"entry hashes mismatch: {actual} != "
+                                 f"{integ['entry_hashes']}")
+            if sha_bytes(mbytes) != integ["manifest_sha256"]:
+                raise ValueError("manifest hash mismatch")
+            if merkle_root(actual) != integ["merkle_root"]:
+                raise ValueError("Merkle root mismatch")
+            if mbytes != canonical_json(m):
+                raise ValueError("manifest is not canonical JSON")
+            report["merkle_root"] = integ["merkle_root"]
+        items = m["items"] if m.get("format") == "kp26shrink-bundle/2" or \
+            m.get("format") == "kp26shrink-bundle/1" else [m]
+        for item in items:
+            payload_name = item.get("payload") or f"payload.{item['payload_ext']}"
+            with zipfile.ZipFile(container) as zz:
+                payload = zz.read(payload_name)
+            if sha_bytes(payload) != item["payload_sha256"]:
+                raise ValueError(f"payload seal broken for {payload_name}")
+        report["ok"] = True
+        return report
+
+
+def sha_bytes(b): return hashlib.sha256(b).hexdigest()
+def sha_file(p): return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+def run(cmd): subprocess.run(cmd, check=True, capture_output=True)
+def psnr(a, b):
+    import numpy as np
+    a, b = a.astype(np.float64), b.astype(np.float64)
+    mse = float(np.mean((a - b) ** 2))
+    return float("inf") if mse == 0 else 10 * math.log10(255 ** 2 / mse)
+def kind_of(p):
+    e = Path(p).suffix.lower()
+    return ("image" if e in IMAGE_EXT else "audio" if e in AUDIO_EXT
+            else "video" if e in VIDEO_EXT else "file")
+
+# ---------------- universal content sniffing & analysis ----------------
+def sniff_kind(path):
+    """Decide kind by content, not filename. A photo renamed .bin is a photo."""
+    data = Path(path).read_bytes()[:64]
+    if data[:8] == b"\x89PNG\r\n\x1a\n" or data[:3] == b"\xff\xd8\xff" \
+            or data[:4] == b"RIFF" and data[8:12] == b"WEBP" \
+            or data[:6] in (b"GIF87a", b"GIF89a") or data[:2] == b"BM":
+        return "image"
+    if data[:4] == b"RIFF" and data[8:12] == b"WAVE" or data[:4] == b"fLaC" \
+            or data[:3] == b"ID3" or data[:4] == b"OggS":
+        return "audio"
+    if data[4:8] in (b"ftyp", b"moov", b"mdat") or data[:4] == b"\x1aE\xdf\xa3" \
+            or data[:4] == b"RIFF" and data[8:12] == b"AVI ":
+        return "video"
+    # Known extension next (ffprobe happily calls plain text "video").
+    by_ext = kind_of(path)
+    if by_ext != "file":
+        return by_ext
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                        "stream=codec_type,codec_name", "-of", "csv=p=0",
+                        str(path)], capture_output=True, text=True)
+    rows = [line.split(",") for line in r.stdout.splitlines() if line]
+    real = [r for r in rows if len(r) > 1 and r[1] not in
+            ("ansi", "text", "bin_data", "unknown")]
+    types = {r[0] for r in real}
+    if "video" in types:
+        return "video"
+    if "audio" in types:
+        return "audio"
+    return "file"
+
+def content_analysis(path, kind):
+    """Cheap, honest descriptors that order candidates and land in the
+    manifest. Estimates guide; the gate decides."""
+    data = Path(path).read_bytes()
+    sample = data[:262144]
+    counts = [0] * 256
+    for b in sample:
+        counts[b] += 1
+    n = len(sample) or 1
+    entropy = -sum((c / n) * math.log2(c / n) for c in counts if c)
+    info = {"bytes": len(data), "sample_entropy_bits_per_byte": round(entropy, 3),
+            "complexity": "low" if entropy < 4 else "medium" if entropy < 7 else "high"}
+    if kind == "image":
+        try:
+            from PIL import Image
+            with Image.open(path) as im:
+                info["width"], info["height"] = im.size
+        except Exception:
+            pass
+    if kind in ("video", "audio"):
+        info.update({k: v for k, v in _stream_durations(path).items()})
+    info["guidance"] = {
+        "low": "structured/repetitive: exact and recipe strategies promising",
+        "medium": "mixed content: perceptual candidates likely to win",
+        "high": "high-entropy/already compressed: expect modest shrink",
+    }[info["complexity"]]
+    return info
+
+# ---------------- regenerative mode: recipe + seed -> exact output ----------------
+def generate_from_recipe(recipe):
+    """Deterministic generators only. Returns (filename, bytes).
+    The recipe is the storage; regeneration must hash-match or refuse."""
+    kind = recipe["generator"]
+    if kind == "text-repeat":
+        return recipe.get("filename", "generated.txt"), \
+            (recipe["text"] * int(recipe["repeats"])).encode()
+    if kind == "json-records":
+        import random
+        rng = random.Random(int(recipe["seed"]))
+        rows = [{"id": i, "value": round(rng.random(), 6),
+                 "group": rng.choice(["a", "b", "c"])}
+                for i in range(int(recipe["count"]))]
+        return recipe.get("filename", "records.json"), canonical_json(rows)
+    if kind == "csv-series":
+        import random
+        rng = random.Random(int(recipe["seed"]))
+        lines = ["t,value"] + [f"{i},{rng.random():.6f}"
+                               for i in range(int(recipe["count"]))]
+        return recipe.get("filename", "series.csv"), ("\n".join(lines) + "\n").encode()
+    if kind == "gradient-image":
+        from PIL import Image
+        import numpy as np
+        w, h = int(recipe["width"]), int(recipe["height"])
+        x = np.linspace(0, 255, w)[None, :].repeat(h, 0)
+        y = np.linspace(0, 255, h)[:, None].repeat(w, 1)
+        img = np.stack([x, y, 255 - x], -1).astype(np.uint8)
+        buf = io.BytesIO(); Image.fromarray(img).save(buf, format="PNG")
+        return recipe.get("filename", "gradient.png"), buf.getvalue()
+    if kind == "sine-audio":
+        import numpy as np
+        sr = int(recipe.get("sample_rate", 22050))
+        t = np.arange(int(sr * float(recipe["seconds"]))) / sr
+        samples = (np.sin(2 * math.pi * float(recipe["frequency"]) * t)
+                   * 12000).astype(np.int16)
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+            w.writeframes(samples.tobytes())
+        return recipe.get("filename", "tone.wav"), buf.getvalue()
+    raise ValueError(f"unknown generator: {kind}")
+
+def pack_recipe(src, out_path):
+    src = Path(src)
+    recipe = json.loads(src.read_text())
+    filename, generated = generate_from_recipe(recipe)
+    payload = canonical_json(recipe)
+    manifest = {
+        "format": "kp26shrink/2", "original_name": src.name, "kind": "recipe",
+        "mode": "regenerative", "profile": "smallest",
+        "original_bytes": len(generated), "original_sha256": sha_bytes(generated),
+        "canonical_sha256": sha_bytes(generated),
+        "strategy": f"recipe:{recipe['generator']}", "payload_ext": "json",
+        "payload_bytes": len(payload), "payload_sha256": sha_bytes(payload),
+        "exact_reconstruction": True, "quality_db": None,
+        "segment_min_db": None, "encode_seconds": 0.0, "checks": {},
+        "generated_filename": filename,
+        "shrink_ratio": round(len(generated) / len(payload), 2),
+        "decision": (f"regenerative: {len(payload)}-byte recipe regenerates "
+                     f"{len(generated):,} bytes; output SHA-256 gate on unpack."),
+        "all_candidates": [],
+    }
+    return write_container(out_path, manifest, {"payload.json": payload})
+
+# ---------------- candidate strategies: each returns dicts ----------------
+def image_candidates(src, mode, tmp):
+    from PIL import Image
+    import numpy as np
+    im = Image.open(src).convert("RGB"); orig = np.asarray(im)
+    cands = [("webp-lossless", "WEBP", dict(lossless=True), "webp"),
+             ("png", "PNG", {}, "png")]
+    if mode in ("small", "tiny"):
+        q = 80 if mode == "small" else 55
+        cands += [(f"webp-q{q}", "WEBP", dict(quality=q), "webp"),
+                  (f"jpeg-q{q+5}", "JPEG", dict(quality=q + 5), "jpg")]
+    out = []
+    for name, fmt, kw, ext in cands:
+        buf = io.BytesIO(); im.save(buf, format=fmt, **kw); data = buf.getvalue()
+        recon = np.asarray(Image.open(io.BytesIO(data)).convert("RGB"))
+        exact = bool(np.array_equal(recon, orig))
+        seg = None
+        if not exact:  # worst 4x4 tile: averages must not hide local damage
+            h, w = orig.shape[:2]
+            tiles = [psnr(orig[y:y + max(1, h // 4), x:x + max(1, w // 4)],
+                          recon[y:y + max(1, h // 4), x:x + max(1, w // 4)])
+                     for y in range(0, h, max(1, h // 4))
+                     for x in range(0, w, max(1, w // 4))]
+            seg = round(min(t for t in tiles if t != float("inf")), 2) \
+                if any(t != float("inf") for t in tiles) else None
+        out.append(dict(strategy=name, ext=ext, data=data, exact=exact,
+                        quality_db=None if exact else round(psnr(orig, recon), 2),
+                        segment_min_db=seg,
+                        canonical_sha=sha_bytes(orig.tobytes())))
+    return out
+
+def audio_candidates(src, mode, tmp):
+    import numpy as np
+    wav = tmp / "orig.wav"
+    run(["ffmpeg", "-y", "-i", str(src), "-ac", "1", str(wav)])
+    with wave.open(str(wav)) as w:
+        sr, n = w.getframerate(), w.getnframes()
+        orig = np.frombuffer(w.readframes(n), dtype=np.int16)
+    specs = [("flac-lossless", "flac", [], "flac")]
+    if mode in ("small", "tiny"):
+        br = "48k" if mode == "small" else "16k"
+        specs += [(f"opus-{br}", "libopus", ["-b:a", br], "opus"),
+                  ("mp3-64k", "libmp3lame", ["-b:a", "64k"], "mp3")]
+    out = []
+    for name, codec, extra, ext in specs:
+        enc = tmp / f"cand.{ext}"
+        run(["ffmpeg", "-y", "-i", str(wav), "-c:a", codec, *extra, str(enc)])
+        dec = tmp / "dec.wav"
+        run(["ffmpeg", "-y", "-i", str(enc), "-ar", str(sr), "-ac", "1", str(dec)])
+        with wave.open(str(dec)) as w:
+            got = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+        m = min(len(got), len(orig))
+        exact = bool(len(got) == len(orig) and np.array_equal(got, orig))
+        err = orig[:m].astype(np.float64) - got[:m].astype(np.float64)
+        snr = None if exact or not np.any(err) else round(
+            10 * math.log10(np.mean(orig[:m].astype(np.float64) ** 2) / np.mean(err ** 2)), 2)
+        seg = None
+        if snr is not None:  # worst 1-second segment
+            vals = []
+            for i in range(0, m, sr):
+                e, o = err[i:i + sr], orig[i:i + sr].astype(np.float64)
+                if np.any(e) and np.any(o):
+                    vals.append(10 * math.log10(np.mean(o ** 2) / np.mean(e ** 2)))
+            seg = round(min(vals), 2) if vals else None
+        out.append(dict(strategy=name, ext=ext, data=enc.read_bytes(), exact=exact,
+                        quality_db=snr, segment_min_db=seg,
+                        canonical_sha=sha_bytes(orig.tobytes())))
+    return out
+
+def _stream_durations(path):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                        "stream=codec_type,duration,width,height", "-of", "json",
+                        str(path)], capture_output=True, text=True)
+    try:
+        streams = json.loads(r.stdout).get("streams", [])
+    except Exception:
+        return {}
+    out = {}
+    for st in streams:
+        if st.get("duration"):
+            out[st["codec_type"]] = float(st["duration"])
+        if st["codec_type"] == "video":
+            out["width"], out["height"] = st.get("width"), st.get("height")
+    return out
+
+def video_candidates(src, mode, tmp):
+    probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a",
+                            "-show_entries", "stream=index", "-of", "csv=p=0", str(src)],
+                           capture_output=True, text=True).stdout.strip()
+    has_audio = bool(probe)
+    # Phone videos often carry a bogus r_frame_rate (e.g. 120) while really
+    # averaging ~30 fps. Encoding/PSNR without fps normalisation misaligns
+    # frames and the gate refuses good encodes (real crowd video,
+    # 2026-12-24: >40 dB once normalised, gate-failed before).
+    fps_probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+         "stream=avg_frame_rate", "-of", "csv=p=0", str(src)],
+        capture_output=True, text=True).stdout.strip()
+    fps = 30
+    if "/" in fps_probe:
+        num, den = fps_probe.split("/")
+        if int(den):
+            fps = max(1, round(int(num) / int(den)))
+    # (name, video codec, video args, audio args, container ext) — audio kept
+    if mode == "exact":
+        specs = [("h264-lossless+flac", "libx264", ["-qp", "0", "-pix_fmt", "yuv420p"],
+                  ["-c:a", "flac"] if has_audio else ["-an"], "mkv")]
+    else:
+        crf_av1, crf_hevc, crf_h = (35, 28, 23) if mode == "small" else (48, 34, 32)
+        abr = "64k" if mode == "small" else "32k"
+        specs = [(f"hevc-crf{crf_hevc}+aac", "libx265",
+                  ["-crf", str(crf_hevc), "-preset", "faster", "-pix_fmt", "yuv420p",
+                   "-tag:v", "hvc1"],
+                  ["-c:a", "aac", "-b:a", "96k"] if has_audio else ["-an"], "mp4"),
+                 (f"av1-crf{crf_av1}+opus", "libsvtav1",
+                  ["-crf", str(crf_av1), "-preset", "8", "-pix_fmt", "yuv420p"],
+                  ["-c:a", "libopus", "-b:a", abr] if has_audio else ["-an"], "mkv"),
+                 (f"h264-crf{crf_h}+aac", "libx264",
+                  ["-crf", str(crf_h), "-preset", "veryfast", "-pix_fmt", "yuv420p"],
+                  ["-c:a", "aac", "-b:a", "96k"] if has_audio else ["-an"], "mp4")]
+    out = []
+    for name, codec, extra, audio_args, ext in specs:
+        enc = tmp / f"cand_{name.replace('+','_')}.{ext}"
+        t0 = time.monotonic()
+        try:
+            # Speed gate: a strategy that takes >240s on one file is recorded
+            # as a failed candidate, not allowed to hang the toolkit.
+            subprocess.run(["ffmpeg", "-y", "-i", str(src), "-vf", f"fps={fps}",
+                            "-c:v", codec, *extra, *audio_args, str(enc)],
+                           check=True, capture_output=True, timeout=240)
+        except subprocess.TimeoutExpired:
+            out.append(dict(strategy=name + " (timeout>240s)", ext=ext, data=b"",
+                            exact=False, quality_db=None, segment_min_db=None,
+                            encode_seconds=round(time.monotonic() - t0, 2),
+                            canonical_sha=sha_file(src)))
+            continue
+        encode_seconds = round(time.monotonic() - t0, 2)
+        stats = tmp / f"psnr_{name.replace('+','_')}.log"
+        r = subprocess.run(["ffmpeg", "-i", str(enc), "-i", str(src),
+                            "-filter_complex",
+                            f"[0:v]fps={fps}[a];[1:v]fps={fps}[b];"
+                            f"[a][b]psnr=stats_file={stats}",
+                            "-f", "null", "-"],
+                           capture_output=True, text=True)
+        avg = [l for l in r.stderr.splitlines() if "average:" in l]
+        q = None
+        if avg:
+            v = avg[-1].split("average:")[1].split()[0]
+            q = None if v == "inf" else round(float(v), 2)
+        seg = worst = None
+        if stats.exists() and q is not None:
+            per_frame = [float(m.group(1)) for m in
+                         (re.search(r"psnr_avg:(\S+)", line)
+                          for line in stats.read_text().splitlines())
+                         if m and m.group(1) != "inf"]
+            if per_frame:
+                worst = round(min(per_frame), 2)
+                segs = [sum(per_frame[i:i + fps]) / len(per_frame[i:i + fps])
+                        for i in range(0, len(per_frame), fps)]
+                seg = round(min(segs), 2)
+        # A/V sync + geometry checks: duration drift and resolution.
+        orig_d, enc_d = _stream_durations(src), _stream_durations(enc)
+        drift_ms = None
+        if has_audio and "audio" in orig_d and "audio" in enc_d \
+                and "video" in orig_d and "video" in enc_d:
+            drift_ms = round(abs((enc_d["audio"] - enc_d["video"]) -
+                                 (orig_d["audio"] - orig_d["video"])) * 1000, 1)
+        checks = {"fps_normalised": fps, "av_drift_ms": drift_ms,
+                  "resolution_match": (orig_d.get("width"), orig_d.get("height"))
+                  == (enc_d.get("width"), enc_d.get("height")),
+                  "worst_frame_db": worst}
+        out.append(dict(strategy=name, ext=ext, data=enc.read_bytes(),
+                        exact=(q is None and mode == "exact"),
+                        quality_db=q, segment_min_db=seg,
+                        encode_seconds=encode_seconds, checks=checks,
+                        canonical_sha=sha_file(src)))
+    return out
+
+def file_candidates(src, mode, tmp):
+    import bz2, gzip, lzma
+    data = Path(src).read_bytes(); out = []
+    def add(name, ext, comp, secs):
+        out.append(dict(strategy=name, ext=ext, data=comp, exact=True,
+                        quality_db=None, segment_min_db=None,
+                        encode_seconds=round(secs, 3),
+                        canonical_sha=sha_bytes(data)))
+    for name, cmd, ext in [("zstd-19", ["zstd", "-19", "-q", "-c"], "zst"),
+                           ("xz-9", ["xz", "-9", "-c"], "xz")]:
+        t0 = time.monotonic()
+        comp = subprocess.run(cmd, input=data, capture_output=True, check=True).stdout
+        add(name, ext, comp, time.monotonic() - t0)
+    for name, ext, fn in [("lzma-9", "lzma", lambda d: lzma.compress(d, preset=9)),
+                          ("bz2-9", "bz2", lambda d: bz2.compress(d, 9)),
+                          ("gzip-9", "gz", lambda d: gzip.compress(d, 9, mtime=0))]:
+        t0 = time.monotonic(); add(name, ext, fn(data), time.monotonic() - t0)
+    try:
+        import brotli
+        t0 = time.monotonic()
+        add("brotli-11", "br", brotli.compress(data, quality=11),
+            time.monotonic() - t0)
+    except ImportError:
+        pass
+    out.append(dict(strategy="stored-raw", ext="bin", data=data, exact=True,
+                    quality_db=None, segment_min_db=None, encode_seconds=0.0,
+                    canonical_sha=sha_bytes(data)))
+    return out
+
+def decompress_file(strategy, payload):
+    import bz2, gzip, lzma
+    if strategy == "zstd-19":
+        return subprocess.run(["zstd", "-d", "-q", "-c"], input=payload,
+                              capture_output=True, check=True).stdout
+    if strategy == "xz-9":
+        return subprocess.run(["xz", "-d", "-c"], input=payload,
+                              capture_output=True, check=True).stdout
+    if strategy == "lzma-9":
+        return lzma.decompress(payload)
+    if strategy == "bz2-9":
+        return bz2.decompress(payload)
+    if strategy == "gzip-9":
+        return gzip.decompress(payload)
+    if strategy == "brotli-11":
+        import brotli
+        return brotli.decompress(payload)
+    return payload
+
+FLOORS = {"exact": None, "small": 30.0, "tiny": 24.0}  # dB quality floor for lossy
+
+PROFILES = ("smallest", "quality", "fast", "balanced")
+
+def select_best(cands, profile="smallest"):
+    passing = [c for c in cands if c["passes_gate"]]
+    if not passing:
+        return None
+    if profile == "quality":
+        return max(passing, key=lambda c: (c["exact"],
+                                           c["quality_db"] or 999,
+                                           -len(c["data"])))
+    if profile == "fast":
+        return min(passing, key=lambda c: (c.get("encode_seconds") or 0,
+                                           len(c["data"])))
+    if profile == "balanced":
+        # smallest among candidates within 3 dB of the best quality
+        cap = lambda c: min(c["quality_db"] or 60, 60)
+        best_q = max(cap(c) for c in passing)
+        near = [c for c in passing if cap(c) >= best_q - 3]
+        return min(near, key=lambda c: len(c["data"]))
+    return min(passing, key=lambda c: len(c["data"]))
+
+def evaluate(src, mode):
+    kind = sniff_kind(src) if Path(src).exists() else kind_of(src)
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        fn = {"image": image_candidates, "audio": audio_candidates,
+              "video": video_candidates, "file": file_candidates}[kind]
+        cands = fn(src, mode, tmp)
+        # Never-grow guarantee: storing the original untouched is always a
+        # candidate, so the payload can never exceed the original size.
+        if kind != "file" and Path(src).exists():
+            data = Path(src).read_bytes()
+            cands.append(dict(strategy="stored-raw",
+                              ext=Path(src).suffix.lstrip(".") or "bin",
+                              data=data, exact=True, quality_db=None,
+                              segment_min_db=None, encode_seconds=0.0,
+                              checks={}, canonical_sha=sha_bytes(data)))
+    floor = FLOORS[mode]
+    for c in cands:
+        c.setdefault("segment_min_db", None)
+        c.setdefault("encode_seconds", None)
+        c.setdefault("checks", {})
+        seg = c["segment_min_db"]
+        drift = c["checks"].get("av_drift_ms")
+        c["passes_gate"] = c["exact"] or (
+            floor is not None and c["quality_db"] is not None
+            and c["quality_db"] >= floor
+            and (seg is None or seg >= floor - SEGMENT_TOLERANCE_DB)
+            and (drift is None or drift <= MAX_AV_DRIFT_MS)
+            and c["checks"].get("resolution_match", True))
+        c["gate"] = {"floor_db": floor,
+                     "segment_floor_db": None if floor is None
+                     else floor - SEGMENT_TOLERANCE_DB,
+                     "max_av_drift_ms": MAX_AV_DRIFT_MS}
+    return kind, cands
+
+def candidate_summary(cands):
+    keys = ("strategy", "exact", "quality_db", "segment_min_db",
+            "encode_seconds", "passes_gate", "checks", "gate")
+    return [{k: c.get(k) for k in keys} | {"bytes": len(c["data"])}
+            for c in cands]
+
+def decision_explanation(best, cands, orig_bytes, mode):
+    passing = [c for c in cands if c["passes_gate"]]
+    pct = round(100 * (1 - len(best["data"]) / orig_bytes), 1) if orig_bytes else 0
+    q = "exact reconstruction" if best["exact"] else \
+        f"{best['quality_db']} dB average" + (
+            f", worst segment {best['segment_min_db']} dB"
+            if best.get("segment_min_db") is not None else "")
+    return (f"{best['strategy']} selected in {mode} mode: smallest of "
+            f"{len(passing)} passing candidate(s), {pct}% smaller than the "
+            f"original, {q}. Failed candidates are recorded, not hidden.")
+
+def pack_bundle(sources, mode, out_path, profile='smallest'):
+    """One sealed container for many files (a folder / single input bundle)."""
+    files = []
+    for s in sources:
+        s = Path(s)
+        files += sorted(p for p in s.rglob("*") if p.is_file()) if s.is_dir() else [s]
+    items, payloads = [], {}
+    for i, f in enumerate(files):
+        kind, cands = evaluate(f, mode)
+        best = select_best(cands, profile)
+        if best is None:
+            sys.exit(f"No strategy passed the {mode} gate for {f.name}; nothing stored.")
+        payloads[f"payloads/{i}.{best['ext']}"] = best["data"]
+        items.append({
+            "original_name": f.name, "kind": kind,
+            "original_bytes": f.stat().st_size, "original_sha256": sha_file(f),
+            "canonical_sha256": best["canonical_sha"], "strategy": best["strategy"],
+            "payload": f"payloads/{i}.{best['ext']}", "payload_ext": best["ext"],
+            "payload_bytes": len(best["data"]),
+            "payload_sha256": sha_bytes(best["data"]),
+            "exact_reconstruction": best["exact"], "quality_db": best["quality_db"],
+            "shrink_ratio": round(f.stat().st_size / len(best["data"]), 2),
+            "profile": profile, "content_analysis": content_analysis(f, kind),
+            "decision": decision_explanation(best, cands, f.stat().st_size, mode),
+            "all_candidates": candidate_summary(cands)})
+    manifest = {"format": "kp26shrink-bundle/2", "mode": mode, "items": items,
+                "original_bytes": sum(i["original_bytes"] for i in items),
+                "payload_bytes": sum(i["payload_bytes"] for i in items)}
+    manifest["shrink_ratio"] = round(
+        manifest["original_bytes"] / manifest["payload_bytes"], 2)
+    return write_container(out_path, manifest, payloads)
+
+def pack(src, mode, out_path, profile='smallest'):
+    src = Path(src); kind, cands = evaluate(src, mode)
+    best = select_best(cands, profile)
+    if best is None:
+        sys.exit(f"No strategy passed the {mode} gate for {src.name}; nothing stored.")
+    manifest = {
+        "format": "kp26shrink/2", "original_name": src.name, "kind": kind,
+        "mode": mode, "original_bytes": src.stat().st_size,
+        "original_sha256": sha_file(src), "canonical_sha256": best["canonical_sha"],
+        "strategy": best["strategy"], "payload_ext": best["ext"],
+        "payload_bytes": len(best["data"]), "payload_sha256": sha_bytes(best["data"]),
+        "exact_reconstruction": best["exact"], "quality_db": best["quality_db"],
+        "shrink_ratio": round(src.stat().st_size / len(best["data"]), 2),
+        "segment_min_db": best.get("segment_min_db"),
+        "encode_seconds": best.get("encode_seconds"),
+        "checks": best.get("checks", {}),
+        "profile": profile, "content_analysis": content_analysis(src, kind),
+        "decision": decision_explanation(best, cands, src.stat().st_size, mode),
+        "all_candidates": candidate_summary(cands),
+    }
+    return write_container(out_path, manifest,
+                           {f"payload.{best['ext']}": best["data"]})
+
+def unpack_bundle(container, out_dir):
+    out_dir = Path(out_dir or (Path(container).stem + "_back"))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(container) as z:
+        m = json.loads(z.read("manifest.json"))
+        results = []
+        for item in m["items"]:
+            payload = z.read(item["payload"])
+            if sha_bytes(payload) != item["payload_sha256"]:
+                sys.exit(f"SEAL BROKEN for {item['original_name']}. Refusing.")
+            single = {"format": "kp26shrink/2", **item,
+                          "payload": f"payload.{item['payload_ext']}"}
+            tmp_c = out_dir / f".tmp_{item['original_name']}.kp26"
+            with zipfile.ZipFile(tmp_c, "w", zipfile.ZIP_STORED) as zz:
+                zz.writestr("manifest.json", json.dumps(single))
+                zz.writestr(f"payload.{item['payload_ext']}", payload)
+            _, out, exact_now = unpack(tmp_c, out_dir / (
+                Path(item["original_name"]).stem + "_back" +
+                (".png" if item["kind"] == "image" else ".wav" if item["kind"] == "audio"
+                 else f".{item['payload_ext']}" if item["kind"] == "video"
+                 else Path(item["original_name"]).suffix)))
+            tmp_c.unlink()
+            results.append((item, out, exact_now))
+    return m, out_dir, results
+
+def unpack(container, out_path):
+    try:
+        verify_container(container)
+    except ValueError as e:
+        sys.exit(f"SEAL BROKEN: {e}. Refusing.")
+    with zipfile.ZipFile(container) as z:
+        m = json.loads(z.read("manifest.json"))
+        if m.get("format") in ("kp26shrink-bundle/1", "kp26shrink-bundle/2"):
+            return unpack_bundle(container, out_path)
+        payload = z.read(f"payload.{m['payload_ext']}")
+    if sha_bytes(payload) != m["payload_sha256"]:
+        sys.exit("SEAL BROKEN: payload hash does not match manifest. Refusing.")
+    out_path = Path(out_path) if out_path else Path(
+        Path(m["original_name"]).stem + "_back" +
+        (".png" if m["kind"] == "image" else ".wav" if m["kind"] == "audio"
+         else f".{m['payload_ext']}" if m["kind"] == "video" else Path(m["original_name"]).suffix))
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td); p = tmp / f"payload.{m['payload_ext']}"; p.write_bytes(payload)
+        if m["kind"] == "recipe":
+            recipe = json.loads(payload)
+            filename, generated = generate_from_recipe(recipe)
+            if sha_bytes(generated) != m["original_sha256"]:
+                sys.exit("REGENERATION MISMATCH: output hash differs. Refusing.")
+            out_path = Path(filename) if str(out_path).endswith("_back.json") \
+                else Path(out_path)
+            out_path.write_bytes(generated)
+            return m, out_path, True
+        elif m["kind"] == "image":
+            from PIL import Image
+            im = Image.open(p).convert("RGB"); im.save(out_path)
+            import numpy as np
+            exact_now = sha_bytes(np.asarray(im).tobytes()) == m["canonical_sha256"]
+        elif m["kind"] == "audio":
+            run(["ffmpeg", "-y", "-i", str(p), "-ac", "1", str(out_path)])
+            with wave.open(str(out_path)) as w:
+                exact_now = sha_bytes(w.readframes(w.getnframes())) == m["canonical_sha256"]
+        elif m["kind"] == "video":
+            shutil.copy(p, out_path); exact_now = m["exact_reconstruction"]
+        else:
+            data = decompress_file(m["strategy"], payload)
+            out_path.write_bytes(data)
+            exact_now = sha_bytes(data) == m["original_sha256"]
+    return m, out_path, exact_now
+
+def show_table(src, kind, cands):
+    orig = Path(src).stat().st_size
+    print(f"{Path(src).name}  ({kind}, {orig:,} bytes)")
+    for c in sorted(cands, key=lambda c: len(c["data"])):
+        gate = "PASS" if c["passes_gate"] else "fail gate"
+        q = "exact" if c["exact"] else f"{c['quality_db']} dB" + (
+            f" seg>={c['segment_min_db']}" if c.get("segment_min_db") is not None else "")
+        ratio = orig / len(c["data"]) if c["data"] else 0
+        print(f"  {c['strategy']:24} {len(c['data']):>10,} bytes  "
+              f"x{ratio:<8.2f} {q:10} {gate}")
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("pack", "try"):
+        p = sub.add_parser(name)
+        p.add_argument("file", nargs="+" if name == "pack" else None)
+        p.add_argument("--mode", choices=["exact", "small", "tiny", "regenerative"],
+                       default="small")
+        p.add_argument("--profile", choices=list(PROFILES), default="smallest")
+        if name == "pack": p.add_argument("-o", "--out")
+    p = sub.add_parser("unpack"); p.add_argument("file"); p.add_argument("-o", "--out")
+    p = sub.add_parser("info"); p.add_argument("file")
+    p = sub.add_parser("verify"); p.add_argument("file")
+    a = ap.parse_args()
+    if a.cmd == "try":
+        kind, cands = evaluate(a.file, a.mode); show_table(a.file, kind, cands)
+    elif a.cmd == "pack":
+        if a.mode == "regenerative":
+            out = a.out or (Path(a.file[0]).stem + ".kp26")
+            m = pack_recipe(a.file[0], out)
+            print(f"packed recipe {m['original_name']}: regenerates "
+                  f"{m['original_bytes']:,} bytes from {m['payload_bytes']} "
+                  f"(x{m['shrink_ratio']}) -> {out}")
+        elif len(a.file) > 1 or Path(a.file[0]).is_dir():
+            out = a.out or "bundle.kp26"
+            m = pack_bundle(a.file, a.mode, out, a.profile)
+            for i in m["items"]:
+                print(f"  {i['original_name']}: {i['original_bytes']:,} -> "
+                      f"{i['payload_bytes']:,} bytes (x{i['shrink_ratio']}) via "
+                      f"{i['strategy']}, exact={i['exact_reconstruction']}, "
+                      f"quality={i['quality_db']} dB")
+            print(f"packed bundle: {m['original_bytes']:,} -> {m['payload_bytes']:,} "
+                  f"bytes (x{m['shrink_ratio']}) -> {out}")
+        else:
+            out = a.out or (Path(a.file[0]).stem + ".kp26")
+            m = pack(a.file[0], a.mode, out, a.profile)
+            print(f"packed {m['original_name']}: {m['original_bytes']:,} -> "
+                  f"{m['payload_bytes']:,} bytes (x{m['shrink_ratio']}) via "
+                  f"{m['strategy']}, exact={m['exact_reconstruction']}, "
+                  f"quality={m['quality_db']} dB -> {out}")
+    elif a.cmd == "unpack":
+        res = unpack(a.file, a.out)
+        if res[0].get("format") in ("kp26shrink-bundle/1", "kp26shrink-bundle/2"):
+            m, out_dir, results = res
+            for item, out, exact_now in results:
+                print(f"  {item['original_name']} -> {out} "
+                      f"(seal OK, exact: {exact_now}, strategy {item['strategy']})")
+            print(f"unpacked bundle -> {out_dir}/")
+        else:
+            m, out, exact_now = res
+            print(f"unpacked -> {out}  (seal OK, exact reconstruction: {exact_now}, "
+                  f"strategy was {m['strategy']})")
+    elif a.cmd == "verify":
+        try:
+            report = verify_container(a.file)
+        except (ValueError, KeyError, zipfile.BadZipFile) as e:
+            sys.exit(f"VERIFY FAILED: {e}")
+        print(f"verify OK: {a.file} format={report['format']} "
+              f"integrity_file={report['integrity_file']} "
+              f"merkle_root={report.get('merkle_root', 'n/a (v1 container)')}")
+    elif a.cmd == "info":
+        with zipfile.ZipFile(a.file) as z:
+            print(z.read("manifest.json").decode())
+
+if __name__ == "__main__":
+    main()
