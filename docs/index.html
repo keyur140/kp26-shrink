@@ -100,6 +100,11 @@ background:#101a33;color:#cfe0ff;font-weight:700}
 border-radius:16px;padding:12px 16px;color:#cfe0ff}
 .caps summary{font-weight:800;color:#f5b942;cursor:pointer}
 .caps li{margin:6px 0}
+select{background:var(--panel);color:var(--text);border:1px solid #ffffff22;border-radius:999px;padding:11px 14px;font-weight:700}
+.card.sel{outline:3px solid var(--gold)} .selbox{position:absolute;top:8px;left:8px;width:22px;height:22px;accent-color:#f6c453}
+.card{position:relative} @keyframes pop{from{transform:scale(.92);opacity:.4}to{transform:scale(1);opacity:1}} .stat b{animation:pop .35s}
+.hint{margin:10px 18px 0;background:#f6c45318;border:1px solid #f6c45355;border-radius:14px;padding:10px 14px;color:#ffe1a0;font-size:13px}
+
 </style>
 </head>
 <body>
@@ -114,7 +119,8 @@ border-radius:16px;padding:12px 16px;color:#cfe0ff}
 <div class="toolbar">
   <div class="modeRow" role="group" aria-label="Preservation mode">
 <button id="modeExact" class="modeBtn">Exact · identical</button>
-<button id="modeSmall" class="modeBtn active">Shrink · smaller</button>
+<button id="modeSmart" class="modeBtn active">Smart shrink</button>
+<button id="modeMax" class="modeBtn">Max shrink</button>
 </div>
 <button id="addBtn">＋ Add to library</button>
   <button class="secondary" id="openBtn">Open .kp26</button>
@@ -122,20 +128,28 @@ border-radius:16px;padding:12px 16px;color:#cfe0ff}
   <input type="file" id="fileInput" multiple hidden>
   <input type="file" id="kp26Input" accept=".kp26" multiple hidden>
 </div>
+<div class="hint" id="hint">Pick Exact for bit-identical, Smart for balanced shrink, Max for smallest. Everything is sealed with SHA-256 and stays on this device.</div>
 <div class="filters" id="filters"></div>
+<div class="toolbar" style="padding-top:0">
+<select id="sortSel" aria-label="Sort library"><option value="new">Newest first</option><option value="saving">Biggest saving</option><option value="name">Name A–Z</option><option value="size">Largest original</option></select>
+<button class="secondary" id="verifyBtn">Verify all seals</button>
+<button class="secondary" id="selectBtn">Select</button>
+<span id="bulkBar" style="display:none;gap:8px;flex-wrap:wrap"><button id="bulkDl">Download selected .kp26</button><button class="secondary" id="bulkDel">Remove selected</button></span>
+</div>
+<div id="progress"><div id="progressBar"></div><span id="progressText"></span> <button class="secondary" id="cancelBtn" style="padding:6px 14px">Cancel</button></div>
 <main><div class="grid" id="grid"></div><div class="empty" id="empty"></div></main>
 
 <div id="detail"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
 <footer>
 <details class="caps" style="text-align:left;max-width:640px;margin:14px auto">
-<summary>About KP26 Shrink OS v1.0.0 — who built it</summary>
+<summary>About KP26 Shrink OS v1.1.0 — who built it</summary>
 <ul>
 <li><b>Built by:</b> Keyur Shaileshkumar Patel, KP26 Research Lab (independent research lab).</li>
 <li><b>ORCID:</b> 0009-0008-5261-043X · <b>Licence:</b> AGPL-3.0-only (code).</li>
 <li><b>Affiliations:</b> (1) MSc Artificial Intelligence student, Department of Computer Science, Brunel University London, UK; (2) Independent researcher. Conducted independently; not an official Brunel University London project.</li>
 <li><b>Exact · identical:</b> bit-identical storage, SHA-256 seal proves it.</li>
-<li><b>Shrink · smaller:</b> photos shrink to WebP, videos transcode natively on Android (MediaCodec AVC, 720p max) or in browser, files/audio gzip exact. If already at max shrink, held exact and declared — never silently degraded.</li>
+<li><b>Smart / Max shrink:</b> photos shrink to WebP, videos transcode natively on Android (MediaCodec AVC, 720p max) or in browser, files/audio gzip exact. If already at max shrink, held exact and declared — never silently degraded.</li>
 <li><b>Downloads:</b> Download file saves the real file to Downloads/KP26; Download .kp26 saves the sealed container there too.</li>
 <li><b>.kp26 files:</b> tap a downloaded .kp26 file and choose KP26 Shrink OS — it opens here, seal checked.</li>
 <li>Your library lives on this device (IndexedDB). Nothing is uploaded anywhere.</li>
@@ -143,7 +157,7 @@ border-radius:16px;padding:12px 16px;color:#cfe0ff}
 <div id="diagnostics" style="font-family:monospace;font-size:12px;white-space:pre-wrap"></div>
 <button class="secondary" id="diagBtn" type="button">Run self-test / diagnostics</button>
 </details>
-KP26 Shrink OS v1.0.0 · Author: Keyur Shaileshkumar Patel, KP26 Research Lab ·
+KP26 Shrink OS v1.1.0 · Author: Keyur Shaileshkumar Patel, KP26 Research Lab ·
 ORCID 0009-0008-5261-043X · AGPL-3.0-only<br>
 Your library lives on this device (IndexedDB). Nothing is uploaded anywhere.</footer>
 
@@ -244,14 +258,21 @@ function kindOf(name,type){
 async function shrinkImage(file){
   try{
     const bmp=await createImageBitmap(file);
+    const maxEdge=packMode==="max"?1280:1920;
+    const scale=Math.min(1,maxEdge/Math.max(bmp.width,bmp.height));
     const canvas=document.createElement("canvas");
-    canvas.width=bmp.width;canvas.height=bmp.height;
-    canvas.getContext("2d").drawImage(bmp,0,0);
-    const blob=await new Promise(r=>canvas.toBlob(r,"image/webp",0.82));
-    if(blob&&blob.size<file.size)
-      return{data:new Uint8Array(await blob.arrayBuffer()),ext:"webp",
-             strategy:"webp-q82 (browser)",exact:false};
-  }catch(e){/* fall through to exact */}
+    canvas.width=Math.max(1,Math.round(bmp.width*scale));
+    canvas.height=Math.max(1,Math.round(bmp.height*scale));
+    canvas.getContext("2d").drawImage(bmp,0,0,canvas.width,canvas.height);
+    const qualities=packMode==="max"?[0.68,0.5,0.38]:[0.82,0.68];
+    let best=null;
+    for(const q of qualities){
+      const blob=await new Promise(r=>canvas.toBlob(r,"image/webp",q));
+      if(blob&&blob.size<file.size&&(!best||blob.size<best.blob.size))best={blob,q};
+    }
+    if(best)return{data:new Uint8Array(await best.blob.arrayBuffer()),ext:"webp",
+      strategy:"webp-q"+Math.round(best.q*100)+"-trial"+qualities.length+" ("+packMode+")",exact:false};
+  }catch(e){}
   return null;
 }
 
@@ -288,7 +309,7 @@ async function shrinkVideoNative(file){
       if(!bridge.appendChunk(id,b64encodeChunk(part)))throw new Error("upload chunk failed");
       progress(Math.round(off/file.size*20),"Sending video to native shrinker…");
     }
-    for(const ratio of [35,18]){
+    for(const ratio of (packMode==='max'?[18,10]:[35,18])){
       const size=await new Promise((resolve,reject)=>{
         nativeShrinkWaiters[id]={resolve,reject};
         bridge.finishShrink(id,ratio);
@@ -334,7 +355,7 @@ async function shrinkVideo(file){
         const mime=candidates.find(c=>MediaRecorder.isTypeSupported(c));
         if(!mime){resolve(null);return;}
         const targetBps=Math.max(400000,Math.min(2500000,
-          Math.floor(file.size*8/Math.max(1,video.duration)*0.35)));
+          Math.floor(file.size*8/Math.max(1,video.duration)*(packMode==='max'?0.18:0.35))));
         const rec=new MediaRecorder(stream,{mimeType:mime,
           videoBitsPerSecond:targetBps,audioBitsPerSecond:96000});
         const chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
@@ -374,21 +395,21 @@ async function packFile(file){
   const kind=kindOf(file.name,file.type||"");
   let payload=original,ext=(file.name.split(".").pop()||"bin").toLowerCase(),
       strategy="stored-raw",exact=true,mode="exact";
-  if(packMode==="small"&&kind==="image"){
+  if(packMode!=="exact"&&kind==="image"){
     const shrunk=await shrinkImage(file);
     if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
-               exact=false;mode="small"}
+               exact=false;mode=packMode}
   }
   if(kind==="file"||kind==="audio"){
     const shrunk=await shrinkFileGzip(file);
     if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
                exact=true;mode="exact"}
   }
-  if(packMode==="small"&&kind==="video"){
+  if(packMode!=="exact"&&kind==="video"){
     toast('Shrinking video in app…');
     const shrunk=(await shrinkVideoNative(file))||(await shrinkVideo(file));
     if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
-               exact=false;mode="small"}
+               exact=false;mode=packMode}
     else toast('Video held exact: '+(lastShrinkError||'already at max shrink'));
   }
   const manifest={
@@ -402,9 +423,9 @@ async function packFile(file){
       guarantee:exact?"bit-identical reconstruction; original SHA-256 must match"
                      :"declared transformation; hashes of original and payload recorded"},
     decision:strategy+" selected in KP26 Shrink OS; seal verified on open."
-      +((packMode==="small"&&kind==="video"&&exact)
+      +((packMode!=="exact"&&kind==="video"&&exact)
         ?" Shrink attempted, fallback reason: "+(lastShrinkError||"already at max / not smaller")+".":""),
-    tool_version:"kp26-shrink-os/1.0.0",created_at:new Date().toISOString(),
+    tool_version:"kp26-shrink-os/1.1.0",created_at:new Date().toISOString(),
   };
   const manifestBytes=new TextEncoder().encode(canonicalDeep(manifest));
   const entryHashes={"manifest.json":await sha256hex(manifestBytes),
@@ -457,11 +478,12 @@ async function openKp26(blob){
 
 /* ---------- UI ---------- */
 const $=id=>document.getElementById(id);
-let packMode=localStorage.getItem('kp26-mode')||'small';
+let packMode=localStorage.getItem('kp26-mode')||'smart'; if(packMode==='small')packMode='smart';
 function setMode(m){packMode=m;localStorage.setItem('kp26-mode',m);
   $('modeExact').classList.toggle('active',m==='exact');
-  $('modeSmall').classList.toggle('active',m==='small');
-  toast(m==='exact'?'Exact mode: identical to original':'Shrink mode: smaller, declared');}
+  $('modeSmart').classList.toggle('active',m==='smart');
+  $('modeMax').classList.toggle('active',m==='max');
+  toast(m==='exact'?'Exact: identical to original':m==='max'?'Max shrink: smallest, declared':'Smart shrink: balanced, declared');}
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');
   if(navigator.vibrate)navigator.vibrate(30);
   clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600);}
@@ -481,22 +503,25 @@ async function saveToPhone(blob,name){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download=name;a.click();toast('Downloading '+name);return true;
 }
-let items=[],filter="all",query="";
+let items=[],filter="all",query="",sortMode="new",selectMode=false;const selected=new Set();let cancelFlag=false;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ICONS={image:"🖼️",video:"🎬",audio:"🎵",file:"📄"};
-function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";
-  setTimeout(()=>t.style.display="none",3200)}
 function fmtBytes(n){if(n<1024)return n+" B";if(n<1048576)
   return(n/1024).toFixed(1)+" KB";if(n<1073741824)
   return(n/1048576).toFixed(2)+" MB";return(n/1073741824).toFixed(2)+" GB"}
 async function refresh(){
-  items=(await dbAll()).sort((a,b)=>b.addedAt-a.addedAt);
+  items=await dbAll();
+  const saving=i=>i.manifest.original_bytes-i.manifest.payload_bytes;
+  items.sort(sortMode==="saving"?(a,b)=>saving(b)-saving(a):sortMode==="name"?(a,b)=>a.manifest.original_name.localeCompare(b.manifest.original_name):sortMode==="size"?(a,b)=>b.manifest.original_bytes-a.manifest.original_bytes:(a,b)=>b.addedAt-a.addedAt);
   const orig=items.reduce((a,i)=>a+i.manifest.original_bytes,0);
   const stored=items.reduce((a,i)=>a+i.container.size,0);
   $("stats").innerHTML=
     `<div class="stat"><b>${items.length}</b>items sealed</div>
      <div class="stat"><b>${fmtBytes(orig)}</b>original</div>
      <div class="stat"><b>${fmtBytes(stored)}</b>stored</div>
-     <div class="stat"><b>${orig?("×"+(orig/Math.max(1,stored)).toFixed(2)):"—"}</b>library shrink</div>`;
+     <div class="stat"><b>${orig?("×"+(orig/Math.max(1,stored)).toFixed(2)):"—"}</b>library shrink</div>
+     <div class="stat"><b>${fmtBytes(Math.max(0,orig-stored))}</b>total saved</div>
+     <div class="stat"><b>${items.length?fmtBytes(Math.max(...items.map(i=>i.manifest.original_bytes-i.manifest.payload_bytes))):"—"}</b>biggest win</div>`;
   const kinds=["all","image","video","audio","file"];
   $("filters").innerHTML=kinds.map(k=>
     `<span class="chip ${filter===k?"on":""}" data-k="${k}">${k}</span>`).join("");
@@ -508,25 +533,33 @@ async function refresh(){
     "Nothing matches.":"Your library is empty.<br>Add a photo or video — it gets sealed, shrunk where honest, and stays here for you to browse.");
   $("grid").innerHTML=shown.map(i=>{
     const m=i.manifest;
-    return`<div class="card" data-id="${i.id}">
+    return`<div class="card ${selected.has(i.id)?"sel":""}" data-id="${i.id}">${selectMode?`<input type="checkbox" class="selbox" ${selected.has(i.id)?"checked":""}>`:""}
       <div class="thumb">${i.thumb?`<img src="${i.thumb}" alt="">`:ICONS[m.kind]||"📄"}</div>
-      <div class="meta"><div class="name">${m.original_name}</div>
+      <div class="meta"><div class="name">${esc(m.original_name)}</div>
       <div class="small"><span class="badge">${m.kind}</span>
       <span class="badge gold">×${m.shrink_ratio}</span><br>
       ${fmtBytes(m.original_bytes)} → ${fmtBytes(m.payload_bytes)}<br>
       ${m.exact_reconstruction?"exact ✓":"perceptual · sealed ✓"}</div></div></div>`;
   }).join("");
-  document.querySelectorAll(".card").forEach(c=>c.onclick=()=>showDetail(c.dataset.id));
+  document.querySelectorAll(".card").forEach(c=>c.onclick=()=>{
+    if(selectMode){selected.has(c.dataset.id)?selected.delete(c.dataset.id):selected.add(c.dataset.id);refresh();}
+    else showDetail(c.dataset.id);});
+  $("bulkBar").style.display=selectMode?"flex":"none";
+  $("hint").style.display=items.length?"none":"block";
 }
 async function addFiles(fileList){
-  let added=0;
+  let added=0;cancelFlag=false;
   for(const file of fileList){
+    if(cancelFlag){toast("Cancelled");break;}
+    progress(5,"Sealing "+file.name+"…");
     try{
       if(file.name.toLowerCase().endsWith(".kp26")){
         const opened=await openKp26(file);
         if(!opened.sealOk){toast("SEAL BROKEN: "+file.name+" refused");continue}
         await saveItem(opened.manifest,file,opened.payload);
       }else{
+        const sha=await sha256hex(new Uint8Array(await file.arrayBuffer()));
+        if(items.some(i=>i.manifest.original_sha256===sha)){toast("Duplicate skipped (same SHA-256): "+file.name);continue;}
         const{manifest,container}=await packFile(file);
         const opened=await openKp26(container);
         await saveItem(manifest,container,opened.payload);
@@ -534,6 +567,7 @@ async function addFiles(fileList){
       added++;
     }catch(e){toast("Could not hold "+file.name+": "+(e.name==="QuotaExceededError"?"phone storage quota — try Shrink mode":e.message))}
   }
+  progress(null);
   if(added)toast(added+" item(s) sealed into your library ✓");
   refresh();
 }
@@ -585,6 +619,9 @@ async function showDetail(id){
     <div class="row">
       <button id="dlPayload">Download file</button>
       <button class="secondary" id="dlKp26">Download .kp26</button>
+      <button class="secondary" id="shareBtn">Share file</button>
+      <button class="secondary" id="againBtn">Shrink again (Max)</button>
+      <button class="secondary" id="copyShaBtn">Copy SHA-256</button>
       <button class="secondary" id="delBtn">Remove from library</button>
     </div>`;
   $("detail").classList.add("open");
@@ -596,6 +633,29 @@ async function showDetail(id){
   $("dlKp26").onclick=async()=>saveToPhone(
     item.container instanceof Blob?item.container:new Blob([item.container]),
     m.original_name.replace(/\.[^.]+$/,"")+".kp26");
+  $("copyShaBtn").onclick=async()=>{try{await navigator.clipboard.writeText(m.original_sha256);toast("SHA-256 copied")}catch(e){toast(m.original_sha256)}};
+  $("shareBtn").onclick=async()=>{
+    const name=m.original_name.replace(/\.[^.]+$/,"")+"."+m.payload_ext;
+    if(window.KP26Android&&window.KP26Android.shareFile){
+      const buf=opened.payload;let bin='';
+      for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));
+      toast(window.KP26Android.shareFile(name,mime,btoa(bin))?"Share sheet opened":"Share failed");return;}
+    try{await navigator.share({title:name,files:[new File([opened.payload],name,{type:mime})]})}catch(e){toast("Share unavailable — use Download")}};
+  $("againBtn").onclick=async()=>{
+    const prev=packMode;packMode="max";toast("Trying max shrink again…");
+    try{
+      const f=new File([opened.payload],m.original_name.replace(/\.[^.]+$/,"")+"."+m.payload_ext,{type:mime});
+      const{manifest:nm,container:nc}=await packFile(f);
+      if(nm.payload_bytes<m.payload_bytes){
+        nm.original_name=m.original_name;nm.original_bytes=m.original_bytes;nm.original_sha256=m.original_sha256;
+        nm.shrink_ratio=+(m.original_bytes/nm.payload_bytes).toFixed(2);
+        nm.decision+=" Shrink-again at Max from previous payload.";
+        const no=await openKp26(nc);await dbDel(item.id);
+        await saveItem(nm,nc,no.payload);toast("Shrunk further: "+fmtBytes(m.payload_bytes)+" → "+fmtBytes(nm.payload_bytes));
+        $("detail").classList.remove("open");refresh();
+      }else toast("Already at max shrink — kept as is ✓");
+    }catch(e){toast("Shrink again failed: "+e.message)}
+    packMode=prev;};
   $("delBtn").onclick=async()=>{await dbDel(item.id);
     $("detail").classList.remove("open");toast("Removed");refresh()};
 }
@@ -614,15 +674,26 @@ const drop=$("drop");
   e.preventDefault();drop.classList.remove("over")}));
 window.openKp26FromNative=async(b64,name)=>{try{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);await addFiles([new File([u],name||"opened.kp26")]);toast("Opened "+(name||".kp26"))}catch(e){toast("Could not open: "+e.message)}};
 drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
+$("modeExact").onclick=()=>setMode("exact");
+$("modeSmart").onclick=()=>setMode("smart");
+$("modeMax").onclick=()=>setMode("max");
+setMode(packMode);
+$("sortSel").onchange=e=>{sortMode=e.target.value;refresh()};
+$("cancelBtn").onclick=()=>{cancelFlag=true;progress(null);toast("Cancelling…")};
+$("selectBtn").onclick=()=>{selectMode=!selectMode;selected.clear();$("selectBtn").textContent=selectMode?"Done":"Select";refresh()};
+$("bulkDel").onclick=async()=>{for(const id of selected)await dbDel(id);toast(selected.size+" removed");selected.clear();refresh()};
+$("bulkDl").onclick=async()=>{let n=0;for(const id of selected){const i=items.find(x=>x.id===id);if(i){await saveToPhone(i.container instanceof Blob?i.container:new Blob([i.container]),i.manifest.original_name.replace(/\.[^.]+$/,"")+".kp26");n++;}}toast(n+" .kp26 saved to Downloads/KP26")};
+$("verifyBtn").onclick=async()=>{let pass=0,fail=0;for(const i of items){try{const o=await openKp26(i.container);o.sealOk?pass++:fail++;}catch(e){fail++;}}
+  toast("Vault health: "+pass+" seals VERIFIED ✓"+(fail?", "+fail+" BROKEN ✗":", all perfect"));if(navigator.vibrate)navigator.vibrate(fail?[80,40,80]:40);};
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 refresh();
 
 async function runDiagnostics(){
-  const lines=["KP26 Shrink OS v1.0.0 self-test"];
+  const lines=["KP26 Shrink OS v1.1.0 self-test"];
   const b=window.KP26Android;
   lines.push("native bridge present: "+!!b);
   if(b){
-    lines.push("bridge methods: "+["saveFile","beginShrink","appendChunk","finishShrink","readResultChunk","cleanupShrink","bridgeInfo"].map(m=>m+"="+(typeof b[m])).join(" "));
+    lines.push("bridge methods: "+["saveFile","shareFile","beginShrink","appendChunk","finishShrink","readResultChunk","cleanupShrink","bridgeInfo"].map(m=>m+"="+(typeof b[m])).join(" "));
     try{lines.push("bridgeInfo: "+(b.bridgeInfo?b.bridgeInfo():"missing"))}catch(e){lines.push("bridgeInfo error: "+e.message)}
   }
   lines.push("download bridge: "+!!(b&&b.saveFile));

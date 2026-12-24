@@ -1,3 +1,9 @@
+## App v1.1.0 (2026-12-24)
+- Exact/Smart/Max shrink levels, image multi-quality trials, video bitrate tiers.
+- Library intelligence: total saved, biggest win, sort, multi-select bulk download/remove, duplicate SHA-256 detection.
+- Shrink-again, native share, copy SHA, verify-all vault health, diagnostics, onboarding hint, cancel.
+- Fixed unwired mode buttons + missing progress element. Zero dependency.
+
 # Changelog
 
 ## Review fixes + wiki + hosted app — 2026-12-24

@@ -166,7 +166,7 @@ public class MainActivity extends Activity {
                         if (t.equalsIgnoreCase("video/avc")) enc = info.getName();
                 }
             } catch (Exception e) { enc = "error:" + e.getMessage(); }
-            return "{\"version\":\"1.0.0\",\"bridge\":true,"
+            return "{\"version\":\"1.1.0\",\"bridge\":true,"
                 + "\"nativeShrink\":true,\"avcEncoder\":\"" + enc + "\","
                 + "\"download\":true,\"android\":" + Build.VERSION.SDK_INT + "}";
         }
@@ -189,6 +189,31 @@ public class MainActivity extends Activity {
                 act.runOnUiThread(() -> Toast.makeText(act,
                         "Saved to Downloads/KP26: " + name,
                         Toast.LENGTH_LONG).show());
+                return true;
+            } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface
+        public boolean shareFile(String name, String mime, String base64) {
+            try {
+                byte[] data = Base64.decode(base64, Base64.DEFAULT);
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                values.put(MediaStore.Downloads.MIME_TYPE, mime);
+                values.put(MediaStore.Downloads.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS + "/KP26");
+                Uri uri = act.getContentResolver().insert(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) return false;
+                try (OutputStream out =
+                             act.getContentResolver().openOutputStream(uri)) {
+                    out.write(data);
+                }
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType(mime);
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                act.runOnUiThread(() -> act.startActivity(
+                        Intent.createChooser(send, "Share " + name)));
                 return true;
             } catch (Exception e) { return false; }
         }
