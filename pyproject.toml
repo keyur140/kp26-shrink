@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "kp26-shrink"
+version = "1.1.0"
+description = "Verifiable adaptive storage and reconstruction engine (KP26 Research Lab)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "AGPL-3.0-only"}
+authors = [{name = "Keyur Shaileshkumar Patel"}]
+keywords = ["compression","preservation","verification","reproducibility","kp26"]
+[project.urls]
+Homepage = "https://github.com/keyur140/kp26-shrink"
+OSF = "https://doi.org/10.17605/OSF.IO/SBDA3"
