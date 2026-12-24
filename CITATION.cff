@@ -27,6 +27,9 @@ references:
     repository-code: "https://github.com/keyur140/kp26-method"
     notes: "Foundation reference: preregistration, SHA-256 sealing, known-answer gates."
   - type: website
+    title: "KP26 Shrink — OSF Registration (submitted 2026-12-24, DOI pending contributor approval)"
+    url: "https://osf.io/sbda3/overview"
+  - type: website
     title: "Open Science Framework"
     url: "https://osf.io"
   - type: website

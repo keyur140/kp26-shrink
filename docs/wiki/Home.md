@@ -14,3 +14,8 @@ accessibility.
 - [Benchmarks and Evidence](Benchmarks-and-Evidence.md)
 - [Security Model](Security-Model.md)
 - [Roadmap](Roadmap.md)
+
+
+## OSF registration
+
+Submitted 2026-12-24 (public, DOI pending contributor approval): https://osf.io/sbda3/overview — both PDFs uploaded to OSF Storage. Repository public and Zenodo-connected by the author; first Release v1.1.0 follows OSF DOI logging.

@@ -4,11 +4,11 @@
 
 Author: Keyur Shaileshkumar Patel · ORCID [0009-0008-5261-043X](https://orcid.org/0009-0008-5261-043X) · GitHub [@keyur140](https://github.com/keyur140)
 
-Status: research prototype — engine v0.5.0-intelligent + kp26store, **KP26 Shrink OS app v1.1.0** (2026-12-24). No Release yet (release follows OSF registration); OSF pack is a draft, not registered yet.
+Status: research prototype — engine v0.5.0-intelligent + kp26store, **KP26 Shrink OS app v1.1.0** (2026-12-24). **OSF registration submitted 2026-12-24:** [https://osf.io/sbda3/overview](https://osf.io/sbda3/overview) — DOI pending contributor approval (no DOI claimed yet). Repository is public and connected to Zenodo by the author; first GitHub Release v1.1.0 follows OSF approval/DOI logging so Zenodo can archive it.
 
 ![KP26 Shrink banner](assets/banner.svg)
 
-![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-44%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-research%20prototype-orange) ![Licence](https://img.shields.io/badge/licence-AGPL--3.0--only-blue) ![App](https://img.shields.io/badge/app-v1.1.0-purple)
+![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-44%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-research%20prototype-orange) ![Licence](https://img.shields.io/badge/licence-AGPL--3.0--only-blue) ![App](https://img.shields.io/badge/app-v1.1.0-purple) [![OSF registration](https://img.shields.io/badge/OSF-registration%20submitted-teal)](https://osf.io/sbda3/overview)
 
 ## At a glance
 
@@ -25,7 +25,7 @@ Status: research prototype — engine v0.5.0-intelligent + kp26store, **KP26 Shr
 | **Trust** | independent verifier (`kp26verify.py`, no shared code) + Ed25519 signing |
 | **Store** | `kp26store.py`: content-defined chunking, dedup, incremental, parity repair, digital twin |
 | **Results** | [docs/RESULTS_2026-12-24.md](docs/RESULTS_2026-12-24.md) · [Report PDF](docs/KP26_Shrink_Report_2026-12-24.pdf) |
-| **OSF pack** | [docs/OSF_REGISTRATION_PACK.md](docs/OSF_REGISTRATION_PACK.md) · [PDF](docs/OSF_Registration_KP26_Shrink.pdf) — draft, **not registered yet** |
+| **OSF registration** | [https://osf.io/sbda3/overview](https://osf.io/sbda3/overview) — submitted 2026-12-24, **DOI pending contributor approval** · pack: [docs/OSF_REGISTRATION_PACK.md](docs/OSF_REGISTRATION_PACK.md) · [PDF](docs/OSF_Registration_KP26_Shrink.pdf) (both PDFs uploaded to OSF Storage) |
 | **App** | **KP26 Shrink OS** (`app/`, hosted copy in `docs/` for GitHub Pages): installable PWA library — add photos/videos/files, sealed on-device, browse/search/preview, open any .kp26 with seal verification |
 | **Wiki** | [docs/wiki](docs/wiki/Home.md) — contracts, format, app, benchmarks, security, roadmap |
 
@@ -168,10 +168,13 @@ manifests and truncated containers. v1 containers still verify/unpack.
 
 ## Downloads
 
-**No Release exists yet** and no APK is published for download at
-this stage. A signed APK Release (v1.1.0) is planned after OSF
-registration; until then, build from source (below) or use the
-PWA / Python engine from a clone.
+**No GitHub Release exists yet** and no APK is published for download
+at this stage. OSF registration is submitted (DOI pending contributor
+approval, above); the repository is public and Zenodo-connected by the
+author. A signed APK Release (v1.1.0, versionCode 13) with the report
+and OSF PDFs is prepared as the first release once the OSF DOI is
+logged here, so Zenodo archives that exact release. Until then, build
+from source (below) or use the PWA / Python engine from a clone.
 
 | Platform | Get it |
 |---|---|
@@ -210,7 +213,9 @@ Also cited there: OSF and Zenodo (registration/archiving), FIPS 180-4
 (SHA-256), RFC 6962 (Merkle), RFC 8032 (Ed25519), zstd/xz/brotli/gzip,
 WebP, Android MediaCodec, PSNR/SSIM, acknowledged prior art
 (restic/Borg/IPFS/BagIt/OCFL/Nix) and the AGPL-3.0 / CC BY-NC-ND 4.0
-licences. No DOI is claimed for KP26 Shrink until an OSF/Zenodo record
+licences. OSF registration: https://osf.io/sbda3/overview (submitted
+2026-12-24; DOI pending contributor approval). No DOI is claimed for
+KP26 Shrink until OSF/Zenodo issues one
 is issued.
 
 ## Author

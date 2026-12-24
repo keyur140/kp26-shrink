@@ -1,3 +1,17 @@
+## OSF registration submitted + public launch (2026-12-24)
+- OSF Preregistration (Study Plan) submitted 2026-12-24, public:
+  https://osf.io/sbda3/overview — DOI pending contributor approval
+  (no DOI claimed until OSF issues one).
+- Both PDFs uploaded to OSF Storage and verified listed:
+  `OSF_Registration_KP26_Shrink.pdf`,
+  `KP26_Shrink_Report_2026-12-24.pdf`.
+- Repository made public; author connected it to Zenodo. First
+  GitHub Release v1.1.0 (APK versionCode 13 + PDFs) follows OSF
+  DOI logging so Zenodo archives that exact release.
+- References added (KP26 Method/kp26kit foundation, ORCID, standards,
+  codecs, prior art) in `docs/REFERENCES.md`, README, CITATION.cff
+  and report PDF. 44/44 tests.
+
 ## P0 perfection pass (2026-12-24, app v1.1.0, versionCode 13)
 - Removed the hardcoded Android signing password from
   `android/build-apk.sh`: credentials now come only from environment
@@ -8,7 +22,8 @@
 - `.gitignore` hardened: keystores, APKs and `.idsig` files ignored.
 - README Downloads wording corrected: no public Release/APK exists yet.
 - Added colourful author PDFs: `docs/KP26_Shrink_Report_2026-12-24.pdf`
-  and `docs/OSF_Registration_KP26_Shrink.pdf` (OSF draft, not registered).
+  and `docs/OSF_Registration_KP26_Shrink.pdf` (at that stage an OSF
+draft; submitted later the same day, see entry above).
 - P0 fixes: app full Merkle verification (entry hashes + Merkle root
   + manifest + payload seal, structured failures; verify-all counts
   full verification); image PSNR gate (Smart >=30 dB, Max >=24 dB,

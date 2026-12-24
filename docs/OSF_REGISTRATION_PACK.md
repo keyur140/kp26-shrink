@@ -1,4 +1,4 @@
-# KP26 Shrink — OSF Registration Pack (DRAFT, NOT REGISTERED)
+# KP26 Shrink — OSF Registration Pack (SUBMITTED 2026-12-24)
 
 Author: Keyur Shaileshkumar Patel · KP26 Research Lab (independent) ·
 ORCID: https://orcid.org/0009-0008-5261-043X
@@ -8,10 +8,12 @@ researcher. Conducted independently; not an official Brunel
 University London project.
 Licence: CC BY-NC-ND 4.0 (see ../LICENSE-DOCS.md)
 
-**Status: preparation only. Nothing has been submitted to OSF.
-Registration happens only after the author approves every item in
-the checklist at the end, and only BEFORE the confirmatory
-benchmark v2 is run.**
+**Status: submitted to OSF on 2026-12-24 as an OSF Preregistration
+(Study Plan), public immediately: https://osf.io/sbda3/overview
+DOI: pending contributor approval — no DOI is claimed until OSF
+issues one. Both PDFs (this pack and the report) were uploaded to
+OSF Storage and verified listed. The confirmatory benchmark v2 has
+NOT been run; everything measured so far remains exploratory.**
 
 ## Why register, and why now is the right stage
 
@@ -189,5 +191,5 @@ honest.
 - [ ] Analysis plan approved as written
 - [ ] Author name/affiliation/ORCID checked: Keyur Shaileshkumar
       Patel, ORCID 0009-0008-5261-043X, independent lab
-- [ ] Explicit go-ahead to submit on OSF (separate step; this pack
-      does not submit anything)
+- [x] Explicit go-ahead given; submitted on OSF 2026-12-24
+      (https://osf.io/sbda3/overview; DOI pending contributor approval)
