@@ -8,7 +8,7 @@ Status: private research prototype, v0.5.0-intelligent + kp26store (2026-12-24).
 
 ![KP26 Shrink banner](assets/banner.svg)
 
-![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-34%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-private%20prototype-orange)
+![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-35%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-private%20prototype-orange)
 
 ## At a glance
 
@@ -21,10 +21,11 @@ Status: private research prototype, v0.5.0-intelligent + kp26store (2026-12-24).
 | **Gates** | average + worst-segment quality, A/V drift, resolution, hash |
 | **Container** | canonical manifest + payloads + integrity.json (Merkle root) |
 | **Guarantee** | payload never grows; failures recorded, never hidden |
-| **Tests** | 34 passing, incl. corruption, hostile archives, signatures, chunk store, repair |
+| **Tests** | 35 passing, incl. corruption, hostile archives, signatures, chunk store, repair |
 | **Trust** | independent verifier (`kp26verify.py`, no shared code) + Ed25519 signing |
 | **Store** | `kp26store.py`: content-defined chunking, dedup, incremental, parity repair, digital twin |
 | **Results** | [docs/RESULTS_2026-12-24.md](docs/RESULTS_2026-12-24.md) |
+| **App** | **KP26 Shrink OS** (`app/`): installable PWA library — add photos/videos/files, sealed on-device, browse/search/preview, open any .kp26 with seal verification |
 
 ![Architecture](assets/architecture.svg)
 
@@ -83,7 +84,7 @@ python3 kp26shrink.py pack   folder/                   # one sealed bundle
 python3 kp26shrink.py verify archive.kp26              # integrity + Merkle + seals
 python3 kp26shrink.py unpack archive.kp26              # drives it back, verifies first
 python3 kp26shrink.py info   archive.kp26              # the sealed manifest
-python3 -m unittest discover -s tests -v                 # 34 tests
+python3 -m unittest discover -s tests -v                 # 35 tests
 python3 benchmark.py                                   # corpus v1 + RESULTS.md
 ```
 
