@@ -268,3 +268,87 @@ class TestUniversal(unittest.TestCase):
         m = ks.pack_recipe(src, out)
         _, back, exact = ks.unpack(out, self.dir / "grad_back.png")
         self.assertTrue(exact and back.exists())
+
+class TestV04Trust(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory(); self.dir = Path(self.td.name)
+    def tearDown(self): self.td.cleanup()
+
+    def _packed(self):
+        src = self.dir / "note.txt"; src.write_bytes(b"trust test " * 300)
+        out = self.dir / "note.kp26"; m = ks.pack(src, "exact", out)
+        return src, out, m
+
+    def test_contract_in_manifest(self):
+        _, _, m = self._packed()
+        self.assertIn("EXACT", m["contract"]["level"])
+
+    def test_independent_verifier_agrees(self):
+        _, out, _ = self._packed()
+        r = subprocess.run([sys.executable, str(Path(__file__).parent.parent
+                           / "kp26verify.py"), str(out), "--json"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(json.loads(r.stdout)["ok"])
+
+    def test_hostile_traversal_refused_by_both(self):
+        _, out, _ = self._packed()
+        bad = self.dir / "bad.kp26"
+        with zipfile.ZipFile(out) as z:
+            entries = {n: z.read(n) for n in z.namelist()}
+        entries["../evil.txt"] = b"pwned"
+        with zipfile.ZipFile(bad, "w") as z:
+            for n, d in entries.items(): z.writestr(n, d)
+        with self.assertRaises(ValueError):
+            ks.verify_container(bad)
+        r = subprocess.run([sys.executable, str(Path(__file__).parent.parent
+                           / "kp26verify.py"), str(bad)],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("REFUSED", r.stdout)
+
+    def test_duplicate_entries_refused(self):
+        bad = self.dir / "dup.kp26"
+        with zipfile.ZipFile(bad, "w") as z:
+            z.writestr("manifest.json", b"{}"); z.writestr("manifest.json", b"{}")
+        r = subprocess.run([sys.executable, str(Path(__file__).parent.parent
+                           / "kp26verify.py"), str(bad)],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+
+    def test_sign_and_verify_ed25519(self):
+        _, out, _ = self._packed()
+        key, pub = self.dir / "k.pem", self.dir / "k.pub"
+        ks.keygen(key, pub)
+        sig = ks.sign_container(out, key, pub)
+        self.assertTrue(sig["key_id"])
+        self.assertTrue(ks.verify_container(out)["ok"])
+        r = subprocess.run([sys.executable, str(Path(__file__).parent.parent
+                           / "kp26verify.py"), str(out), "--pubkey", str(pub)],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        # wrong key must refuse
+        key2, pub2 = self.dir / "k2.pem", self.dir / "k2.pub"
+        ks.keygen(key2, pub2)
+        r = subprocess.run([sys.executable, str(Path(__file__).parent.parent
+                           / "kp26verify.py"), str(out), "--pubkey", str(pub2)],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+
+    def test_recipe_caps_refuse_bomb(self):
+        with self.assertRaises(ValueError):
+            ks.generate_from_recipe({"generator": "json-records",
+                                     "seed": 1, "count": 999_999_999})
+
+    def test_pareto_frontier(self):
+        cands = [
+            dict(strategy="a", data=b"x" * 100, exact=False, quality_db=31.0,
+                 encode_seconds=5.0, passes_gate=True),
+            dict(strategy="b", data=b"x" * 900, exact=False, quality_db=45.0,
+                 encode_seconds=1.0, passes_gate=True),
+            dict(strategy="c", data=b"x" * 950, exact=False, quality_db=44.0,
+                 encode_seconds=2.0, passes_gate=True),
+        ]
+        front = ks.pareto_frontier(cands)
+        self.assertIn("a", front); self.assertIn("b", front)
+        self.assertNotIn("c", front)  # dominated by b on every axis
