@@ -26,7 +26,7 @@ from pathlib import Path
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tiff"}
 AUDIO_EXT = {".wav", ".flac", ".mp3", ".opus", ".ogg", ".m4a", ".aac"}
 VIDEO_EXT = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
-VERSION = "0.4.0-trust"  # independent verifier, signatures, hostile defence
+VERSION = "0.5.0-intelligent"  # multi-objective optimiser, hardware profiles
 SEGMENT_TOLERANCE_DB = 6.0  # worst segment may sit this far below the floor
 MAX_AV_DRIFT_MS = 150.0
 
@@ -182,6 +182,73 @@ def environment_record():
     return {"python": platform.python_version(),
             "platform": platform.platform(),
             "tool_version": VERSION}
+
+# ---------------- lifecycle inspection (digital twin for a container) ----------------
+CODEC_LONGEVITY = {
+    "hevc": "widely supported; patent-encumbered",
+    "av1": "open, growing support",
+    "h264": "universal support",
+    "webp": "wide browser support",
+    "opus": "open, wide support",
+    "flac": "open, archival-grade",
+    "zstd": "open, fast, wide adoption",
+    "brotli": "open, web-standard",
+    "xz": "open, long-lived",
+    "stored-raw": "no codec risk",
+    "recipe": "depends on generator version recorded in manifest",
+}
+def inspect_container(container):
+    """Preservation digital twin + lifecycle report for one .kp26 file."""
+    report = verify_container(container)
+    with zipfile.ZipFile(container) as z:
+        m = json.loads(z.read("manifest.json"))
+        names = z.namelist()
+    strategy = m.get("strategy", "bundle")
+    codec = next((v for k, v in CODEC_LONGEVITY.items()
+                  if strategy.startswith(k)), "unknown codec")
+    return {
+        "object": str(container), "format": m.get("format"),
+        "mode": m.get("mode"), "contract": m.get("contract"),
+        "original_bytes": m.get("original_bytes"),
+        "payload_bytes": m.get("payload_bytes"),
+        "shrink_ratio": m.get("shrink_ratio"),
+        "strategy": strategy, "codec_longevity": codec,
+        "integrity": "verified" if report["ok"] else "DAMAGED",
+        "signed": "signature.json" in names,
+        "authenticity": ("signed; verify with kp26verify --pubkey"
+                         if "signature.json" in names else
+                         "unsigned: integrity only, authorship not proven"),
+        "reconstruction": "available" if report["ok"] else "refused",
+        "migration_recommended": codec == "unknown codec",
+        "tool_version": m.get("tool_version"),
+        "state": ["fingerprint recorded", "transformation recorded",
+                  "integrity checked", "contract level declared",
+                  "lifecycle inspected"],
+    }
+
+def semantic_invariants(path):
+    """Level-4 experimental: declared properties of structured data.
+    Never claims exact preservation; invariants are checked, not assumed."""
+    data = Path(path).read_bytes()
+    text = data.decode("utf-8", "ignore")
+    inv = {"bytes": len(data), "sha256": sha_bytes(data)}
+    try:
+        obj = json.loads(text)
+        inv["type"] = "json"
+        inv["records"] = len(obj) if isinstance(obj, list) else None
+        if isinstance(obj, list) and obj and isinstance(obj[0], dict):
+            inv["keys"] = sorted(obj[0].keys())
+    except Exception:
+        lines = [l for l in text.splitlines() if l.strip()]
+        if lines and "," in lines[0]:
+            inv["type"] = "csv-like"
+            inv["rows"] = len(lines)
+            inv["columns"] = lines[0].count(",") + 1
+            inv["header"] = lines[0].split(",")
+        else:
+            inv["type"] = "text/other"
+            inv["lines"] = len(lines)
+    return inv
 
 # ---------------- universal content sniffing & analysis ----------------
 def sniff_kind(path):
@@ -573,6 +640,11 @@ def decompress_file(strategy, payload):
 FLOORS = {"exact": None, "small": 30.0, "tiny": 24.0}  # dB quality floor for lossy
 
 PROFILES = ("smallest", "quality", "fast", "balanced")
+HARDWARE_PROFILES = {
+    # name: (candidate budget multiplier note, max encode seconds per candidate)
+    "mobile-low-power": 60, "desktop": 240, "workstation": 600,
+    "server": 1200, "edge-constrained": 30,
+}
 
 def pareto_frontier(cands):
     """Non-dominated passing candidates over (bytes, -quality, seconds)."""
@@ -691,6 +763,7 @@ def pack_bundle(sources, mode, out_path, profile='smallest'):
             "profile": profile, "contract": preservation_contract(mode),
             "content_analysis": content_analysis(f, kind),
             "decision": decision_explanation(best, cands, f.stat().st_size, mode),
+            "pareto_frontier": pareto_frontier(cands),
             "all_candidates": candidate_summary(cands)})
     manifest = {"format": "kp26shrink-bundle/2", "mode": mode, "items": items,
                 "original_bytes": sum(i["original_bytes"] for i in items),
@@ -699,9 +772,9 @@ def pack_bundle(sources, mode, out_path, profile='smallest'):
         manifest["original_bytes"] / manifest["payload_bytes"], 2)
     return write_container(out_path, manifest, payloads)
 
-def pack(src, mode, out_path, profile='smallest'):
+def pack(src, mode, out_path, profile='smallest', max_seconds=None, min_quality=None):
     src = Path(src); kind, cands = evaluate(src, mode)
-    best = select_best(cands, profile)
+    best = select_best(cands, profile, max_seconds, min_quality)
     if best is None:
         sys.exit(f"No strategy passed the {mode} gate for {src.name}; nothing stored.")
     manifest = {
@@ -718,6 +791,7 @@ def pack(src, mode, out_path, profile='smallest'):
         "profile": profile, "contract": preservation_contract(mode),
         "content_analysis": content_analysis(src, kind),
         "decision": decision_explanation(best, cands, src.stat().st_size, mode),
+        "pareto_frontier": pareto_frontier(cands),
         "all_candidates": candidate_summary(cands),
     }
     return write_container(out_path, manifest,
@@ -817,6 +891,7 @@ def main():
     p = sub.add_parser("info"); p.add_argument("file")
     p = sub.add_parser("verify"); p.add_argument("file")
     p = sub.add_parser("keygen"); p.add_argument("key"); p.add_argument("pub")
+    p = sub.add_parser("inspect"); p.add_argument("file")
     p = sub.add_parser("sign"); p.add_argument("file")
     p.add_argument("--key", required=True); p.add_argument("--pub")
     a = ap.parse_args()
@@ -841,7 +916,8 @@ def main():
                   f"bytes (x{m['shrink_ratio']}) -> {out}")
         else:
             out = a.out or (Path(a.file[0]).stem + ".kp26")
-            m = pack(a.file[0], a.mode, out, a.profile)
+            budget = a.max_seconds or (HARDWARE_PROFILES[a.hardware] if a.hardware else None)
+            m = pack(a.file[0], a.mode, out, a.profile, budget, a.min_quality)
             print(f"packed {m['original_name']}: {m['original_bytes']:,} -> "
                   f"{m['payload_bytes']:,} bytes (x{m['shrink_ratio']}) via "
                   f"{m['strategy']}, exact={m['exact_reconstruction']}, "
@@ -858,6 +934,8 @@ def main():
             m, out, exact_now = res
             print(f"unpacked -> {out}  (seal OK, exact reconstruction: {exact_now}, "
                   f"strategy was {m['strategy']})")
+    elif a.cmd == "inspect":
+        print(json.dumps(inspect_container(a.file), indent=2))
     elif a.cmd == "keygen":
         kid = keygen(a.key, a.pub)
         print(f"Ed25519 keypair written: {a.key} (private, keep secret) "
