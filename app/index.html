@@ -95,6 +95,11 @@ button:active{transform:scale(.97)}
 .modeBtn{flex:1;padding:12px;border-radius:14px;border:1px solid #2a3a63;
 background:#101a33;color:#cfe0ff;font-weight:700}
 .modeBtn.active{background:linear-gradient(135deg,#f5b942,#ff8a3d);color:#141414;border:none}
+
+.caps{margin:12px 0;background:#101a33;border:1px solid #2a3a63;
+border-radius:16px;padding:12px 16px;color:#cfe0ff}
+.caps summary{font-weight:800;color:#f5b942;cursor:pointer}
+.caps li{margin:6px 0}
 </style>
 </head>
 <body>
@@ -272,6 +277,17 @@ async function shrinkVideo(file){
     video.onerror=()=>{URL.revokeObjectURL(url);resolve(null);};
   });
 }
+async function shrinkFileGzip(file){
+  if(!window.CompressionStream)return null;
+  try{
+    const stream=file.stream().pipeThrough(new CompressionStream('gzip'));
+    const blob=await new Response(stream).blob();
+    if(blob.size>0&&blob.size<file.size)
+      return{data:new Uint8Array(await blob.arrayBuffer()),ext:'gz',
+        strategy:'gzip (browser)',exact:true};
+  }catch(e){}
+  return null;
+}
 async function packFile(file){
   const original=new Uint8Array(await file.arrayBuffer());
   const kind=kindOf(file.name,file.type||"");
@@ -281,6 +297,11 @@ async function packFile(file){
     const shrunk=await shrinkImage(file);
     if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
                exact=false;mode="small"}
+  }
+  if(kind==="file"||kind==="audio"){
+    const shrunk=await shrinkFileGzip(file);
+    if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
+               exact=true;mode="exact"}
   }
   if(packMode==="small"&&kind==="video"){
     toast('Shrinking video in app…');
