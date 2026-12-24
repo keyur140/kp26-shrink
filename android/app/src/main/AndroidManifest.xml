@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KP26 Shrink OS. Author: KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab.
+     ORCID 0009-0008-5261-043X. AGPL-3.0-only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="lab.kp26.shrink">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application
+        android:label="KP26 Shrink OS"
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:allowBackup="true">
+        <activity android:name=".MainActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
