@@ -78,11 +78,20 @@ def verify_container(container):
             raise ValueError("too many entries")
         if len(set(names)) != len(names):
             raise ValueError("duplicate entry names")
+        total_extracted = 0
         for info in z.infolist():
             if info.filename.startswith("/") or ".." in Path(info.filename).parts:
                 raise ValueError(f"path traversal entry {info.filename!r}")
             if ((info.external_attr >> 16) & 0o170000) == 0o120000:
                 raise ValueError(f"symlink entry {info.filename!r}")
+            total_extracted += info.file_size
+        # Same hostile limits as the independent verifier, enforced at
+        # the unpack boundary itself.
+        if total_extracted > 4 * 1024**3:
+            raise ValueError("extracted size exceeds 4 GiB limit")
+        container_size = Path(container).stat().st_size
+        if container_size and total_extracted / container_size > 10_000:
+            raise ValueError("decompression ratio exceeds 10000x (possible bomb)")
         mbytes = z.read("manifest.json")
         m = json.loads(mbytes)
         report = {"format": m.get("format"), "entries": names,
@@ -663,12 +672,14 @@ def pareto_frontier(cands):
 
 def select_best(cands, profile="smallest", max_seconds=None, min_quality=None):
     passing = [c for c in cands if c["passes_gate"]]
+    # Hard constraints are hard: if nothing satisfies them, selection
+    # fails (None) and packing refuses — never silently relax them.
     if max_seconds is not None:
         passing = [c for c in passing
-                   if (c.get("encode_seconds") or 0) <= max_seconds] or passing
+                   if (c.get("encode_seconds") or 0) <= max_seconds]
     if min_quality is not None:
         passing = [c for c in passing
-                   if c["exact"] or (c["quality_db"] or 0) >= min_quality] or passing
+                   if c["exact"] or (c["quality_db"] or 0) >= min_quality]
     if not passing:
         return None
     if profile == "quality":
