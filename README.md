@@ -4,11 +4,11 @@
 
 Author: Keyur Shaileshkumar Patel · ORCID [0009-0008-5261-043X](https://orcid.org/0009-0008-5261-043X) · GitHub [@keyur140](https://github.com/keyur140)
 
-Status: private research prototype — engine v0.5.0-intelligent + kp26store, **KP26 Shrink OS app v1.1.0** (2026-12-24). Not yet public.
+Status: research prototype — engine v0.5.0-intelligent + kp26store, **KP26 Shrink OS app v1.1.0** (2026-12-24). No Release yet (release follows OSF registration); OSF pack is a draft, not registered yet.
 
 ![KP26 Shrink banner](assets/banner.svg)
 
-![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-38%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-private%20prototype-orange)
+![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-44%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-research%20prototype-orange) ![Licence](https://img.shields.io/badge/licence-AGPL--3.0--only-blue) ![App](https://img.shields.io/badge/app-v1.1.0-purple)
 
 ## At a glance
 
@@ -21,10 +21,11 @@ Status: private research prototype — engine v0.5.0-intelligent + kp26store, **
 | **Gates** | average + worst-segment quality, A/V drift, resolution, hash |
 | **Container** | canonical manifest + payloads + integrity.json (Merkle root) |
 | **Guarantee** | payload never grows; failures recorded, never hidden |
-| **Tests** | 38 passing, incl. corruption, hostile archives, signatures, chunk store, repair |
+| **Tests** | 44 passing, incl. corruption, hostile archives, signatures, chunk store, duplicate-chunk parity repair, app full-Merkle verify + gzip restore (Node) |
 | **Trust** | independent verifier (`kp26verify.py`, no shared code) + Ed25519 signing |
 | **Store** | `kp26store.py`: content-defined chunking, dedup, incremental, parity repair, digital twin |
-| **Results** | [docs/RESULTS_2026-12-24.md](docs/RESULTS_2026-12-24.md) |
+| **Results** | [docs/RESULTS_2026-12-24.md](docs/RESULTS_2026-12-24.md) · [Report PDF](docs/KP26_Shrink_Report_2026-12-24.pdf) |
+| **OSF pack** | [docs/OSF_REGISTRATION_PACK.md](docs/OSF_REGISTRATION_PACK.md) · [PDF](docs/OSF_Registration_KP26_Shrink.pdf) — draft, **not registered yet** |
 | **App** | **KP26 Shrink OS** (`app/`, hosted copy in `docs/` for GitHub Pages): installable PWA library — add photos/videos/files, sealed on-device, browse/search/preview, open any .kp26 with seal verification |
 | **Wiki** | [docs/wiki](docs/wiki/Home.md) — contracts, format, app, benchmarks, security, roadmap |
 
@@ -93,7 +94,7 @@ python3 kp26shrink.py pack   folder/                   # one sealed bundle
 python3 kp26shrink.py verify archive.kp26              # integrity + Merkle + seals
 python3 kp26shrink.py unpack archive.kp26              # drives it back, verifies first
 python3 kp26shrink.py info   archive.kp26              # the sealed manifest
-python3 -m unittest discover -s tests -v                 # 38 tests
+python3 -m unittest discover -s tests -v                 # 44 tests
 python3 benchmark.py                                   # corpus v1 + RESULTS.md
 ```
 
@@ -152,20 +153,32 @@ manifests and truncated containers. v1 containers still verify/unpack.
   enormously. Exact shrink of arbitrary real footage is not on offer.
 - Packing real video is slow (minutes at full resolution); candidate
   pruning is the next speed work.
-- Browser packing (KP26 Shrink OS app) shrinks images and stores other
-  media exact; full codec candidate search stays in the Python engine.
+- App image shrink is PSNR-gated (Smart ≥30 dB, Max ≥24 dB measured
+  vs original at output dimensions; failing candidates rejected, held
+  exact declared). App video shrink is perceptual and declared, but
+  video PSNR is **not measured in-app** (`quality_db: null`, never
+  claimed). Full codec candidate search stays in the Python engine.
+- App open/verify-all recomputes every entry hash and the Merkle root
+  against `integrity.json` (full verification, structured failures).
+  Exact (gzip) downloads restore the original bytes and name,
+  SHA-256 checked before download.
 - Signing is Ed25519 via OpenSSL; key rotation/revocation and trusted
   timestamps are not implemented yet.
 
 
-## Downloads (works everywhere)
+## Downloads
+
+**No Release exists yet** and no APK is published for download at
+this stage. A signed APK Release (v1.1.0) is planned after OSF
+registration; until then, build from source (below) or use the
+PWA / Python engine from a clone.
 
 | Platform | Get it |
 |---|---|
-| **Android phone** | `KP26-Shrink-OS.apk` from Releases — install, add photos/videos, library stays on-device |
-| **Any browser / iPhone / desktop** | KP26 Shrink OS PWA in `app/` (hosted copy in `docs/`) — installable, offline |
+| **Android phone** | No Release APK yet (see above). Build `KP26-Shrink-OS.apk` from source with `android/build-apk.sh`; signing password is supplied via the `KP26_KEYSTORE_PASSWORD` environment variable, never committed |
+| **Any browser / iPhone / desktop** | KP26 Shrink OS PWA in `app/` (hosted copy in `docs/` for GitHub Pages) — installable, offline |
 | **Python (Windows/macOS/Linux)** | clone this repo: `kp26shrink.py`, `kp26verify.py`, `kp26store.py` |
-| **Rebuild the APK** | `android/build-apk.sh` (aapt2 + javac + d8, no Gradle) |
+| **Rebuild the APK** | `KP26_KEYSTORE_PASSWORD=... android/build-apk.sh` (aapt2 + javac + d8, no Gradle) |
 
 ## Storage engine (`kp26store.py`)
 

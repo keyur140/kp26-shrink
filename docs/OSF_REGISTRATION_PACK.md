@@ -20,7 +20,7 @@ touched, so results — including null and failed ones — cannot be
 cherry-picked afterwards. Everything measured so far is
 **exploratory / development evidence**, explicitly NOT confirmatory:
 
-- Engine tests 38/38 passing; CI green.
+- Engine + app tests 44/44 passing; CI green.
 - Synthetic benchmark corpus v1 (14 assets, dev/held-out split).
 - Adaptive-vs-fixed experiment: adaptive won 3/3 held-out synthetic
   assets (42,045 B vs 368,572 B vs zstd+raw baseline) — encouraging,
@@ -33,13 +33,15 @@ cherry-picked afterwards. Everything measured so far is
   bit-identical. Single device, single user, no quality gate
   measured in-app.
 
-Known gaps that must be fixed or declared before confirmatory run
-(from external audit, 2026-12-24): app does not yet recompute full
-Merkle root / all entry hashes; app Smart/Max have no measured
-perceptual quality gate; kp26store parity over duplicate chunk IDs
-can cancel; large-file handling is not streaming; gzip exact
-payload downloads as .gz without restore-to-original workflow;
-shrink-again lacks provenance chain.
+P0 gaps from external audit (2026-12-24) fixed before public launch:
+app recomputes full Merkle root + all entry hashes (structured
+verification); image Smart/Max are PSNR-gated (>=30 / >=24 dB,
+trials recorded); kp26store parity is over unique physical chunks
+(duplicate/missing/corrupt repair tested); gzip exact download
+restores original bytes + name with SHA-256 check; shrink-again
+records provenance. Remaining declared gaps: video PSNR is not
+measured in-app (quality_db null, declared unmeasured contract);
+large-file handling is not streaming.
 
 ## Proposed registration title
 
@@ -178,7 +180,7 @@ honest.
 - [ ] Title and hypotheses wording approved
 - [ ] Public vs embargoed registration chosen
 - [ ] Confirmatory scope: engine only, or engine + app
-- [ ] P0 fixes done or declared as limitations
+- [x] P0 fixes done (2026-12-24) or declared as limitations (video PSNR unmeasured; non-streaming large files)
 - [ ] Corpus v2 assembled; dev/held-out split; corpus SHA-256
       manifest frozen
 - [ ] Code freeze commit hash + SHA256SUMS recorded

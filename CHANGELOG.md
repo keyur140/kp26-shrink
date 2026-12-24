@@ -1,3 +1,25 @@
+## P0 perfection pass (2026-12-24, app v1.1.0, versionCode 13)
+- Removed the hardcoded Android signing password from
+  `android/build-apk.sh`: credentials now come only from environment
+  variables (`KP26_KEYSTORE_PASSWORD`, optional `KP26_KEY_PASSWORD`,
+  `KP26_KEY_ALIAS`, `KP26_KEYSTORE`) with a clear error if unset.
+  The old password exists in earlier private git history, so the
+  signing keystore/password must be rotated before public launch.
+- `.gitignore` hardened: keystores, APKs and `.idsig` files ignored.
+- README Downloads wording corrected: no public Release/APK exists yet.
+- Added colourful author PDFs: `docs/KP26_Shrink_Report_2026-12-24.pdf`
+  and `docs/OSF_Registration_KP26_Shrink.pdf` (OSF draft, not registered).
+- P0 fixes: app full Merkle verification (entry hashes + Merkle root
+  + manifest + payload seal, structured failures; verify-all counts
+  full verification); image PSNR gate (Smart >=30 dB, Max >=24 dB,
+  trials recorded, failing candidates rejected/held exact); video
+  quality honest null/unmeasured declared contract; kp26store parity
+  over unique physical chunks (duplicate/missing/corrupt/parity-loss
+  repair tests); exact gzip restore (original bytes + name, SHA-256
+  checked before download/share); shrink-again provenance recorded.
+- Licence/author/version audit across repo; 44/44 tests (incl. Node
+  tests of app verify/restore).
+
 ## App v1.1.0 compatibility pass (2026-12-24, same version)
 - Responsive any-device/screen: small phone/tablet/desktop/landscape
   breakpoints, safe-area insets, no horizontal overflow (diagnostics
@@ -7,7 +29,7 @@
   safer WebView settings, openable file picker. minSdk 26 kept.
 - PWA: orientation any, maskable icon, theme/background, categories.
 - Device-test numbers recorded in README + RESULTS (×23.47 library).
-- versionName stays 1.1.0; versionCode 12 so it installs over v1.1.0.
+- versionName stays 1.1.0; versionCode 12 so it installs over v1.1.0 (P0 pass: versionCode 13).
 
 ## App v1.1.0 (2026-12-24)
 - Exact/Smart/Max shrink levels, image multi-quality trials, video bitrate tiers.

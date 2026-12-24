@@ -183,7 +183,7 @@ img,video{max-width:100%}
 <li><b>ORCID:</b> 0009-0008-5261-043X · <b>Licence:</b> AGPL-3.0-only (code).</li>
 <li><b>Affiliations:</b> (1) MSc Artificial Intelligence student, Department of Computer Science, Brunel University London, UK; (2) Independent researcher. Conducted independently; not an official Brunel University London project.</li>
 <li><b>Exact · identical:</b> bit-identical storage, SHA-256 seal proves it.</li>
-<li><b>Smart / Max shrink:</b> photos shrink to WebP, videos transcode natively on Android (MediaCodec AVC, 720p max) or in browser, files/audio gzip exact. If already at max shrink, held exact and declared — never silently degraded.</li>
+<li><b>Smart / Max shrink:</b> photos shrink to WebP only if measured PSNR vs the original passes the gate (Smart &ge;30 dB, Max &ge;24 dB), else held exact and declared. Videos transcode natively on Android (MediaCodec AVC, 720p max) or in browser — video quality is declared perceptual and NOT measured in-app (quality_db null, never claimed). Files/audio gzip exact, and Download restores the original bytes + name, SHA-256 checked. Every .kp26 open/verify recomputes all entry hashes and the Merkle root.</li>
 <li><b>Downloads:</b> Download file saves the real file to Downloads/KP26; Download .kp26 saves the sealed container there too.</li>
 <li><b>.kp26 files:</b> tap a downloaded .kp26 file and choose KP26 Shrink OS — it opens here, seal checked.</li>
 <li>Your library lives on this device (IndexedDB). Nothing is uploaded anywhere.</li>
@@ -289,7 +289,35 @@ function kindOf(name,type){
   if(/\.(mp3|wav|opus|flac|m4a)$/i.test(name))return"audio";
   return"file";
 }
+let lastShrinkError="";
+async function imagePsnrDb(originalBmp, candidateBlob, width, height){
+  // PSNR of candidate vs original, both drawn at the SAME dimensions
+  // (candidate output size), RGB channels. Returns dB (99 = identical
+  // pixels at this size) or null if it cannot be measured.
+  try{
+    const candBmp=await createImageBitmap(candidateBlob);
+    const mk=()=>{const c=document.createElement("canvas");
+      c.width=width;c.height=height;return c;};
+    const ca=mk(),cb=mk();
+    ca.getContext("2d").drawImage(originalBmp,0,0,width,height);
+    cb.getContext("2d").drawImage(candBmp,0,0,width,height);
+    const a=ca.getContext("2d").getImageData(0,0,width,height).data;
+    const b=cb.getContext("2d").getImageData(0,0,width,height).data;
+    let se=0,n=0;
+    for(let i=0;i<a.length;i+=4){
+      for(let ch=0;ch<3;ch++){const d=a[i+ch]-b[i+ch];se+=d*d;n++;}
+    }
+    const mse=se/Math.max(1,n);
+    if(mse===0)return 99;
+    return +(10*Math.log10(255*255/mse)).toFixed(2);
+  }catch(e){return null;}
+}
 async function shrinkImage(file){
+  // Quality gate: Smart >= 30 dB, Max >= 24 dB measured PSNR vs the
+  // original at output dimensions. Candidates failing the gate are
+  // rejected (recorded in the decision), never silently accepted;
+  // if none pass, return null and the file is held exact, declared.
+  const floorDb=packMode==="max"?24:30;
   try{
     const bmp=await createImageBitmap(file);
     const maxEdge=packMode==="max"?1280:1920;
@@ -299,21 +327,32 @@ async function shrinkImage(file){
     canvas.height=Math.max(1,Math.round(bmp.height*scale));
     canvas.getContext("2d").drawImage(bmp,0,0,canvas.width,canvas.height);
     const qualities=packMode==="max"?[0.68,0.5,0.38]:[0.82,0.68];
-    let best=null;
+    let best=null;const trials=[];
     for(const q of qualities){
       const blob=await new Promise(r=>canvas.toBlob(r,"image/webp",q));
-      if(blob&&blob.size<file.size&&(!best||blob.size<best.blob.size))best={blob,q};
+      if(!blob)continue;
+      const psnr=await imagePsnrDb(bmp,blob,canvas.width,canvas.height);
+      trials.push({q,bytes:blob.size,psnr_db:psnr});
+      const passes=psnr!==null&&psnr>=floorDb;
+      if(passes&&blob.size<file.size&&(!best||blob.size<best.blob.size))
+        best={blob,q,psnr};
     }
     if(best)return{data:new Uint8Array(await best.blob.arrayBuffer()),ext:"webp",
-      strategy:"webp-q"+Math.round(best.q*100)+"-trial"+qualities.length+" ("+packMode+")",exact:false};
-  }catch(e){}
+      strategy:"webp-q"+Math.round(best.q*100)+"-trial"+qualities.length+" ("+packMode+")",
+      exact:false,quality_db:best.psnr,quality_floor_db:floorDb,
+      quality_measured:true,quality_trials:trials,
+      output_width:canvas.width,output_height:canvas.height};
+    lastShrinkError="image quality gate: no WebP candidate reached "+floorDb+
+      " dB PSNR (trials: "+trials.map(x=>"q"+x.q+"="+(x.psnr_db===null?"unmeasured":x.psnr_db+"dB")).join(", ")+
+      "); held exact, declared";
+  }catch(e){lastShrinkError="image shrink failed: "+e.message;}
   return null;
 }
 
 /* Native Android video shrink: chunked bridge to MediaCodec transcoder.
    Returns {data,ext,strategy,exact} or null. Retries once at lower
    bitrate if first result is not smaller ("already shrunk? try max"). */
-const nativeShrinkWaiters={};let lastShrinkError="";
+const nativeShrinkWaiters={};
 window.onNativeShrink=(id,ok,size,err)=>{
   const w=nativeShrinkWaiters[id]; if(!w)return;
   delete nativeShrinkWaiters[id];
@@ -357,7 +396,7 @@ async function shrinkVideoNative(file){
         }
         bridge.cleanupShrink(id);
         return{data:out,ext:"mp4",
-          strategy:"native-mediacodec-avc-"+ratio+"pct (720p max)",exact:false};
+          strategy:"native-mediacodec-avc-"+ratio+"pct (720p max)",exact:false,quality_db:null,quality_measured:false,quality_note:"video PSNR not measured in-app; perceptual transcode declared, not quality-gated"};
       }
       toast("Video already small — trying max shrink…");
     }
@@ -398,7 +437,7 @@ async function shrinkVideo(file){
           const blob=new Blob(chunks,{type:'video/webm'});
           if(blob.size>0&&blob.size<file.size)
             resolve({data:new Uint8Array(await blob.arrayBuffer()),ext:mime.includes('mp4')?'mp4':'webm',
-              strategy:'browser-recode-'+Math.round(targetBps/1000)+'kbps',exact:false});
+              strategy:'browser-recode-'+Math.round(targetBps/1000)+'kbps',exact:false,quality_db:null,quality_measured:false,quality_note:'video PSNR not measured in-app; perceptual recode declared, not quality-gated'});
           else resolve(null);
         };
         const draw=()=>{if(video.ended||video.paused){if(rec.state!=='inactive')rec.stop();return;}
@@ -424,15 +463,78 @@ async function shrinkFileGzip(file){
   }catch(e){}
   return null;
 }
+async function merkleRoot(entryHashes){
+  // Same rule as the Python engine / spec: leaf = sha256(name + NUL + hash),
+  // pairwise sha256, odd leaf duplicated.
+  let level=[];
+  for(const name of Object.keys(entryHashes).sort()){
+    const leaf=new TextEncoder().encode(name+"\0"+entryHashes[name]);
+    level.push(new Uint8Array(await crypto.subtle.digest("SHA-256",leaf)));
+  }
+  if(!level.length)return sha256hex(new Uint8Array(0));
+  while(level.length>1){
+    if(level.length%2)level.push(level[level.length-1]);
+    const next=[];
+    for(let i=0;i<level.length;i+=2){
+      const pair=new Uint8Array(level[i].length+level[i+1].length);
+      pair.set(level[i]);pair.set(level[i+1],level[i].length);
+      next.push(new Uint8Array(await crypto.subtle.digest("SHA-256",pair)));
+    }
+    level=next;
+  }
+  return [...level[0]].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function verifyEntries(entries,manifest){
+  // FULL verification: recompute every entry hash, compare with
+  // integrity.json, recompute the Merkle root, check manifest hash +
+  // canonical form + payload seal. Structured result, failures named.
+  const failures=[];
+  const payloadName="payload."+manifest.payload_ext;
+  const payload=entries[payloadName];
+  const sealOk=!!payload&&(await sha256hex(payload))===manifest.payload_sha256;
+  if(!sealOk)failures.push("payload seal broken: "+payloadName);
+  let manifestOk=null,entryHashesOk=null,merkleOk=null,entriesChecked=0;
+  const hasIntegrity=!!entries["integrity.json"];
+  if(hasIntegrity){
+    let integ=null;
+    try{integ=JSON.parse(new TextDecoder().decode(entries["integrity.json"]));}
+    catch(e){failures.push("integrity.json malformed");}
+    if(integ){
+      const actual={};
+      for(const name of Object.keys(entries)){
+        if(name==="integrity.json"||name==="signature.json")continue;
+        actual[name]=await sha256hex(entries[name]);entriesChecked++;
+      }
+      const recorded=integ.entry_hashes||{};
+      entryHashesOk=Object.keys(actual).length===Object.keys(recorded).length&&
+        Object.keys(actual).every(k=>recorded[k]===actual[k]);
+      if(!entryHashesOk)failures.push("entry hashes do not match integrity.json");
+      manifestOk=actual["manifest.json"]===integ.manifest_sha256;
+      if(!manifestOk)failures.push("manifest hash mismatch");
+      merkleOk=(await merkleRoot(actual))===integ.merkle_root;
+      if(!merkleOk)failures.push("Merkle root mismatch");
+      const canonicalOk=new TextDecoder().decode(entries["manifest.json"])===
+        canonicalDeep(manifest);
+      if(!canonicalOk)failures.push("manifest is not canonical JSON");
+    }
+  }
+  const ok=sealOk&&(!hasIntegrity||(manifestOk&&entryHashesOk&&merkleOk&&!failures.length));
+  return{ok,sealOk,manifestOk,entryHashesOk,merkleOk,entriesChecked,
+    integrityFile:hasIntegrity,signed:!!entries["signature.json"],
+    level:hasIntegrity?"full (entry hashes + Merkle root + manifest + payload seal)"
+                      :"payload-seal-only (v1 container, no integrity.json)",
+    failures};
+}
 async function packFile(file){
   const original=new Uint8Array(await file.arrayBuffer());
   const kind=kindOf(file.name,file.type||"");
   let payload=original,ext=(file.name.split(".").pop()||"bin").toLowerCase(),
-      strategy="stored-raw",exact=true,mode="exact";
+      strategy="stored-raw",exact=true,mode="exact",quality={};
   if(packMode!=="exact"&&kind==="image"){
     const shrunk=await shrinkImage(file);
     if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
-               exact=false;mode=packMode}
+               exact=false;mode=packMode;quality=shrunk;}
+    else if(lastShrinkError)toast("Held exact: "+lastShrinkError);
   }
   if(kind==="file"||kind==="audio"){
     const shrunk=await shrinkFileGzip(file);
@@ -443,7 +545,7 @@ async function packFile(file){
     toast('Shrinking video in app…');
     const shrunk=(await shrinkVideoNative(file))||(await shrinkVideo(file));
     if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
-               exact=false;mode=packMode}
+               exact=false;mode=packMode;quality=shrunk;}
     else{mode="failed-shrink";
       const reason=lastShrinkError||'already at max shrink / not smaller';
       document.getElementById('errText').textContent='Reason: '+reason+'\nFile: '+file.name+' ('+file.size+' bytes)\nMode: '+packMode;
@@ -455,11 +557,19 @@ async function packFile(file){
     original_bytes:original.length,original_sha256:await sha256hex(original),
     strategy,payload_ext:ext,payload_bytes:payload.length,
     payload_sha256:await sha256hex(payload),exact_reconstruction:exact,
-    quality_db:null,segment_min_db:null,
+    quality_db:(quality.quality_db!==undefined?quality.quality_db:null),
+    segment_min_db:null,
+    quality_measured:!!quality.quality_measured,
+    quality_floor_db:(quality.quality_floor_db!==undefined?quality.quality_floor_db:null),
+    quality_note:quality.quality_note||(exact?"exact reconstruction; quality gate not applicable":
+      "perceptual; see quality_db / quality_measured"),
+    quality_trials:quality.quality_trials||null,
     shrink_ratio:+(original.length/Math.max(1,payload.length)).toFixed(2),
     contract:{level:exact?"Level 1 — EXACT":"Level 2 — PERCEPTUAL",
       guarantee:exact?"bit-identical reconstruction; original SHA-256 must match"
-                     :"declared transformation; hashes of original and payload recorded"},
+        :(quality.quality_measured
+          ?"perceptual; measured PSNR "+quality.quality_db+" dB >= "+quality.quality_floor_db+" dB floor at output dimensions; hashes recorded"
+          :"perceptual, declared; quality NOT measured in-app (quality_db null, never claimed); hashes of original and payload recorded")},
     decision:strategy+" selected in KP26 Shrink OS; seal verified on open."
       +((packMode!=="exact"&&kind==="video"&&exact)
         ?" Shrink attempted, fallback reason: "+(lastShrinkError||"already at max / not smaller")+".":""),
@@ -468,27 +578,9 @@ async function packFile(file){
   const manifestBytes=new TextEncoder().encode(canonicalDeep(manifest));
   const entryHashes={"manifest.json":await sha256hex(manifestBytes),
                      ["payload."+ext]:manifest.payload_sha256};
-  // Merkle root, same rule as the Python engine / spec
-  const leaves=[];
-  for(const name of Object.keys(entryHashes).sort()){
-    const leaf=new TextEncoder().encode(name+"\0"+entryHashes[name]);
-    leaves.push(new Uint8Array(await crypto.subtle.digest("SHA-256",leaf)));
-  }
-  let level=leaves;
-  while(level.length>1){
-    if(level.length%2)level.push(level[level.length-1]);
-    const next=[];
-    for(let i=0;i<level.length;i+=2){
-      const pair=new Uint8Array(level[i].length+level[i+1].length);
-      pair.set(level[i]);pair.set(level[i+1],level[i].length);
-      next.push(new Uint8Array(await crypto.subtle.digest("SHA-256",pair)));
-    }
-    level=next;
-  }
-  const merkle=[...level[0]].map(b=>b.toString(16).padStart(2,"0")).join("");
   const integrity={format:"kp26shrink-integrity/2",
     manifest_sha256:entryHashes["manifest.json"],entry_hashes:entryHashes,
-    merkle_root:merkle};
+    merkle_root:await merkleRoot(entryHashes)};
   const container=zipStore([
     {name:"manifest.json",data:manifestBytes},
     {name:"payload."+ext,data:payload},
@@ -504,14 +596,35 @@ async function openKp26(blob){
   const payloadName="payload."+manifest.payload_ext;
   const payload=entries[payloadName];
   if(!payload)throw new Error("missing payload");
-  const sealOk=(await sha256hex(payload))===manifest.payload_sha256;
-  let merkleOk=null;
-  if(entries["integrity.json"]){
-    const integ=JSON.parse(new TextDecoder().decode(entries["integrity.json"]));
-    merkleOk=(await sha256hex(entries["manifest.json"]))===integ.manifest_sha256;
+  const verification=await verifyEntries(entries,manifest);
+  return{manifest,payload,verification,
+         sealOk:verification.ok,merkleOk:verification.merkleOk,
+         signed:verification.signed};
+}
+async function restorePayload(opened){
+  // Exact restore: gzip payloads are decompressed back to the original
+  // bytes; the result is SHA-256 checked against original_sha256 before
+  // any download. Returns {data,name,exactVerified}.
+  const m=opened.manifest;
+  let data=opened.payload;
+  const isGzip=m.exact_reconstruction&&(m.payload_ext==="gz"||
+    (m.strategy||"").startsWith("gzip"));
+  if(isGzip){
+    if(typeof DecompressionStream==="undefined")
+      throw new Error("gzip restore unavailable in this browser");
+    const stream=new Blob([data]).stream()
+      .pipeThrough(new DecompressionStream("gzip"));
+    data=new Uint8Array(await new Response(stream).arrayBuffer());
   }
-  return{manifest,payload,sealOk,merkleOk,
-         signed:!!entries["signature.json"]};
+  let exactVerified=false;
+  if(m.exact_reconstruction){
+    exactVerified=(await sha256hex(data))===m.original_sha256;
+    if(!exactVerified)
+      throw new Error("restored bytes do not match original SHA-256; download refused");
+  }
+  const name=m.exact_reconstruction?m.original_name
+    :m.original_name.replace(/\.[^.]+$/,"")+"."+m.payload_ext;
+  return{data,name,exactVerified};
 }
 
 /* ---------- UI ---------- */
@@ -593,7 +706,7 @@ async function addFiles(fileList){
     try{
       if(file.name.toLowerCase().endsWith(".kp26")){
         const opened=await openKp26(file);
-        if(!opened.sealOk){toast("SEAL BROKEN: "+file.name+" refused");continue}
+        if(!opened.verification.ok){toast("SEAL BROKEN: "+file.name+" refused ("+opened.verification.failures.join("; ")+")");continue}
         await saveItem(opened.manifest,file,opened.payload);
       }else{
         const sha=await sha256hex(new Uint8Array(await file.arrayBuffer()));
@@ -643,13 +756,13 @@ async function showDetail(id){
     ${preview}
     <table>
       <tr><td>Seal</td><td class="${opened.sealOk?"ok":"bad"}">
-        ${opened.sealOk?"VERIFIED ✓ payload hash matches manifest":"BROKEN ✗"}</td></tr>
+        ${opened.sealOk?"FULLY VERIFIED ✓ "+opened.verification.level+" ("+opened.verification.entriesChecked+" entries)":"BROKEN ✗ "+opened.verification.failures.join("; ")}</td></tr>
       <tr><td>Contract</td><td>${m.contract?m.contract.level:m.mode}</td></tr>
       <tr><td>Strategy</td><td>${m.strategy}</td></tr>
       <tr><td>Size</td><td>${fmtBytes(m.original_bytes)} → ${fmtBytes(m.payload_bytes)}
         (×${m.shrink_ratio})</td></tr>
       <tr><td>Exact reconstruction</td><td>${m.exact_reconstruction?"yes":"no — perceptual, declared"}</td></tr>
-      ${m.quality_db?`<tr><td>Quality</td><td>${m.quality_db} dB, worst segment ${m.segment_min_db} dB</td></tr>`:""}
+      <tr><td>Quality</td><td>${m.quality_measured?m.quality_db+" dB measured PSNR (floor "+m.quality_floor_db+" dB)":(m.exact_reconstruction?"exact - no quality loss":"not measured in-app (declared, quality_db null)")}</td></tr>
       <tr><td>Signed</td><td>${opened.signed?"yes (verify with kp26verify --pubkey)":"no — integrity only"}</td></tr>
       <tr><td>Original SHA-256</td><td style="word-break:break-all;font-size:12px">${m.original_sha256}</td></tr>
       <tr><td>Decision</td><td>${m.decision||""}</td></tr>
@@ -665,20 +778,27 @@ async function showDetail(id){
   $("detail").classList.add("open");
   $("closeBtn").onclick=()=>{$("detail").classList.remove("open");
     URL.revokeObjectURL(url)};
-  $("dlPayload").onclick=()=>saveToPhone(
-    new Blob([opened.payload],{type:mime}),
-    m.original_name.replace(/\.[^.]+$/,"")+"."+m.payload_ext);
+  $("dlPayload").onclick=async()=>{
+    try{
+      if(!opened.verification.ok){toast("Seal broken - download refused: "+opened.verification.failures.join("; "));return;}
+      const restored=await restorePayload(opened);
+      const type=m.exact_reconstruction?"application/octet-stream":mime;
+      await saveToPhone(new Blob([restored.data],{type}),restored.name);
+      if(restored.exactVerified)toast("Original restored exactly, SHA-256 verified ✓");
+    }catch(e){toast("Restore refused: "+e.message);}};
   $("dlKp26").onclick=async()=>saveToPhone(
     item.container instanceof Blob?item.container:new Blob([item.container]),
     m.original_name.replace(/\.[^.]+$/,"")+".kp26");
   $("copyShaBtn").onclick=async()=>{try{await navigator.clipboard.writeText(m.original_sha256);toast("SHA-256 copied")}catch(e){toast(m.original_sha256)}};
   $("shareBtn").onclick=async()=>{
-    const name=m.original_name.replace(/\.[^.]+$/,"")+"."+m.payload_ext;
+    let restored;try{restored=await restorePayload(opened);}
+    catch(e){toast("Share refused: "+e.message);return;}
+    const name=restored.name;
     if(window.KP26Android&&window.KP26Android.shareFile){
-      const buf=opened.payload;let bin='';
+      const buf=restored.data;let bin='';
       for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));
       toast(window.KP26Android.shareFile(name,mime,btoa(bin))?"Share sheet opened":"Share failed");return;}
-    try{await navigator.share({title:name,files:[new File([opened.payload],name,{type:mime})]})}catch(e){toast("Share unavailable — use Download")}};
+    try{await navigator.share({title:name,files:[new File([restored.data],name,{type:mime})]})}catch(e){toast("Share unavailable — use Download")}};
   $("againBtn").onclick=async()=>{
     const prev=packMode;packMode="max";toast("Trying max shrink again…");
     try{
@@ -688,6 +808,9 @@ async function showDetail(id){
         nm.original_name=m.original_name;nm.original_bytes=m.original_bytes;nm.original_sha256=m.original_sha256;
         nm.shrink_ratio=+(m.original_bytes/nm.payload_bytes).toFixed(2);
         nm.decision+=" Shrink-again at Max from previous payload.";
+        nm.provenance={parent_payload_sha256:m.payload_sha256,parent_strategy:m.strategy,
+          parent_quality_db:(m.quality_db===undefined?null:m.quality_db),
+          note:"shrink-again chain: original identity preserved, parent payload recorded"};
         const no=await openKp26(nc);await dbDel(item.id);
         await saveItem(nm,nc,no.payload);toast("Shrunk further: "+fmtBytes(m.payload_bytes)+" → "+fmtBytes(nm.payload_bytes));
         $("detail").classList.remove("open");refresh();
@@ -721,8 +844,17 @@ $("cancelBtn").onclick=()=>{cancelFlag=true;progress(null);toast("Cancelling…"
 $("selectBtn").onclick=()=>{selectMode=!selectMode;selected.clear();$("selectBtn").textContent=selectMode?"Done":"Select";refresh()};
 $("bulkDel").onclick=async()=>{for(const id of selected)await dbDel(id);toast(selected.size+" removed");selected.clear();refresh()};
 $("bulkDl").onclick=async()=>{let n=0;for(const id of selected){const i=items.find(x=>x.id===id);if(i){await saveToPhone(i.container instanceof Blob?i.container:new Blob([i.container]),i.manifest.original_name.replace(/\.[^.]+$/,"")+".kp26");n++;}}toast(n+" .kp26 saved to Downloads/KP26")};
-$("verifyBtn").onclick=async()=>{let pass=0,fail=0;for(const i of items){try{const o=await openKp26(i.container);o.sealOk?pass++:fail++;}catch(e){fail++;}}
-  toast("Vault health: "+pass+" seals VERIFIED ✓"+(fail?", "+fail+" BROKEN ✗":", all perfect"));if(navigator.vibrate)navigator.vibrate(fail?[80,40,80]:40);};
+$("verifyBtn").onclick=async()=>{
+  let pass=0,fail=0,full=0;const broken=[];
+  for(const i of items){
+    try{const o=await openKp26(i.container);
+      if(o.verification.ok){pass++;if(o.verification.integrityFile)full++;}
+      else{fail++;broken.push(i.manifest.original_name+": "+o.verification.failures.join("; "));}
+    }catch(e){fail++;broken.push(i.manifest.original_name+": "+e.message);}
+  }
+  toast("Vault health: "+pass+"/"+items.length+" FULLY VERIFIED (entry hashes + Merkle) ✓"+
+    (fail?", "+fail+" BROKEN ✗ "+broken.join(" | "):", all perfect"));
+  if(navigator.vibrate)navigator.vibrate(fail?[80,40,80]:40);};
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 refresh();
 

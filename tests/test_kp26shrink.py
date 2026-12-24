@@ -458,3 +458,124 @@ class TestReviewFixes(unittest.TestCase):
             m = store.snapshot({"a.bin": data}, "snap")
             self.assertGreater(m["stats"]["physical_bytes_on_disk"], 0)
             self.assertIn("physical_ratio", m["stats"])
+
+class TestStoreDuplicateParity(unittest.TestCase):
+    """P0: parity over unique physical chunks (duplicates must not cancel)."""
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory(); self.dir = Path(self.td.name)
+        sys.path.insert(0, str(Path(__file__).parent.parent))
+        import kp26store
+        self.store = kp26store.Store(self.dir / "store")
+    def tearDown(self): self.td.cleanup()
+
+    def _files(self):
+        import random
+        rng = random.Random(11)
+        a = bytes(rng.randrange(256) for _ in range(300_000))
+        b = bytes(rng.randrange(256) for _ in range(200_000))
+        # a.bin and copy.bin are identical: every chunk is referenced twice
+        return {"a.bin": a, "copy.bin": a, "b.bin": b}
+
+    def test_parity_groups_have_unique_chunks(self):
+        m = self.store.snapshot(self._files(), "dup")
+        for p in m["parity"]:
+            self.assertEqual(len(p["group"]), len(set(p["group"])),
+                             "parity group repeats a chunk id")
+
+    def test_duplicate_chunk_missing_repaired(self):
+        files = self._files()
+        m = self.store.snapshot(files, "dup")
+        victim = m["files"]["a.bin"]["chunks"][0]
+        self.assertIn(victim, m["files"]["copy.bin"]["chunks"])
+        self.store._chunk_path(victim).unlink()
+        result = self.store.repair("dup")
+        self.assertIn(victim, result["repaired"])
+        self.assertTrue(result["healthy_after"])
+        self.assertEqual(self.store.extract("dup", "a.bin"), files["a.bin"])
+        self.assertEqual(self.store.extract("dup", "copy.bin"), files["a.bin"])
+
+    def test_duplicate_chunk_corrupt_repaired(self):
+        files = self._files()
+        m = self.store.snapshot(files, "dup")
+        victim = m["files"]["b.bin"]["chunks"][0]
+        path = self.store._chunk_path(victim)
+        path.write_bytes(b"corrupted-not-zlib")
+        self.assertIn(victim, self.store.health("dup")["corrupted"])
+        result = self.store.repair("dup")
+        self.assertIn(victim, result["repaired"])
+        self.assertEqual(self.store.extract("dup", "b.bin"), files["b.bin"])
+
+    def test_parity_chunk_loss_recomputed(self):
+        files = self._files()
+        m = self.store.snapshot(files, "dup")
+        pid = m["parity"][0]["parity_chunk"]
+        self.store._chunk_path(pid).unlink()
+        result = self.store.repair("dup")
+        self.assertIn(pid, result["repaired"])
+        self.assertTrue(result["healthy_after"])
+
+class TestAppJsP0(unittest.TestCase):
+    """App P0 logic exercised in Node: full Merkle verification,
+    tamper refusal, gzip exact restore with SHA check."""
+    def test_app_full_verify_and_gzip_restore(self):
+        import shutil
+        if not shutil.which("node"):
+            self.skipTest("node not available")
+        root = Path(__file__).parent.parent
+        html = (root / "app" / "index.html").read_text()
+        seg1 = html[html.index("const CRC_TABLE"):html.index("/* ---------- library")]
+        seg2 = html[html.index("async function merkleRoot"):html.index("async function packFile")]
+        seg3 = html[html.index("async function openKp26"):html.index("/* ---------- UI")]
+        script = seg1 + seg2 + seg3 + r"""
+(async()=>{
+  const enc=new TextEncoder();
+  const original=enc.encode("hello exact world ".repeat(500));
+  const gzStream=new Blob([original]).stream().pipeThrough(new CompressionStream("gzip"));
+  const payload=new Uint8Array(await new Response(gzStream).arrayBuffer());
+  const manifest={format:"kp26shrink/2",original_name:"note.txt",kind:"file",
+    mode:"exact",original_bytes:original.length,
+    original_sha256:await sha256hex(original),strategy:"gzip (browser)",
+    payload_ext:"gz",payload_bytes:payload.length,
+    payload_sha256:await sha256hex(payload),exact_reconstruction:true,
+    quality_db:null,quality_measured:false,tool_version:"kp26-shrink-os/1.1.0"};
+  const mb=enc.encode(canonicalDeep(manifest));
+  const entryHashes={"manifest.json":await sha256hex(mb),"payload.gz":manifest.payload_sha256};
+  const integrity={format:"kp26shrink-integrity/2",
+    manifest_sha256:entryHashes["manifest.json"],entry_hashes:entryHashes,
+    merkle_root:await merkleRoot(entryHashes)};
+  const container=zipStore([{name:"manifest.json",data:mb},
+    {name:"payload.gz",data:payload},
+    {name:"integrity.json",data:enc.encode(canonicalDeep(integrity))}]);
+  const opened=await openKp26(container);
+  if(!opened.verification.ok)throw new Error("full verify failed: "+opened.verification.failures);
+  if(!opened.verification.merkleOk||!opened.verification.entryHashesOk)
+    throw new Error("merkle/entry flags not true");
+  if(opened.verification.entriesChecked!==2)throw new Error("entriesChecked");
+  const restored=await restorePayload(opened);
+  if(restored.name!=="note.txt")throw new Error("restore name "+restored.name);
+  if(!restored.exactVerified)throw new Error("restore not SHA verified");
+  if(new TextDecoder().decode(restored.data)!==new TextDecoder().decode(original))
+    throw new Error("restore bytes differ");
+  // tamper payload byte inside container -> full verification must fail
+  const buf=new Uint8Array(await container.arrayBuffer());
+  let idx=-1;for(let i=0;i<buf.length-1;i++){if(buf[i]===0x1f&&buf[i+1]===0x8b){idx=i+15;break;}} buf[idx]^=0xFF;
+  let tamperOk=false;
+  try{const bad=await openKp26(new Blob([buf]));tamperOk=bad.verification.ok;}
+  catch(e){tamperOk=false;}
+  if(tamperOk)throw new Error("tampered container passed verification");
+  console.log("APP_P0_OK");
+})().catch(e=>{console.error(e);process.exit(1);});
+"""
+        with tempfile.TemporaryDirectory() as td:
+            js = Path(td) / "app_p0_test.js"; js.write_text(script)
+            r = subprocess.run(["node", str(js)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("APP_P0_OK", r.stdout)
+
+    def test_app_quality_gate_and_honest_video_contract_present(self):
+        root = Path(__file__).parent.parent
+        html = (root / "app" / "index.html").read_text()
+        self.assertIn("imagePsnrDb", html)
+        self.assertIn('packMode==="max"?24:30', html)
+        self.assertIn("quality_measured:false", html)  # video unmeasured
+        self.assertIn("never claimed", html)

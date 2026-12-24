@@ -13,7 +13,7 @@ mkdir -p build/classes build/dex
 "$BT/aapt2" link -o build/base.apk -I "$JAR" \
   --manifest app/src/main/AndroidManifest.xml -A app/src/main/assets \
   -R build/res.zip --auto-add-overlay \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code 12 \
+  --min-sdk-version 26 --target-sdk-version 34 --version-code 13 \
   --version-name 1.1.0
 javac -source 17 -target 17 -cp "$JAR" -d build/classes \
   app/src/main/java/lab/kp26/shrink/MainActivity.java \
@@ -22,12 +22,30 @@ javac -source 17 -target 17 -cp "$JAR" -d build/classes \
   build/classes/lab/kp26/shrink/*.class
 cd build && zip -q base.apk -j dex/classes.dex && cd ..
 "$BT/zipalign" -f 4 build/base.apk build/aligned.apk
-if [ ! -f kp26.keystore ]; then
-  keytool -genkeypair -keystore kp26.keystore -alias kp26 -keyalg RSA \
-    -keysize 2048 -validity 10000 -storepass kp26shrink -keypass kp26shrink \
+# Signing credentials come from the environment only -- never hardcode them.
+#   export KP26_KEYSTORE_PASSWORD='...'   # required
+#   export KP26_KEY_PASSWORD='...'        # optional; defaults to keystore password
+#   export KP26_KEY_ALIAS='kp26'          # optional
+#   export KP26_KEYSTORE='kp26.keystore'  # optional path
+KEYSTORE="${KP26_KEYSTORE:-kp26.keystore}"
+KEY_ALIAS="${KP26_KEY_ALIAS:-kp26}"
+if [ -z "${KP26_KEYSTORE_PASSWORD:-}" ]; then
+  echo "ERROR: KP26_KEYSTORE_PASSWORD is not set." >&2
+  echo "Set it in your shell environment (never commit it), e.g.:" >&2
+  echo "  export KP26_KEYSTORE_PASSWORD='<your keystore password>'" >&2
+  echo "Optionally also set KP26_KEY_PASSWORD, KP26_KEY_ALIAS, KP26_KEYSTORE." >&2
+  exit 1
+fi
+KEY_PASSWORD="${KP26_KEY_PASSWORD:-$KP26_KEYSTORE_PASSWORD}"
+if [ ! -f "$KEYSTORE" ]; then
+  keytool -genkeypair -keystore "$KEYSTORE" -alias "$KEY_ALIAS" -keyalg RSA \
+    -keysize 2048 -validity 10000 \
+    -storepass "$KP26_KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" \
     -dname "CN=Keyur Shaileshkumar Patel, O=KP26 Research Lab"
 fi
-"$BT/apksigner" sign --ks kp26.keystore --ks-pass pass:kp26shrink \
+"$BT/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" \
+  --ks-pass "pass:$KP26_KEYSTORE_PASSWORD" \
+  --key-pass "pass:$KEY_PASSWORD" \
   --out KP26-Shrink-OS.apk build/aligned.apk
 "$BT/apksigner" verify KP26-Shrink-OS.apk
 sha256sum KP26-Shrink-OS.apk

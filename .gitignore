@@ -7,7 +7,9 @@ benchmark/*.kp26
 .DS_Store
 android/build/
 android/kp26.keystore
+android/*.keystore
+*.keystore
 android/*.apk
-__pycache__/
-*.pyc
+android/*.apk.idsig
+*.idsig
 records.json

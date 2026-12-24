@@ -89,8 +89,12 @@ class Store:
             manifest["files"][arcname] = {
                 "bytes": len(data), "sha256": sha(data), "chunks": ids}
         # XOR parity: one parity chunk per group recovers any one loss.
-        for g in range(0, len(all_chunk_ids), PARITY_GROUP):
-            group = all_chunk_ids[g:g + PARITY_GROUP]
+        # Parity is computed over UNIQUE physical chunks only: a chunk
+        # referenced twice (dedup) must enter the XOR once, otherwise
+        # duplicate references cancel (x XOR x = 0) and repair breaks.
+        unique_chunk_ids = list(dict.fromkeys(all_chunk_ids))
+        for g in range(0, len(unique_chunk_ids), PARITY_GROUP):
+            group = unique_chunk_ids[g:g + PARITY_GROUP]
             if len(group) < 2:
                 continue
             parity = bytearray()
@@ -171,9 +175,32 @@ class Store:
         repaired, unrecoverable = [], []
         for cid in sorted(bad):
             done = False
+            # A lost parity chunk itself can be recomputed from its
+            # (unique) group when every group chunk is healthy.
             for p in m["parity"]:
-                if cid in p["group"] and self.has_chunk(p["parity_chunk"]):
-                    others = [c for c in p["group"] if c != cid]
+                if cid == p["parity_chunk"] and all(
+                        self.has_chunk(c) and c not in bad
+                        for c in dict.fromkeys(p["group"])):
+                    parity = bytearray()
+                    for c in dict.fromkeys(p["group"]):
+                        raw = self.get_chunk(c)
+                        if len(raw) > len(parity):
+                            parity.extend(b"\0" * (len(raw) - len(parity)))
+                        for i, b in enumerate(raw):
+                            parity[i] ^= b
+                    if sha(bytes(parity)) == cid:
+                        path = self._chunk_path(cid)
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_bytes(zlib.compress(bytes(parity), 9))
+                        repaired.append(cid); done = True
+                    break
+            for p in m["parity"]:
+                if cid in p["group"] and cid != p["parity_chunk"] \
+                        and self.has_chunk(p["parity_chunk"]) \
+                        and p["parity_chunk"] not in bad:
+                    # unique others: legacy groups may repeat a chunk id
+                    others = list(dict.fromkeys(
+                        c for c in p["group"] if c != cid))
                     if all(self.has_chunk(c) and c not in bad for c in others):
                         parity = bytearray(self.get_chunk(p["parity_chunk"]))
                         for other in others:

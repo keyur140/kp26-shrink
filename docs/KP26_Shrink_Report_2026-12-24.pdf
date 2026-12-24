@@ -1,0 +1,363 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R] /Count 4 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 6658 >>
+stream
+0.043 0.063 0.149 rg 0.0 750.0 595.0 92.0 re f
+0.850 0.620 0.050 rg 0.0 742.0 595.0 8.0 re f
+BT /F2 11.0 Tf 0.850 0.620 0.050 rg 42.0 800.0 Td (KP26 RESEARCH LAB) Tj ET
+BT /F2 19.0 Tf 1.000 1.000 1.000 rg 42.0 778.0 Td (KP26 Shrink - Report) Tj ET
+BT /F1 9.5 Tf 0.820 0.860 0.970 rg 42.0 760.0 Td (Verifiable adaptive storage and reconstruction engine | 24 December 2026) Tj ET
+0.043 0.063 0.149 rg 0.0 0.0 595.0 30.0 re f
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 42.0 12.0 Td (Keyur Shaileshkumar Patel | ORCID 0009-0008-5261-043X | KP26 Research Lab \(independent\)) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 712.0 Td (Author: Keyur Shaileshkumar Patel, KP26 Research Lab \(independent\). ORCID 0009-0008-5261-043X.) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 697.5 Td (Affiliations: \(1\) MSc Artificial Intelligence student, Brunel University London; \(2\) Independent) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 683.0 Td (researcher. Conducted independently; not an official Brunel University London project. Code) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 668.5 Td (licence: AGPL-3.0-only \(or commercial licence\). Documents: CC BY-NC-ND 4.0. AI assistance) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 654.0 Td (disclosure: developed with AI assistance \(Claude / Muse\) under the author's direction; AI tools) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 639.5 Td (are not authors.) Tj ET
+0.980 0.960 0.900 rg 42.0 559.0 511.0 76.0 re f
+0.850 0.620 0.050 rg 42.0 559.0 6.0 76.0 re f
+BT /F2 10.0 Tf 0.043 0.063 0.149 rg 58.0 619.0 Td (Status: research prototype. Engine v0.5.0-intelligent + kp26store 0.6.0-store; KP26) Tj ET
+BT /F2 10.0 Tf 0.043 0.063 0.149 rg 58.0 604.5 Td (Shrink OS app v1.1.0. Everything measured so far is exploratory / development) Tj ET
+BT /F2 10.0 Tf 0.043 0.063 0.149 rg 58.0 590.0 Td (evidence, not confirmatory. No Release exists yet \(release follows OSF) Tj ET
+BT /F2 10.0 Tf 0.043 0.063 0.149 rg 58.0 575.5 Td (registration\).) Tj ET
+0.930 0.950 0.990 rg 45.0 479.0 121.8 62.0 re f
+0.000 0.550 0.550 rg 45.0 538.0 121.8 4.0 re f
+BT /F2 15.0 Tf 0.043 0.063 0.149 rg 54.0 513.0 Td (44/44) Tj ET
+BT /F1 8.0 Tf 0.350 0.380 0.450 rg 54.0 497.0 Td (tests passing \(engine +) Tj ET
+BT /F1 8.0 Tf 0.350 0.380 0.450 rg 54.0 486.0 Td (app\)) Tj ET
+0.930 0.950 0.990 rg 172.8 479.0 121.8 62.0 re f
+0.420 0.250 0.750 rg 172.8 538.0 121.8 4.0 re f
+BT /F2 15.0 Tf 0.043 0.063 0.149 rg 181.8 513.0 Td (x23.47) Tj ET
+BT /F1 8.0 Tf 0.350 0.380 0.450 rg 181.8 497.0 Td (device library test,) Tj ET
+BT /F1 8.0 Tf 0.350 0.380 0.450 rg 181.8 486.0 Td (exploratory) Tj ET
+0.930 0.950 0.990 rg 300.5 479.0 121.8 62.0 re f
+0.850 0.250 0.450 rg 300.5 538.0 121.8 4.0 re f
+BT /F2 15.0 Tf 0.043 0.063 0.149 rg 309.5 513.0 Td (x15,897) Tj ET
+BT /F1 8.0 Tf 0.350 0.380 0.450 rg 309.5 497.0 Td (recipe records, exact) Tj ET
+0.930 0.950 0.990 rg 428.2 479.0 121.8 62.0 re f
+0.850 0.620 0.050 rg 428.2 538.0 121.8 4.0 re f
+BT /F2 15.0 Tf 0.043 0.063 0.149 rg 437.2 513.0 Td (x1.0) Tj ET
+BT /F1 8.0 Tf 0.350 0.380 0.450 rg 437.2 497.0 Td (random data honest floor) Tj ET
+0.000 0.550 0.550 rg 42.0 450.0 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 453.0 Td (1. What KP26 Shrink is) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 431.0 Td (Pass it a photo, audio, video, document, dataset or any file - renamed or not, content is) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 416.5 Td (sniffed, not trusted by extension. It decides how the information should be preserved, shrinks) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 402.0 Td (it into a sealed .kp26 container, and proves what can and cannot be recovered.) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 383.5 Td (Preservation contract: tell it what must survive - exactly, perceptually, or by regeneration -) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 369.0 Td (and it stores the minimum it can prove satisfies that contract, with the proof inside the file.) Tj ET
+0.420 0.250 0.750 rg 42.0 339.5 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 342.5 Td (2. Architecture) Tj ET
+0.043 0.063 0.149 rg 42.0 312.0 511.0 20.5 re f
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 48.0 320.5 Td (Layer) Tj ET
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 178.0 320.5 Td (What it does) Tj ET
+0.930 0.950 0.990 rg 42.0 279.0 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 300.0 Td (Sniff + analyse) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 300.0 Td (Magic bytes, extension, ffprobe; entropy/complexity, dimensions, durations) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 287.5 Td (recorded) Tj ET
+1.000 1.000 1.000 rg 42.0 246.0 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 267.0 Td (Candidates) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 267.0 Td (Image WebP/PNG/JPEG; audio FLAC/Opus/MP3; video HEVC/AV1/H.264; any file) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 254.5 Td (zstd/xz/lzma/bz2/gzip/brotli/raw) Tj ET
+0.930 0.950 0.990 rg 42.0 213.0 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 234.0 Td (Gates) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 234.0 Td (Average + worst-segment quality, A/V drift <=150 ms, resolution, hash;) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 221.5 Td (failures recorded, never hidden) Tj ET
+1.000 1.000 1.000 rg 42.0 180.0 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 201.0 Td (Selection) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 201.0 Td (Profiles smallest / quality / fast / balanced; Pareto frontier in manifest;) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 188.5 Td (hard constraints refuse, never relax) Tj ET
+0.930 0.950 0.990 rg 42.0 147.0 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 168.0 Td (Container v2) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 168.0 Td (Canonical JSON manifest + payloads + integrity.json \(manifest SHA-256,) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 155.5 Td (per-entry hashes, Merkle root\)) Tj ET
+1.000 1.000 1.000 rg 42.0 114.0 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 135.0 Td (Trust) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 135.0 Td (Independent verifier kp26verify.py \(no shared code\) + Ed25519 signing;) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 122.5 Td (hostile-archive defence) Tj ET
+0.930 0.950 0.990 rg 42.0 81.0 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 102.0 Td (Store) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 102.0 Td (kp26store.py: content-defined chunking, dedup, incremental snapshots, XOR) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 89.5 Td (parity repair, digital twin) Tj ET
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 503.0 12.0 Td (Page 1 of 4) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 7849 >>
+stream
+0.043 0.063 0.149 rg 0.0 750.0 595.0 92.0 re f
+0.850 0.620 0.050 rg 0.0 742.0 595.0 8.0 re f
+BT /F2 11.0 Tf 0.850 0.620 0.050 rg 42.0 800.0 Td (KP26 RESEARCH LAB) Tj ET
+BT /F2 15.0 Tf 1.000 1.000 1.000 rg 42.0 778.0 Td (KP26 Shrink - Report) Tj ET
+BT /F1 9.5 Tf 0.820 0.860 0.970 rg 42.0 760.0 Td (Verifiable adaptive storage and reconstruction engine | 24 December 2026) Tj ET
+0.043 0.063 0.149 rg 0.0 0.0 595.0 30.0 re f
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 42.0 12.0 Td (Keyur Shaileshkumar Patel | ORCID 0009-0008-5261-043X | KP26 Research Lab \(independent\)) Tj ET
+1.000 1.000 1.000 rg 42.0 691.0 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 712.0 Td (App) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 712.0 Td (KP26 Shrink OS v1.1.0: installable PWA + Android APK, on-device sealed) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 178.0 699.5 Td (library, seal-verified open) Tj ET
+0.850 0.250 0.450 rg 42.0 660.0 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 663.0 Td (3. Preservation modes) Tj ET
+0.420 0.250 0.750 rg 46.0 643.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 641.0 Td (exact - lossless only; reconstruction must hash-match \(bit-identical\).) Tj ET
+0.420 0.250 0.750 rg 46.0 626.5 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 624.5 Td (small - perceptual, 30 dB average floor and worst-segment floor 24 dB.) Tj ET
+0.420 0.250 0.750 rg 46.0 610.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 608.0 Td (tiny - perceptual, 24 dB average / 18 dB segment floors.) Tj ET
+0.420 0.250 0.750 rg 46.0 593.5 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 591.5 Td (regenerative - store a deterministic recipe \(generator + seed + parameters\); unpack) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 577.0 Td (regenerates and hash-gates.) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 560.5 Td (Never-grow guarantee: stored-raw is always a candidate, so the payload never exceeds the) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 546.0 Td (original. Segment gates \(worst 1-second video/audio segment, worst 4x4 image tile\) mean averages) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 531.5 Td (cannot hide local damage.) Tj ET
+0.850 0.620 0.050 rg 42.0 502.0 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 505.0 Td (4. Benchmark v1 \(synthetic corpus, exploratory\)) Tj ET
+0.043 0.063 0.149 rg 42.0 474.5 511.0 20.5 re f
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 48.0 483.0 Td (Asset class) Tj ET
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 188.0 483.0 Td (Example) Tj ET
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 378.0 483.0 Td (Ratio) Tj ET
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 458.0 483.0 Td (Quality) Tj ET
+0.930 0.950 0.990 rg 42.0 441.5 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 462.5 Td (Regenerative records) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 188.0 462.5 Td (20,000 JSON records from 52-byte) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 188.0 450.0 Td (recipe) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 378.0 462.5 Td (x15,897) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 458.0 462.5 Td (exact, hash-gated) Tj ET
+1.000 1.000 1.000 rg 42.0 421.0 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 429.5 Td (Structured text) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 188.0 429.5 Td (repeated document) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 378.0 429.5 Td (x1,564) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 458.0 429.5 Td (exact) Tj ET
+0.930 0.950 0.990 rg 42.0 400.5 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 409.0 Td (Flat graphic) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 188.0 409.0 Td (shapes on flat background) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 378.0 409.0 Td (x18.2) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 458.0 409.0 Td (exact) Tj ET
+1.000 1.000 1.000 rg 42.0 367.5 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 388.5 Td (Clean audio) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 188.0 388.5 Td (sine tone) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 378.0 388.5 Td (x12.1) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 458.0 388.5 Td (43.0 dB, segment) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 458.0 376.0 Td (>=41.7) Tj ET
+0.930 0.950 0.990 rg 42.0 347.0 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 355.5 Td (Code / JSON) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 188.0 355.5 Td (source + records) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 378.0 355.5 Td (x8.9 / x6.5) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 458.0 355.5 Td (exact) Tj ET
+1.000 1.000 1.000 rg 42.0 326.5 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 335.0 Td (Synthetic video) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 188.0 335.0 Td (mandelbrot / testsrc) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 378.0 335.0 Td (x2.3 / x1.4) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 458.0 335.0 Td (33.5 / 37.9 dB) Tj ET
+0.930 0.950 0.990 rg 42.0 293.5 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 314.5 Td (Noisy photo) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 188.0 314.5 Td (JPEG + noise) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 378.0 314.5 Td (x1.73) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 458.0 314.5 Td (33.2 dB, segment) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 458.0 302.0 Td (>=32.5) Tj ET
+1.000 1.000 1.000 rg 42.0 260.5 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 281.5 Td (Random bytes) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 188.0 281.5 Td (incompressible) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 378.0 281.5 Td (x1.0) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 458.0 281.5 Td (stored raw, honest) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 458.0 269.0 Td (floor) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 240.5 Td (Adaptive-vs-fixed experiment on held-out synthetic assets: adaptive won 3/3 \(42,045 B vs 368,572) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 226.0 Td (B vs zstd+raw baseline\) - encouraging, far too small for a general claim. Corpus v1: 14) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 211.5 Td (deterministic assets, dev/held-out split.) Tj ET
+0.000 0.550 0.550 rg 42.0 182.0 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 185.0 Td (5. Real-world test \(author's own footage, 2026-12-24\)) Tj ET
+0.043 0.063 0.149 rg 42.0 154.5 511.0 20.5 re f
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 48.0 163.0 Td (Input) Tj ET
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 258.0 163.0 Td (Mode) Tj ET
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 328.0 163.0 Td (Result) Tj ET
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 468.0 163.0 Td (Quality) Tj ET
+0.930 0.950 0.990 rg 42.0 134.0 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 142.5 Td (Crowd video 22,014,970 B, 2320x1080) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 258.0 142.5 Td (small) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 328.0 142.5 Td (x4.17 HEVC CRF28) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 468.0 142.5 Td (40.32 dB) Tj ET
+1.000 1.000 1.000 rg 42.0 113.5 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 122.0 Td (Same video) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 258.0 122.0 Td (tiny) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 328.0 122.0 Td (x9.29 HEVC CRF34) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 468.0 122.0 Td (37.37 dB) Tj ET
+0.930 0.950 0.990 rg 42.0 93.0 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 101.5 Td (Video + screenshot + audio bundle) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 258.0 101.5 Td (tiny) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 328.0 101.5 Td (x9.13, seal-verified unpack) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 468.0 101.5 Td (gated) Tj ET
+1.000 1.000 1.000 rg 42.0 72.5 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 81.0 Td (Real photo) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 258.0 81.0 Td (small) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 328.0 81.0 Td (x2.37 WebP) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 468.0 81.0 Td (41.1 dB) Tj ET
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 503.0 12.0 Td (Page 2 of 4) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 6395 >>
+stream
+0.043 0.063 0.149 rg 0.0 750.0 595.0 92.0 re f
+0.850 0.620 0.050 rg 0.0 742.0 595.0 8.0 re f
+BT /F2 11.0 Tf 0.850 0.620 0.050 rg 42.0 800.0 Td (KP26 RESEARCH LAB) Tj ET
+BT /F2 15.0 Tf 1.000 1.000 1.000 rg 42.0 778.0 Td (KP26 Shrink - Report) Tj ET
+BT /F1 9.5 Tf 0.820 0.860 0.970 rg 42.0 760.0 Td (Verifiable adaptive storage and reconstruction engine | 24 December 2026) Tj ET
+0.043 0.063 0.149 rg 0.0 0.0 595.0 30.0 re f
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 42.0 12.0 Td (Keyur Shaileshkumar Patel | ORCID 0009-0008-5261-043X | KP26 Research Lab \(independent\)) Tj ET
+0.420 0.250 0.750 rg 42.0 701.0 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 704.0 Td (6. Device test - KP26 Shrink OS v1.1.0 \(exploratory\)) Tj ET
+0.980 0.960 0.900 rg 42.0 620.0 511.0 76.0 re f
+0.850 0.620 0.050 rg 42.0 620.0 6.0 76.0 re f
+BT /F2 10.0 Tf 0.043 0.063 0.149 rg 58.0 680.0 Td (Author's phone, Smart shrink, 2026-12-24: 6 items, 139.18 MB -> 5.93 MB \(x23.47) Tj ET
+BT /F2 10.0 Tf 0.043 0.063 0.149 rg 58.0 665.5 Td (library, 133.25 MB saved\). Perceptual and declared, NOT bit-identical; Exact mode is) Tj ET
+BT /F2 10.0 Tf 0.043 0.063 0.149 rg 58.0 651.0 Td (the identical-bytes promise. Single device, single user, no quality gate measured) Tj ET
+BT /F2 10.0 Tf 0.043 0.063 0.149 rg 58.0 636.5 Td (in-app.) Tj ET
+0.043 0.063 0.149 rg 42.0 589.5 511.0 20.5 re f
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 48.0 598.0 Td (Measure) Tj ET
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 228.0 598.0 Td (Result) Tj ET
+0.930 0.950 0.990 rg 42.0 569.0 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 577.5 Td (Items sealed) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 228.0 577.5 Td (6) Tj ET
+1.000 1.000 1.000 rg 42.0 548.5 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 557.0 Td (Original -> stored) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 228.0 557.0 Td (139.18 MB -> 5.93 MB \(x23.47\)) Tj ET
+0.930 0.950 0.990 rg 42.0 528.0 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 536.5 Td (Video 58.51 MB) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 228.0 536.5 Td (-> 1.69 MB \(x34.69\) and -> 1.70 MB \(x34.48\)) Tj ET
+1.000 1.000 1.000 rg 42.0 507.5 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 516.0 Td (Video 21.00 MB) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 228.0 516.0 Td (-> 2.39 MB \(x8.79\)) Tj ET
+0.930 0.950 0.990 rg 42.0 487.0 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 495.5 Td (Image) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 228.0 495.5 Td (x25.88) Tj ET
+1.000 1.000 1.000 rg 42.0 466.5 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 475.0 Td (Diagnostics) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 228.0 475.0 Td (all true, bridge echo-ok, last shrink error: none) Tj ET
+0.930 0.950 0.990 rg 42.0 446.0 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 454.5 Td (Storage) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 228.0 454.5 Td (persisted: false \(keep .kp26 exports\), usage/quota 59/10299 MB) Tj ET
+0.850 0.250 0.450 rg 42.0 415.0 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 418.0 Td (7. Honest limits) Tj ET
+0.850 0.250 0.450 rg 46.0 398.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 396.0 Td (Shrink comes from codecs/recipes; KP26 is the contract, gate, seal and evidence wrapper.) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 381.5 Td (Dedup, chunking, verified archives and reproducible generation have prior art) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 367.0 Td (\(restic/borg, IPFS, BagIt/OCFL, Nix\); the contribution is the combination under one) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 352.5 Td (preservation contract with measured gates.) Tj ET
+0.850 0.250 0.450 rg 46.0 338.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 336.0 Td (Real camera media shrinks modestly; generated/structured content enormously. Exact) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 321.5 Td (shrink of arbitrary real footage is not on offer.) Tj ET
+0.850 0.250 0.450 rg 46.0 307.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 305.0 Td (Repeated shrinking converges to a floor \(~66 KB image by generation ~14; bundle bottomed) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 290.5 Td (at pass 1\); it does not reach 1 KB / 1 bit. A hash is an address, not a container) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 276.0 Td (\(2-byte hash demo: 137,450 collisions in 200,000 files\).) Tj ET
+0.850 0.250 0.450 rg 46.0 261.5 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 259.5 Td (Packing real video is slow \(minutes at full resolution\); candidate pruning is the next) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 245.0 Td (speed work. Large-file handling is not yet streaming.) Tj ET
+0.850 0.250 0.450 rg 46.0 230.5 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 228.5 Td (App image shrink is PSNR-gated \(Smart >=30 dB, Max >=24 dB measured vs original at) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 214.0 Td (output dimensions; failing candidates rejected, held exact declared\). App video shrink) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 199.5 Td (is perceptual/declared but video PSNR is not measured in-app \(quality_db null, never) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 185.0 Td (claimed\). App open/verify-all recomputes every entry hash and the Merkle root; exact) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 170.5 Td (gzip downloads restore original bytes + name, SHA-256 checked. Full codec candidate) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 156.0 Td (search stays in the Python engine.) Tj ET
+0.850 0.250 0.450 rg 46.0 141.5 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 139.5 Td (Signing is Ed25519 via OpenSSL; key rotation/revocation and trusted timestamps are not) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 125.0 Td (implemented yet. Parity recovers one chunk loss per group, not arbitrary damage.) Tj ET
+0.850 0.250 0.450 rg 46.0 110.5 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 108.5 Td (Benchmark corpus is synthetic and small; no universal-superiority claim. Independent) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 94.0 Td (reproduction by another person is still owed. Confirmatory benchmark v2 is planned under) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 79.5 Td (OSF preregistration \(draft pack in docs/, not registered yet\).) Tj ET
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 503.0 12.0 Td (Page 3 of 4) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 12 0 R >>
+endobj
+12 0 obj
+<< /Length 3480 >>
+stream
+0.043 0.063 0.149 rg 0.0 750.0 595.0 92.0 re f
+0.850 0.620 0.050 rg 0.0 742.0 595.0 8.0 re f
+BT /F2 11.0 Tf 0.850 0.620 0.050 rg 42.0 800.0 Td (KP26 RESEARCH LAB) Tj ET
+BT /F2 15.0 Tf 1.000 1.000 1.000 rg 42.0 778.0 Td (KP26 Shrink - Report) Tj ET
+BT /F1 9.5 Tf 0.820 0.860 0.970 rg 42.0 760.0 Td (Verifiable adaptive storage and reconstruction engine | 24 December 2026) Tj ET
+0.043 0.063 0.149 rg 0.0 0.0 595.0 30.0 re f
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 42.0 12.0 Td (Keyur Shaileshkumar Patel | ORCID 0009-0008-5261-043X | KP26 Research Lab \(independent\)) Tj ET
+0.850 0.620 0.050 rg 42.0 701.0 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 704.0 Td (8. Versions and licence) Tj ET
+0.043 0.063 0.149 rg 42.0 673.5 511.0 20.5 re f
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 48.0 682.0 Td (Component) Tj ET
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 248.0 682.0 Td (Version) Tj ET
+0.930 0.950 0.990 rg 42.0 653.0 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 661.5 Td (Engine kp26shrink.py) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 248.0 661.5 Td (0.5.0-intelligent) Tj ET
+1.000 1.000 1.000 rg 42.0 632.5 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 641.0 Td (Store kp26store.py) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 248.0 641.0 Td (0.6.0-store) Tj ET
+0.930 0.950 0.990 rg 42.0 612.0 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 620.5 Td (KP26 Shrink OS app) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 248.0 620.5 Td (v1.1.0 \(Android versionCode 12\)) Tj ET
+1.000 1.000 1.000 rg 42.0 591.5 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 600.0 Td (Container) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 248.0 600.0 Td (.kp26 v2 \(v1 still verifies/unpacks\)) Tj ET
+0.930 0.950 0.990 rg 42.0 546.0 511.0 45.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 579.5 Td (Tests) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 248.0 579.5 Td (44/44 passing, incl. corruption, hostile archives, signatures,) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 248.0 567.0 Td (duplicate-chunk parity repair, app full-Merkle verify + gzip) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 248.0 554.5 Td (restore) Tj ET
+1.000 1.000 1.000 rg 42.0 525.5 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 534.0 Td (Code licence) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 248.0 534.0 Td (AGPL-3.0-only, or commercial licence \(COMMERCIAL.md\)) Tj ET
+0.930 0.950 0.990 rg 42.0 505.0 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 513.5 Td (Documents licence) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 248.0 513.5 Td (CC BY-NC-ND 4.0 \(LICENSE-DOCS.md\)) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 485.0 Td (Author: Keyur Shaileshkumar Patel, KP26 Research Lab \(independent\). ORCID 0009-0008-5261-043X.) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 470.5 Td (Affiliations: \(1\) MSc Artificial Intelligence student, Brunel University London; \(2\) Independent) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 456.0 Td (researcher. Conducted independently; not an official Brunel University London project. Code) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 441.5 Td (licence: AGPL-3.0-only \(or commercial licence\). Documents: CC BY-NC-ND 4.0. AI assistance) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 427.0 Td (disclosure: developed with AI assistance \(Claude / Muse\) under the author's direction; AI tools) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 412.5 Td (are not authors.) Tj ET
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 503.0 12.0 Td (Page 4 of 4) Tj ET
+endstream
+endobj
+xref
+0 13
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000134 00000 n 
+0000000204 00000 n 
+0000000279 00000 n 
+0000000415 00000 n 
+0000007125 00000 n 
+0000007261 00000 n 
+0000015162 00000 n 
+0000015299 00000 n 
+0000021747 00000 n 
+0000021885 00000 n 
+trailer
+<< /Size 13 /Root 1 0 R >>
+startxref
+25418
+%%EOF

@@ -1,0 +1,279 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R] /Count 4 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 5968 >>
+stream
+0.043 0.063 0.149 rg 0.0 750.0 595.0 92.0 re f
+0.850 0.620 0.050 rg 0.0 742.0 595.0 8.0 re f
+BT /F2 11.0 Tf 0.850 0.620 0.050 rg 42.0 800.0 Td (KP26 RESEARCH LAB) Tj ET
+BT /F2 19.0 Tf 1.000 1.000 1.000 rg 42.0 778.0 Td (KP26 Shrink - OSF Registration Pack) Tj ET
+BT /F1 9.5 Tf 0.820 0.860 0.970 rg 42.0 760.0 Td (DRAFT, NOT REGISTERED | preparation only | 24 December 2026) Tj ET
+0.043 0.063 0.149 rg 0.0 0.0 595.0 30.0 re f
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 42.0 12.0 Td (Keyur Shaileshkumar Patel | ORCID 0009-0008-5261-043X | KP26 Research Lab \(independent\)) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 712.0 Td (Author: Keyur Shaileshkumar Patel, KP26 Research Lab \(independent\). ORCID 0009-0008-5261-043X.) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 697.5 Td (Affiliations: \(1\) MSc Artificial Intelligence student, Brunel University London; \(2\) Independent) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 683.0 Td (researcher. Conducted independently; not an official Brunel University London project. Code) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 668.5 Td (licence: AGPL-3.0-only \(or commercial licence\). Documents: CC BY-NC-ND 4.0. AI assistance) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 654.0 Td (disclosure: developed with AI assistance \(Claude / Muse\) under the author's direction; AI tools) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 639.5 Td (are not authors. Licence for this pack: CC BY-NC-ND 4.0.) Tj ET
+0.980 0.960 0.900 rg 42.0 573.5 511.0 61.5 re f
+0.850 0.620 0.050 rg 42.0 573.5 6.0 61.5 re f
+BT /F2 10.0 Tf 0.043 0.063 0.149 rg 58.0 619.0 Td (Status: DRAFT, NOT REGISTERED. Nothing has been submitted to OSF. Registration) Tj ET
+BT /F2 10.0 Tf 0.043 0.063 0.149 rg 58.0 604.5 Td (happens only after the author approves every checklist item at the end, and only) Tj ET
+BT /F2 10.0 Tf 0.043 0.063 0.149 rg 58.0 590.0 Td (BEFORE the confirmatory benchmark v2 is run.) Tj ET
+0.000 0.550 0.550 rg 42.0 540.5 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 543.5 Td (Why register, and why now) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 521.5 Td (OSF preregistration freezes the plan before confirmatory data are touched, so results -) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 507.0 Td (including null and failed ones - cannot be cherry-picked afterwards. Everything measured so far) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 492.5 Td (is exploratory / development evidence, explicitly NOT confirmatory:) Tj ET
+0.420 0.250 0.750 rg 46.0 476.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 474.0 Td (Engine + app tests 44/44 passing; CI green.) Tj ET
+0.420 0.250 0.750 rg 46.0 459.5 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 457.5 Td (Synthetic benchmark corpus v1 \(14 assets, dev/held-out split\).) Tj ET
+0.420 0.250 0.750 rg 46.0 443.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 441.0 Td (Adaptive-vs-fixed: adaptive won 3/3 held-out synthetic assets \(42,045 B vs 368,572 B\) -) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 426.5 Td (far too small for a general claim.) Tj ET
+0.420 0.250 0.750 rg 46.0 412.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 410.0 Td (Real crowd video: x4.17 at 40.32 dB \(small\), x9.29 at 37.37 dB \(tiny\); bundle x9.13) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 395.5 Td (seal-verified.) Tj ET
+0.420 0.250 0.750 rg 46.0 381.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 379.0 Td (Device test v1.1.0, author's phone: 6 items, 139.18 MB -> 5.93 MB, x23.47 library;) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 364.5 Td (perceptual, declared, not bit-identical; single device/user, no in-app quality gate.) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 348.0 Td (P0 gaps from external audit fixed 2026-12-24: app full Merkle + entry-hash verification; image) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 333.5 Td (PSNR gate \(Smart >=30 dB, Max >=24 dB\); parity over unique physical chunks; gzip exact restore) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 319.0 Td (with SHA-256 check; shrink-again provenance. Remaining declared gaps: video PSNR not measured) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 304.5 Td (in-app \(quality_db null\); large-file handling is not streaming.) Tj ET
+0.420 0.250 0.750 rg 42.0 275.0 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 278.0 Td (Proposed registration title) Tj ET
+0.980 0.960 0.900 rg 42.0 223.0 511.0 47.0 re f
+0.850 0.620 0.050 rg 42.0 223.0 6.0 47.0 re f
+BT /F2 10.0 Tf 0.043 0.063 0.149 rg 58.0 254.0 Td (KP26 Shrink: Verifiable Adaptive Preservation - Does Multi-Strategy Selection Under) Tj ET
+BT /F2 10.0 Tf 0.043 0.063 0.149 rg 58.0 239.5 Td (Explicit Preservation Contracts Beat Fixed Baselines?) Tj ET
+0.850 0.250 0.450 rg 42.0 190.0 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 193.0 Td (Research questions and hypotheses) Tj ET
+0.043 0.063 0.149 rg 42.0 162.5 511.0 20.5 re f
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 48.0 171.0 Td (RQ) Tj ET
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 198.0 171.0 Td (Hypothesis) Tj ET
+0.930 0.950 0.990 rg 42.0 117.0 511.0 45.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 150.5 Td (RQ1 adaptive selection) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 150.5 Td (H1: On held-out assets, adaptive total physical bytes < best fixed) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 138.0 Td (baseline total, every selected candidate passing its contract gate.) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 125.5 Td (Null: no difference or adaptive larger.) Tj ET
+1.000 1.000 1.000 rg 42.0 84.0 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 105.0 Td (RQ2 exact preservation) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 105.0 Td (H2: 100% of Exact-mode held-out assets restore with SHA-256 equal to) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 92.5 Td (original. Any single mismatch falsifies H2 as stated.) Tj ET
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 503.0 12.0 Td (Page 1 of 4) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 6465 >>
+stream
+0.043 0.063 0.149 rg 0.0 750.0 595.0 92.0 re f
+0.850 0.620 0.050 rg 0.0 742.0 595.0 8.0 re f
+BT /F2 11.0 Tf 0.850 0.620 0.050 rg 42.0 800.0 Td (KP26 RESEARCH LAB) Tj ET
+BT /F2 15.0 Tf 1.000 1.000 1.000 rg 42.0 778.0 Td (KP26 Shrink - OSF Registration Pack) Tj ET
+BT /F1 9.5 Tf 0.820 0.860 0.970 rg 42.0 760.0 Td (DRAFT, NOT REGISTERED | preparation only | 24 December 2026) Tj ET
+0.043 0.063 0.149 rg 0.0 0.0 595.0 30.0 re f
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 42.0 12.0 Td (Keyur Shaileshkumar Patel | ORCID 0009-0008-5261-043X | KP26 Research Lab \(independent\)) Tj ET
+0.930 0.950 0.990 rg 42.0 691.0 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 712.0 Td (RQ3 perceptual contracts) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 712.0 Td (H3: >=95% of perceptual candidates meet average floor AND worst-segment) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 699.5 Td (floor \(average - 6 dB\); failures are refused, not silently accepted.) Tj ET
+1.000 1.000 1.000 rg 42.0 658.0 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 679.0 Td (RQ4 regenerative) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 679.0 Td (H4: 100% hash-gated regeneration success on held-out recipe assets;) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 666.5 Td (ratio descriptive, no superiority claim.) Tj ET
+0.930 0.950 0.990 rg 42.0 625.0 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 646.0 Td (RQ5 recovery) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 646.0 Td (H5: Single-chunk loss per parity group recovers hash-verified in 100% of) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 633.5 Td (trials, including duplicate-chunk cases \(after parity fix\).) Tj ET
+1.000 1.000 1.000 rg 42.0 592.0 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 613.0 Td (RQ6 honest floors) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 613.0 Td (Incompressible data never grows beyond declared overhead and is reported) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 600.5 Td (as stored-raw.) Tj ET
+0.850 0.620 0.050 rg 42.0 561.0 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 564.0 Td (Design) Tj ET
+0.850 0.620 0.050 rg 46.0 544.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 542.0 Td (Benchmark v2 corpus, six families: \(1\) real multimedia, \(2\) scientific data, \(3\)) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 527.5 Td (structured information \(JSON/CSV/text\), \(4\) software artefacts, \(5\) regenerative assets,) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 513.0 Td (\(6\) adversarial/difficult \(random, noise, malformed archives, duplicate chunks,) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 498.5 Td (decompression bombs within limits\).) Tj ET
+0.850 0.620 0.050 rg 46.0 484.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 482.0 Td (Dev set for tuning; held-out set sealed by SHA-256 manifest before any confirmatory run;) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 467.5 Td (held-out never used for tuning.) Tj ET
+0.850 0.620 0.050 rg 46.0 453.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 451.0 Td (Corpus manifest: every asset name, bytes, SHA-256, family, split, licence/source. Hashes) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 436.5 Td (frozen in registration.) Tj ET
+0.850 0.620 0.050 rg 46.0 422.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 420.0 Td (Code freeze: git commit hash + SHA256SUMS of engine/verifier/store/app recorded in) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 405.5 Td (registration before run.) Tj ET
+0.850 0.620 0.050 rg 46.0 391.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 389.0 Td (Environment record: OS, CPU/RAM, Python/ffmpeg/codec versions, Android device model +) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 374.5 Td (SDK for device arm. One master seed; all randomness derived and recorded.) Tj ET
+0.000 0.550 0.550 rg 42.0 347.0 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 350.0 Td (Baselines, metrics and quality floors) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 328.0 Td (Baselines \(equivalent contracts\): fixed zstd-19, xz-9, brotli-11, gzip-9, stored-raw \(exact) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 313.5 Td (arm\); best single media codec per kind \(HEVC/H.264/AV1 video, WebP/JPEG image, Opus/MP3 audio\)) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 299.0 Td (at matched quality floor \(perceptual arm\); recipe-only where genuinely applicable. Same inputs,) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 284.5 Td (same quality floors, same time budget class.) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 266.0 Td (Metrics: physical bytes stored \(payload + manifest + parity + index\), ratio, exactness \(hash) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 251.5 Td (equality\), PSNR/SSIM average + worst segment/tile, A/V drift, encode/decode/restore time, peak) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 237.0 Td (RAM, failure/refusal rate, recovery success, candidate count and every failed candidate) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 222.5 Td (recorded. No metric dropped after seeing results.) Tj ET
+0.043 0.063 0.149 rg 42.0 195.5 511.0 20.5 re f
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 48.0 204.0 Td (Arm) Tj ET
+BT /F2 9.0 Tf 1.000 1.000 1.000 rg 198.0 204.0 Td (Frozen quality floor) Tj ET
+0.930 0.950 0.990 rg 42.0 175.0 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 183.5 Td (Exact) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 183.5 Td (Hash equality, no tolerance) Tj ET
+1.000 1.000 1.000 rg 42.0 142.0 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 163.0 Td (Smart perceptual) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 163.0 Td (Image/video average PSNR >= 30 dB, worst segment >= 24 dB; audio SNR >=) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 150.5 Td (30 dB avg / >= 24 dB worst) Tj ET
+0.930 0.950 0.990 rg 42.0 109.0 511.0 33.0 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 130.0 Td (Max perceptual) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 130.0 Td (Average >= 24 dB, worst segment >= 18 dB; declared more permissive,) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 117.5 Td (never relabelled as Smart) Tj ET
+1.000 1.000 1.000 rg 42.0 88.5 511.0 20.5 re f
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 48.0 97.0 Td (Declared reductions) Tj ET
+BT /F1 9.0 Tf 0.080 0.090 0.130 rg 198.0 97.0 Td (Resolution/frame-rate reductions declared in manifest) Tj ET
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 503.0 12.0 Td (Page 2 of 4) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 6019 >>
+stream
+0.043 0.063 0.149 rg 0.0 750.0 595.0 92.0 re f
+0.850 0.620 0.050 rg 0.0 742.0 595.0 8.0 re f
+BT /F2 11.0 Tf 0.850 0.620 0.050 rg 42.0 800.0 Td (KP26 RESEARCH LAB) Tj ET
+BT /F2 15.0 Tf 1.000 1.000 1.000 rg 42.0 778.0 Td (KP26 Shrink - OSF Registration Pack) Tj ET
+BT /F1 9.5 Tf 0.820 0.860 0.970 rg 42.0 760.0 Td (DRAFT, NOT REGISTERED | preparation only | 24 December 2026) Tj ET
+0.043 0.063 0.149 rg 0.0 0.0 595.0 30.0 re f
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 42.0 12.0 Td (Keyur Shaileshkumar Patel | ORCID 0009-0008-5261-043X | KP26 Research Lab \(independent\)) Tj ET
+0.420 0.250 0.750 rg 42.0 701.0 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 704.0 Td (Failure criteria and analysis plan) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 682.0 Td (Candidate failing any gate is refused and recorded. The run is reported even if H1-H5 fail. The) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 667.5 Td (app verification claim is withdrawn until full Merkle + entry-hash verification ships and passes) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 653.0 Td (hostile-archive tests. Any silent fallback to exact in shrink mode counts as a defect, not a) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 638.5 Td (result.) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 620.0 Td (Primary analysis: paired per-asset physical bytes, adaptive vs best fixed baseline on the) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 605.5 Td (held-out set; report total, median ratio, win/loss/tie counts, and bootstrap 95% interval for) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 591.0 Td (median log-ratio. Secondary: per-family breakdown, quality distributions, time/RAM, failure) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 576.5 Td (rates. No post-hoc family exclusion; adversarial family reported separately and included in) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 562.0 Td (totals. Exploratory analyses labelled exploratory.) Tj ET
+0.850 0.250 0.450 rg 42.0 532.5 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 535.5 Td (Stopping rules, deviations, availability) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 513.5 Td (Stopping: fixed corpus, fixed candidate sets, fixed time budget per asset \(declared per hardware) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 499.0 Td (profile\). No optional stopping, no adding assets after seeing held-out results. Timeouts) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 484.5 Td (recorded as failures with budget stated.) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 466.0 Td (Deviations: any deviation logged with date, reason, and whether it occurred before/after seeing) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 451.5 Td (affected results, in the repo and in the OSF registration update. Undocumented deviation =) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 437.0 Td (result downgraded to exploratory.) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 418.5 Td (Data and code availability: repo is private during development) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 404.0 Td (\(github.com/keyur140/kp26-shrink\). Plan: at registration, either \(a\) public registration with) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 389.5 Td (private repo + frozen hashes, repo made public at results deposit, or \(b\) embargoed registration) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 375.0 Td (\(OSF embargo up to 4 years\) released with results. Non-redistributable corpus assets are) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 360.5 Td (represented by hashes + generation recipes + source pointers. Results deposit includes) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 346.0 Td (RESULTS.md, raw JSON, candidate logs and failures.) Tj ET
+0.850 0.620 0.050 rg 42.0 316.5 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 319.5 Td (Timeline options \(author's pace, no pressure\)) Tj ET
+0.850 0.620 0.050 rg 46.0 299.5 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 297.5 Td (Option A: fix P0 app verification + parity + restore, then register, then benchmark v2.) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 283.0 Td (Recommended for strongest claim.) Tj ET
+0.850 0.620 0.050 rg 46.0 268.5 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 266.5 Td (Option B: register now with gaps declared; confirmatory scope limited to Python engine) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 252.0 Td (only; app arm later. Acceptable if scope is honest.) Tj ET
+0.850 0.620 0.050 rg 46.0 237.5 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 235.5 Td (Option C: embargoed registration now, public later.) Tj ET
+0.000 0.550 0.550 rg 42.0 208.0 6.0 17.0 re f
+BT /F2 13.5 Tf 0.043 0.063 0.149 rg 56.0 211.0 Td (Checklist - author must approve before registering) Tj ET
+0.000 0.550 0.550 rg 46.0 191.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 189.0 Td ([ ] Title and hypotheses wording approved) Tj ET
+0.000 0.550 0.550 rg 46.0 174.5 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 172.5 Td ([ ] Public vs embargoed registration chosen) Tj ET
+0.000 0.550 0.550 rg 46.0 158.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 156.0 Td ([ ] Confirmatory scope: engine only, or engine + app) Tj ET
+0.000 0.550 0.550 rg 46.0 141.5 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 139.5 Td ([x] P0 fixes done \(2026-12-24\); remaining gaps declared \(video PSNR unmeasured,) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 125.0 Td (non-streaming\)) Tj ET
+0.000 0.550 0.550 rg 46.0 110.5 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 108.5 Td ([ ] Corpus v2 assembled; dev/held-out split; corpus SHA-256 manifest frozen) Tj ET
+0.000 0.550 0.550 rg 46.0 94.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 92.0 Td ([ ] Code freeze commit hash + SHA256SUMS recorded) Tj ET
+0.000 0.550 0.550 rg 46.0 77.5 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 75.5 Td ([ ] Quality floors and time budgets frozen) Tj ET
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 503.0 12.0 Td (Page 3 of 4) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 12 0 R >>
+endobj
+12 0 obj
+<< /Length 2223 >>
+stream
+0.043 0.063 0.149 rg 0.0 750.0 595.0 92.0 re f
+0.850 0.620 0.050 rg 0.0 742.0 595.0 8.0 re f
+BT /F2 11.0 Tf 0.850 0.620 0.050 rg 42.0 800.0 Td (KP26 RESEARCH LAB) Tj ET
+BT /F2 15.0 Tf 1.000 1.000 1.000 rg 42.0 778.0 Td (KP26 Shrink - OSF Registration Pack) Tj ET
+BT /F1 9.5 Tf 0.820 0.860 0.970 rg 42.0 760.0 Td (DRAFT, NOT REGISTERED | preparation only | 24 December 2026) Tj ET
+0.043 0.063 0.149 rg 0.0 0.0 595.0 30.0 re f
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 42.0 12.0 Td (Keyur Shaileshkumar Patel | ORCID 0009-0008-5261-043X | KP26 Research Lab \(independent\)) Tj ET
+0.000 0.550 0.550 rg 46.0 714.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 712.0 Td ([ ] Baselines and versions frozen) Tj ET
+0.000 0.550 0.550 rg 46.0 697.5 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 695.5 Td ([ ] Analysis plan approved as written) Tj ET
+0.000 0.550 0.550 rg 46.0 681.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 679.0 Td ([ ] Author name/affiliation/ORCID checked: Keyur Shaileshkumar Patel, ORCID) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 664.5 Td (0009-0008-5261-043X, independent lab) Tj ET
+0.000 0.550 0.550 rg 46.0 650.0 6.0 6.0 re f
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 60.0 648.0 Td ([ ] Explicit go-ahead to submit on OSF \(separate step; this pack submits nothing\)) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 631.5 Td (Author: Keyur Shaileshkumar Patel, KP26 Research Lab \(independent\). ORCID 0009-0008-5261-043X.) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 617.0 Td (Affiliations: \(1\) MSc Artificial Intelligence student, Brunel University London; \(2\) Independent) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 602.5 Td (researcher. Conducted independently; not an official Brunel University London project. Code) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 588.0 Td (licence: AGPL-3.0-only \(or commercial licence\). Documents: CC BY-NC-ND 4.0. AI assistance) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 573.5 Td (disclosure: developed with AI assistance \(Claude / Muse\) under the author's direction; AI tools) Tj ET
+BT /F1 10.0 Tf 0.080 0.090 0.130 rg 42.0 559.0 Td (are not authors.) Tj ET
+BT /F1 7.5 Tf 1.000 1.000 1.000 rg 503.0 12.0 Td (Page 4 of 4) Tj ET
+endstream
+endobj
+xref
+0 13
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000134 00000 n 
+0000000204 00000 n 
+0000000279 00000 n 
+0000000415 00000 n 
+0000006435 00000 n 
+0000006571 00000 n 
+0000013088 00000 n 
+0000013225 00000 n 
+0000019297 00000 n 
+0000019435 00000 n 
+trailer
+<< /Size 13 /Root 1 0 R >>
+startxref
+21711
+%%EOF
