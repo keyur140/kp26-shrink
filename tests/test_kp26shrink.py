@@ -1,4 +1,21 @@
 #!/usr/bin/env python3
+# ============================================================================
+# KP26 Shrink — Verifiable Adaptive Storage & Reconstruction Engine
+# Author: KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab (independent)
+# ORCID: https://orcid.org/0009-0008-5261-043X
+# GitHub: https://github.com/keyur140/kp26-shrink
+# Contact: kp26.research.lab@gmail.com
+# Affiliations: (1) MSc Artificial Intelligence student, Brunel University
+# London, UK; (2) KP26 Research Lab, London, UK. Conducted independently;
+# not an official Brunel University London project. KP26 Research Lab is
+# the author's personal research name; it is not a registered company.
+# Copyright (C) 2026 KEYUR SHAILESHKUMAR PATEL. Sole author and sole
+# copyright holder. Code licence: GNU AGPL-3.0-only (see LICENSE), or a
+# commercial licence (see COMMERCIAL.md). Documents: CC BY-NC-ND 4.0
+# (see LICENSE-DOCS.md).
+# AI assistance disclosure: developed with AI assistance (Claude / Muse)
+# under the author's direction; AI tools are not authors.
+# ============================================================================
 """Phase 1 test suite: measurement gates, container integrity, corruption.
 Run: python3 -m unittest test_kp26shrink -v   (from this folder)"""
 import io, json, subprocess, sys, tempfile, unittest, zipfile
