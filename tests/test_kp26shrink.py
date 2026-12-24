@@ -358,3 +358,57 @@ class TestV04Trust(unittest.TestCase):
         front = ks.pareto_frontier(cands)
         self.assertIn("a", front); self.assertIn("b", front)
         self.assertNotIn("c", front)  # dominated by b on every axis
+
+class TestStoreAdvanced(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory(); self.dir = Path(self.td.name)
+        sys.path.insert(0, str(Path(__file__).parent.parent))
+        import kp26store
+        self.store_mod = kp26store
+        self.store = kp26store.Store(self.dir / "store")
+    def tearDown(self): self.td.cleanup()
+
+    def _data(self, seed=1, n=400_000):
+        import random
+        rng = random.Random(seed)
+        block = bytes(rng.randrange(256) for _ in range(4096))
+        return (block * (n // len(block) + 1))[:n]
+
+    def test_cdc_local_edit_only_rechunks_locally(self):
+        import random
+        rng = random.Random(7)
+        data = bytearray(rng.randrange(256) for _ in range(400_000))
+        kw = dict(min_size=1024, mask=(1 << 12) - 1, max_size=16384)
+        before = [self.store_mod.sha(c)
+                  for c in self.store_mod.cdc_chunks(bytes(data), **kw)]
+        data[200_000] ^= 0xFF
+        after = [self.store_mod.sha(c)
+                 for c in self.store_mod.cdc_chunks(bytes(data), **kw)]
+        shared = len(set(before) & set(after))
+        self.assertGreater(shared, len(before) // 2)
+
+    def test_snapshot_dedup_and_partial_extract(self):
+        data = self._data()
+        m1 = self.store.snapshot({"a.bin": data, "b.bin": data}, "snap1")
+        self.assertGreater(m1["stats"]["dedup_ratio"], 1.5)
+        self.assertEqual(self.store.extract("snap1", "b.bin"), data)
+
+    def test_incremental_snapshot_stores_only_new(self):
+        data = self._data()
+        self.store.snapshot({"a.bin": data}, "s1")
+        m2 = self.store.snapshot({"a.bin": data, "c.bin": self._data(2, 50_000)}, "s2")
+        self.assertLess(m2["stats"]["new_bytes_stored"],
+                        m2["stats"]["logical_bytes"] // 2)
+
+    def test_health_repair_and_twin(self):
+        data = self._data()
+        m = self.store.snapshot({"a.bin": data}, "snap")
+        victim = m["files"]["a.bin"]["chunks"][0]
+        self.store._chunk_path(victim).unlink()
+        self.assertFalse(self.store.health("snap")["healthy"])
+        result = self.store.repair("snap")
+        self.assertIn(victim, result["repaired"])
+        self.assertTrue(result["healthy_after"])
+        self.assertEqual(self.store.extract("snap", "a.bin"), data)
+        twin = self.store.digital_twin("snap")
+        self.assertEqual(twin["integrity"], "verified")
