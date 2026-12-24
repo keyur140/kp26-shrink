@@ -1,5 +1,7 @@
 # Real video shrink test — Keyur's crowd video (2026-12-24)
 
+Author: KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab · ORCID 0009-0008-5261-043X · CC BY-NC-ND 4.0 (see ../LICENSE-DOCS.md)
+
 Original: 22,014,970 bytes, 10.16 s, 2320x1080 HEVC, 299 frames
 (avg ~29.4 fps; container r_frame_rate field says 120), AAC 256 kbps.
 SHA-256: f46a0f0f019abfe8940035c9a839ef6462e9bacc60dda729aba4afa1501856d5
