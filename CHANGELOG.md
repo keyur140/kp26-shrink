@@ -1,5 +1,14 @@
 # Changelog
 
+## KP26 Shrink OS app v1 — 2026-12-24
+- Installable PWA (`app/`): on-device library (IndexedDB), add/drop
+  photos/videos/audio/files, sealed .kp26 packing in browser (image
+  WebP shrink, other media exact), browse/search/filter/preview,
+  contract detail view, open Python-made .kp26 with seal check.
+- Cross-compatibility tested both ways: JS-packed container verified
+  by kp26verify.py; Python-packed container opened in JS, seal OK.
+- CLI smoke test added (35 tests); fixed --hardware/--max-seconds wiring.
+
 ## 0.5.0-intelligent + kp26store 0.6.0 — 2026-12-24
 - Pareto frontier recorded; hard constraints --max-seconds/--min-quality;
   hardware profiles; content features; benchmark history database.
