@@ -1,0 +1,117 @@
+{
+  "assets": 12,
+  "held_out": 3,
+  "adaptive_wins_held_out": 3,
+  "adaptive_total_held_out": 42045,
+  "fixed_total_held_out": 368572,
+  "rows": [
+    {
+      "asset": "aud-chirp.wav",
+      "split": "dev",
+      "original": 352878,
+      "adaptive_bytes": 33628,
+      "adaptive_strategy": "opus-48k",
+      "fixed_bytes": 352878,
+      "adaptive_wins": true
+    },
+    {
+      "asset": "aud-noise.wav",
+      "split": "dev",
+      "original": 384078,
+      "adaptive_bytes": 384078,
+      "adaptive_strategy": "stored-raw",
+      "fixed_bytes": 384078,
+      "adaptive_wins": false
+    },
+    {
+      "asset": "aud-sine.wav",
+      "split": "held-out",
+      "original": 352878,
+      "adaptive_bytes": 29102,
+      "adaptive_strategy": "opus-48k",
+      "fixed_bytes": 352878,
+      "adaptive_wins": true
+    },
+    {
+      "asset": "bin-random.bin",
+      "split": "dev",
+      "original": 200000,
+      "adaptive_bytes": 200000,
+      "adaptive_strategy": "stored-raw",
+      "fixed_bytes": 200000,
+      "adaptive_wins": false
+    },
+    {
+      "asset": "code-sample.py",
+      "split": "dev",
+      "original": 19536,
+      "adaptive_bytes": 2259,
+      "adaptive_strategy": "brotli-11",
+      "fixed_bytes": 2584,
+      "adaptive_wins": true
+    },
+    {
+      "asset": "data-records.json",
+      "split": "held-out",
+      "original": 73576,
+      "adaptive_bytes": 11401,
+      "adaptive_strategy": "brotli-11",
+      "fixed_bytes": 13651,
+      "adaptive_wins": true
+    },
+    {
+      "asset": "doc-text.txt",
+      "split": "dev",
+      "original": 86000,
+      "adaptive_bytes": 55,
+      "adaptive_strategy": "brotli-11",
+      "fixed_bytes": 66,
+      "adaptive_wins": true
+    },
+    {
+      "asset": "img-flat.png",
+      "split": "dev",
+      "original": 1998,
+      "adaptive_bytes": 110,
+      "adaptive_strategy": "webp-lossless",
+      "fixed_bytes": 1998,
+      "adaptive_wins": true
+    },
+    {
+      "asset": "img-gradient.png",
+      "split": "held-out",
+      "original": 2043,
+      "adaptive_bytes": 1542,
+      "adaptive_strategy": "webp-lossless",
+      "fixed_bytes": 2043,
+      "adaptive_wins": true
+    },
+    {
+      "asset": "img-noisy.jpg",
+      "split": "dev",
+      "original": 159846,
+      "adaptive_bytes": 92354,
+      "adaptive_strategy": "webp-q80",
+      "fixed_bytes": 159846,
+      "adaptive_wins": true
+    },
+    {
+      "asset": "vid-mandel.mp4",
+      "split": "dev",
+      "original": 432328,
+      "adaptive_bytes": 186353,
+      "adaptive_strategy": "hevc-crf28+aac",
+      "fixed_bytes": 432328,
+      "adaptive_wins": true
+    },
+    {
+      "asset": "vid-testsrc.mp4",
+      "split": "dev",
+      "original": 226778,
+      "adaptive_bytes": 157443,
+      "adaptive_strategy": "hevc-crf28+aac",
+      "fixed_bytes": 226778,
+      "adaptive_wins": true
+    }
+  ]
+}
