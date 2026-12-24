@@ -5,3 +5,9 @@ benchmark/corpus/
 benchmark/*.kp26
 *_back*
 .DS_Store
+android/build/
+android/kp26.keystore
+android/*.apk
+__pycache__/
+*.pyc
+records.json
