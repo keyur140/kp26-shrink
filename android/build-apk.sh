@@ -11,8 +11,8 @@ cp ../app/index.html app/src/main/assets/index.html
 mkdir -p build/classes build/dex
 "$BT/aapt2" link -o build/base.apk -I "$JAR" \
   --manifest app/src/main/AndroidManifest.xml -A app/src/main/assets \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code 3 \
-  --version-name 0.3.0
+  --min-sdk-version 26 --target-sdk-version 34 --version-code 4 \
+  --version-name 0.4.0
 javac -source 17 -target 17 -cp "$JAR" -d build/classes \
   app/src/main/java/lab/kp26/shrink/MainActivity.java
 "$BT/d8" --lib "$JAR" --min-api 26 --output build/dex \
