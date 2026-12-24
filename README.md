@@ -199,6 +199,20 @@ compressed chunk bytes including parity; `logical_dedup_ratio` is the
 logical deduplication measure. Snapshot manifests are hash-validated
 on every load.
 
+## References
+
+Full list with verified links: [docs/REFERENCES.md](docs/REFERENCES.md).
+Foundation reference: **KP26 Method / kp26kit**
+(https://github.com/keyur140/kp26-method) — preregistration, SHA-256
+sealing, known-answer gates and honest null reporting, by Keyur
+Shaileshkumar Patel ([ORCID 0009-0008-5261-043X](https://orcid.org/0009-0008-5261-043X)).
+Also cited there: OSF and Zenodo (registration/archiving), FIPS 180-4
+(SHA-256), RFC 6962 (Merkle), RFC 8032 (Ed25519), zstd/xz/brotli/gzip,
+WebP, Android MediaCodec, PSNR/SSIM, acknowledged prior art
+(restic/Borg/IPFS/BagIt/OCFL/Nix) and the AGPL-3.0 / CC BY-NC-ND 4.0
+licences. No DOI is claimed for KP26 Shrink until an OSF/Zenodo record
+is issued.
+
 ## Author
 
 | | |

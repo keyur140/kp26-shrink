@@ -290,6 +290,20 @@ def report():
         ["Code licence", "AGPL-3.0-only, or commercial licence (COMMERCIAL.md)"],
         ["Documents licence", "CC BY-NC-ND 4.0 (LICENSE-DOCS.md)"],
     ], [200, 311])
+    d.h("9. References", TEAL)
+    d.para("Full verified list: docs/REFERENCES.md in the repository. No DOI is "
+           "claimed for KP26 Shrink until an OSF/Zenodo record is issued.")
+    for s_ in [
+        "Foundation: KP26 Method / kp26kit - github.com/keyur140/kp26-method; author ORCID 0009-0008-5261-043X (orcid.org).",
+        "OSF (osf.io) preregistration; Zenodo (zenodo.org) software archiving/DOIs; GitHub github.com/keyur140/kp26-shrink.",
+        "NIST FIPS 180-4 Secure Hash Standard (SHA-256); RFC 6962 Merkle trees (KP26 leaf preimage is project-specific, see container spec); RFC 8032 Ed25519; OpenSSL.",
+        "Codecs/baselines: zstd, XZ Utils, Brotli, gzip/DEFLATE RFC 1951/1952, WebP, FFmpeg.",
+        "Android MediaCodec/MediaExtractor/MediaMuxer (developer.android.com); PWA/IndexedDB (MDN).",
+        "Quality: PSNR; Wang et al. (2004) SSIM, IEEE Trans. Image Processing 13(4), doi:10.1109/TIP.2003.819861.",
+        "Prior art acknowledged: restic, BorgBackup, IPFS, BagIt RFC 8493, OCFL, Nix.",
+        "Licences: AGPL-3.0 (gnu.org/licenses/agpl-3.0) code; CC BY-NC-ND 4.0 documents; Citation File Format.",
+    ]:
+        d.bullet(s_, TEAL)
     d.para(AUTHOR)
     return d.save(ROOT / "docs" / "KP26_Shrink_Report_2026-12-24.pdf")
 
