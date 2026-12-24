@@ -412,3 +412,17 @@ class TestStoreAdvanced(unittest.TestCase):
         self.assertEqual(self.store.extract("snap", "a.bin"), data)
         twin = self.store.digital_twin("snap")
         self.assertEqual(twin["integrity"], "verified")
+
+class TestCliSmoke(unittest.TestCase):
+    def test_pack_verify_inspect_cli(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "note.txt"; src.write_bytes(b"cli smoke " * 200)
+            out = Path(td) / "note.kp26"
+            root = Path(__file__).parent.parent
+            for args in (["pack", str(src), "--mode", "exact",
+                          "--hardware", "desktop", "-o", str(out)],
+                         ["verify", str(out)], ["inspect", str(out)],
+                         ["info", str(out)]):
+                r = subprocess.run([sys.executable, str(root / "kp26shrink.py")]
+                                   + args, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, args[0] + r.stdout + r.stderr)
