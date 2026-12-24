@@ -90,6 +90,11 @@ width:0%;transition:width .2s}
 button:active{transform:scale(.97)}
 .card{transition:transform .15s,border-color .15s}
 .card:active{transform:scale(.98);border-color:#f5b942}
+
+.modeRow{display:flex;gap:8px;margin:10px 0}
+.modeBtn{flex:1;padding:12px;border-radius:14px;border:1px solid #2a3a63;
+background:#101a33;color:#cfe0ff;font-weight:700}
+.modeBtn.active{background:linear-gradient(135deg,#f5b942,#ff8a3d);color:#141414;border:none}
 </style>
 </head>
 <body>
@@ -102,7 +107,11 @@ button:active{transform:scale(.97)}
 <div class="drop" id="drop">Drop photos, videos, audio, files or .kp26 archives here — they are sealed and stay in your library</div>
 
 <div class="toolbar">
-  <button id="addBtn">＋ Add to library</button>
+  <div class="modeRow" role="group" aria-label="Preservation mode">
+<button id="modeExact" class="modeBtn">Exact · identical</button>
+<button id="modeSmall" class="modeBtn active">Shrink · smaller</button>
+</div>
+<button id="addBtn">＋ Add to library</button>
   <button class="secondary" id="openBtn">Open .kp26</button>
   <input type="search" id="search" placeholder="Search your library…">
   <input type="file" id="fileInput" multiple hidden>
@@ -223,15 +232,62 @@ async function shrinkImage(file){
   }catch(e){/* fall through to exact */}
   return null;
 }
+async function shrinkVideo(file){
+  return new Promise(resolve=>{
+    const url=URL.createObjectURL(file);
+    const video=document.createElement('video');
+    video.muted=true;video.playsInline=true;video.src=url;
+    video.onloadedmetadata=async()=>{
+      try{
+        const scale=Math.min(1,1280/Math.max(video.videoWidth,1));
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.round(video.videoWidth*scale/2)*2;
+        canvas.height=Math.round(video.videoHeight*scale/2)*2;
+        const ctx=canvas.getContext('2d');
+        const stream=canvas.captureStream(30);
+        try{const vs=video.captureStream?video.captureStream():null;
+          if(vs)vs.getAudioTracks().forEach(t=>stream.addTrack(t));}catch(e){}
+        const mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+          ?'video/webm;codecs=vp9,opus':'video/webm';
+        const rec=new MediaRecorder(stream,{mimeType:mime,
+          videoBitsPerSecond:2500000,audioBitsPerSecond:96000});
+        const chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
+        rec.onstop=async()=>{
+          URL.revokeObjectURL(url);
+          const blob=new Blob(chunks,{type:'video/webm'});
+          if(blob.size>0&&blob.size<file.size)
+            resolve({data:new Uint8Array(await blob.arrayBuffer()),ext:'webm',
+              strategy:'webm-vp9-2.5Mbps (browser)',exact:false});
+          else resolve(null);
+        };
+        const draw=()=>{if(video.ended||video.paused){if(rec.state!=='inactive')rec.stop();return;}
+          ctx.drawImage(video,0,0,canvas.width,canvas.height);
+          progress(Math.min(99,Math.round(video.currentTime/video.duration*100)),
+            'Shrinking video '+Math.round(video.currentTime)+'s / '+
+            Math.round(video.duration)+'s');
+          requestAnimationFrame(draw);};
+        rec.start(500);await video.play();draw();
+      }catch(e){URL.revokeObjectURL(url);resolve(null);}
+    };
+    video.onerror=()=>{URL.revokeObjectURL(url);resolve(null);};
+  });
+}
 async function packFile(file){
   const original=new Uint8Array(await file.arrayBuffer());
   const kind=kindOf(file.name,file.type||"");
   let payload=original,ext=(file.name.split(".").pop()||"bin").toLowerCase(),
       strategy="stored-raw",exact=true,mode="exact";
-  if(kind==="image"){
+  if(packMode==="small"&&kind==="image"){
     const shrunk=await shrinkImage(file);
     if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
                exact=false;mode="small"}
+  }
+  if(packMode==="small"&&kind==="video"){
+    toast('Shrinking video in app…');
+    const shrunk=await shrinkVideo(file);
+    if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
+               exact=false;mode="small"}
+    else toast('Video shrink not smaller — held exact');
   }
   const manifest={
     format:"kp26shrink/2",original_name:file.name,kind,mode,
@@ -297,6 +353,11 @@ async function openKp26(blob){
 
 /* ---------- UI ---------- */
 const $=id=>document.getElementById(id);
+let packMode=localStorage.getItem('kp26-mode')||'small';
+function setMode(m){packMode=m;localStorage.setItem('kp26-mode',m);
+  $('modeExact').classList.toggle('active',m==='exact');
+  $('modeSmall').classList.toggle('active',m==='small');
+  toast(m==='exact'?'Exact mode: identical to original':'Shrink mode: smaller, declared');}
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');
   if(navigator.vibrate)navigator.vibrate(30);
   clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600);}
