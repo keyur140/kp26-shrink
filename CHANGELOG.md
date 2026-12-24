@@ -1,5 +1,15 @@
 # Changelog
 
+## Review fixes + wiki + hosted app — 2026-12-24
+- Hard constraints are hard (selection refuses, never relaxes).
+- Hostile limits enforced at unpack boundary, not only in verifier.
+- Store accounting physical (compressed bytes incl. parity) +
+  logical dedup ratio named honestly.
+- Snapshot manifest hash validated on every load.
+- Parity chunk lengths stored; repair is O(1) lookup.
+- Docs synchronised (README/NOTICE/vision); wiki pages in docs/wiki/;
+  hosted Shrink OS copy in docs/ for GitHub Pages. 38 tests.
+
 ## KP26 Shrink OS app v1 — 2026-12-24
 - Installable PWA (`app/`): on-device library (IndexedDB), add/drop
   photos/videos/audio/files, sealed .kp26 packing in browser (image
