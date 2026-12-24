@@ -6,7 +6,7 @@
 | aud-noise.wav | dev | small | 384,078 | 384,078 | x1.0 | stored-raw | None | None | True |
 | aud-sine.wav | held-out | small | 352,878 | 29,102 | x12.13 | opus-48k | 43.01 | 41.72 | True |
 | bin-random.bin | dev | small | 200,000 | 200,000 | x1.0 | stored-raw | None | None | True |
-| code-sample.py | dev | small | 16,641 | 1,914 | x8.69 | brotli-11 | None | None | True |
+| code-sample.py | dev | small | 18,231 | 2,054 | x8.88 | brotli-11 | None | None | True |
 | data-records.json | held-out | small | 73,576 | 11,401 | x6.45 | brotli-11 | None | None | True |
 | doc-text.txt | dev | small | 86,000 | 55 | x1563.64 | brotli-11 | None | None | True |
 | img-flat.png | dev | small | 1,998 | 110 | x18.16 | webp-lossless | None | None | True |
