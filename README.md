@@ -27,7 +27,7 @@ Status: research prototype — engine v0.5.0-intelligent + kp26store, **KP26 Shr
 | **Results** | [docs/RESULTS_2026-12-24.md](docs/RESULTS_2026-12-24.md) · [Report PDF](docs/KP26_Shrink_Report_2026-12-24.pdf) |
 | **OSF registration** | [https://osf.io/sbda3/overview](https://osf.io/sbda3/overview) — approved 2026-12-24, **DOI [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3)** · pack: [docs/OSF_REGISTRATION_PACK.md](docs/OSF_REGISTRATION_PACK.md) · [PDF](docs/OSF_Registration_KP26_Shrink.pdf) (both PDFs uploaded to OSF Storage) |
 | **App** | **KP26 Shrink OS** (`app/`, hosted copy in `docs/` for GitHub Pages): installable PWA library — add photos/videos/files, sealed on-device, browse/search/preview, open any .kp26 with seal verification |
-| **Wiki** | [docs/wiki](docs/wiki/Home.md) — contracts, format, app, benchmarks, security, roadmap |
+| **Wiki** | [GitHub Wiki](https://github.com/keyur140/kp26-shrink/wiki) · [docs/wiki](docs/wiki/Home.md) — contracts, format, app, benchmarks, security, roadmap |
 
 ![Architecture](assets/architecture.svg)
 
