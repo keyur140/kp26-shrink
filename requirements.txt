@@ -1,0 +1,4 @@
+numpy
+Pillow
+brotli
+# system tools: ffmpeg, ffprobe, zstd, xz
