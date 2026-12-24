@@ -1,12 +1,11 @@
-## OSF registration submitted + public launch (2026-12-24)
-- OSF Preregistration (Study Plan) submitted 2026-12-24, public:
-  https://osf.io/sbda3/overview — DOI pending contributor approval
-  (no DOI claimed until OSF issues one).
+## OSF registration approved + public launch (2026-12-24)
+- OSF Preregistration (Study Plan) submitted and approved 2026-12-24,
+  public: https://osf.io/sbda3/overview — DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3).
 - Both PDFs uploaded to OSF Storage and verified listed:
   `OSF_Registration_KP26_Shrink.pdf`,
   `KP26_Shrink_Report_2026-12-24.pdf`.
 - Repository made public; author connected it to Zenodo. First
-  GitHub Release v1.1.0 (APK versionCode 13 + PDFs) follows OSF
+  GitHub Release v1.1.0 (APK versionCode 13 + PDFs) follows this
   DOI logging so Zenodo archives that exact release.
 - References added (KP26 Method/kp26kit foundation, ORCID, standards,
   codecs, prior art) in `docs/REFERENCES.md`, README, CITATION.cff

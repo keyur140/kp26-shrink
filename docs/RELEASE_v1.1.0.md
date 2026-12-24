@@ -4,9 +4,8 @@ Author: Keyur Shaileshkumar Patel · KP26 Research Lab (independent) ·
 ORCID https://orcid.org/0009-0008-5261-043X
 Conducted independently; not an official Brunel University London project.
 
-**OSF registration:** https://osf.io/sbda3/overview (submitted
-2026-12-24, public; DOI pending contributor approval — update this
-line with the DOI once OSF issues it, do not invent one).
+**OSF registration:** https://osf.io/sbda3/overview (approved 2026-12-24,
+public; DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3)).
 Repository public and Zenodo-connected by the author, so publishing
 this GitHub Release archives it on Zenodo.
 

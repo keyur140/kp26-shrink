@@ -18,4 +18,4 @@ accessibility.
 
 ## OSF registration
 
-Submitted 2026-12-24 (public, DOI pending contributor approval): https://osf.io/sbda3/overview — both PDFs uploaded to OSF Storage. Repository public and Zenodo-connected by the author; first Release v1.1.0 follows OSF DOI logging.
+Approved 2026-12-24 (public): https://osf.io/sbda3/overview — DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3). Both PDFs uploaded to OSF Storage. Repository public and Zenodo-connected by the author; first Release v1.1.0 follows this DOI logging.

@@ -5,9 +5,10 @@ ORCID: https://orcid.org/0009-0008-5261-043X
 Conducted independently; not an official Brunel University London project.
 Documents licence: CC BY-NC-ND 4.0 (`LICENSE-DOCS.md`).
 
-Only verified links are listed. OSF registration submitted 2026-12-24:
-https://osf.io/sbda3/overview — DOI pending contributor approval.
-No DOI is claimed for KP26 Shrink itself until OSF/Zenodo issues one;
+Only verified links are listed. OSF registration approved 2026-12-24:
+https://osf.io/sbda3/overview — DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3).
+That is the OSF registration DOI for KP26 Shrink; no separate Zenodo
+software DOI is claimed until Zenodo issues one;
 when issued it will be added here, in `README.md` and in `CITATION.cff`.
 
 ## Foundation: KP26 Method / kp26kit
@@ -23,8 +24,8 @@ for this project's preservation contracts, sealing and verification design.
 
 ## Registration and archiving platforms
 
-- KP26 Shrink OSF registration (submitted 2026-12-24, DOI pending
-  contributor approval) — https://osf.io/sbda3/overview
+- KP26 Shrink OSF registration (approved 2026-12-24) —
+  https://osf.io/sbda3/overview — DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3)
 - Open Science Framework (OSF), preregistration and project hosting —
   https://osf.io (author profile: https://osf.io/user/e2k6f)
 - Zenodo, research software archiving and DOIs for GitHub releases —
