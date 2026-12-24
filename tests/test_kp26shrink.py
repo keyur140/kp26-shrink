@@ -390,14 +390,14 @@ class TestStoreAdvanced(unittest.TestCase):
     def test_snapshot_dedup_and_partial_extract(self):
         data = self._data()
         m1 = self.store.snapshot({"a.bin": data, "b.bin": data}, "snap1")
-        self.assertGreater(m1["stats"]["dedup_ratio"], 1.5)
+        self.assertGreater(m1["stats"]["logical_dedup_ratio"], 1.5)
         self.assertEqual(self.store.extract("snap1", "b.bin"), data)
 
     def test_incremental_snapshot_stores_only_new(self):
         data = self._data()
         self.store.snapshot({"a.bin": data}, "s1")
         m2 = self.store.snapshot({"a.bin": data, "c.bin": self._data(2, 50_000)}, "s2")
-        self.assertLess(m2["stats"]["new_bytes_stored"],
+        self.assertLess(m2["stats"]["new_logical_bytes"],
                         m2["stats"]["logical_bytes"] // 2)
 
     def test_health_repair_and_twin(self):
@@ -426,3 +426,35 @@ class TestCliSmoke(unittest.TestCase):
                 r = subprocess.run([sys.executable, str(root / "kp26shrink.py")]
                                    + args, capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, args[0] + r.stdout + r.stderr)
+
+class TestReviewFixes(unittest.TestCase):
+    def test_hard_constraints_are_hard(self):
+        cands = [dict(strategy="slow", data=b"x" * 10, exact=False,
+                      quality_db=40.0, encode_seconds=99.0, passes_gate=True)]
+        self.assertIsNone(ks.select_best(cands, "smallest", max_seconds=1.0))
+        self.assertIsNone(ks.select_best(cands, "smallest", min_quality=50.0))
+        self.assertIsNotNone(ks.select_best(cands, "smallest", max_seconds=100.0))
+
+    def test_snapshot_manifest_tamper_refused(self):
+        with tempfile.TemporaryDirectory() as td:
+            sys.path.insert(0, str(Path(__file__).parent.parent))
+            import kp26store
+            store = kp26store.Store(Path(td) / "store")
+            store.snapshot({"a.txt": b"hello " * 5000}, "snap")
+            path = Path(td) / "store" / "snapshots" / "snap.json"
+            m = json.loads(path.read_text())
+            m["files"]["a.txt"]["bytes"] = 1
+            path.write_text(json.dumps(m))
+            with self.assertRaises(ValueError):
+                store.load("snap")
+
+    def test_physical_accounting_includes_parity(self):
+        with tempfile.TemporaryDirectory() as td:
+            sys.path.insert(0, str(Path(__file__).parent.parent))
+            import kp26store, random
+            rng = random.Random(3)
+            data = bytes(rng.randrange(256) for _ in range(300_000))
+            store = kp26store.Store(Path(td) / "store")
+            m = store.snapshot({"a.bin": data}, "snap")
+            self.assertGreater(m["stats"]["physical_bytes_on_disk"], 0)
+            self.assertIn("physical_ratio", m["stats"])
