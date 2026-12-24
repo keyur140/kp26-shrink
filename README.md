@@ -161,5 +161,5 @@ manifests and truncated containers. v1 containers still verify/unpack.
 AI assistance disclosure: developed with AI assistance (Claude / Muse)
 under the author's direction. Research ideas, design decisions and
 responsibility are the author's; AI tools are not authors. See
-`NOTICE.md`. Licence: all rights reserved until the author chooses a
-licence; no public release has been made.
+`NOTICE.md`. Code: AGPL-3.0-only (`LICENSE`) or commercial licence
+(`COMMERCIAL.md`). Documents: CC BY-NC-ND 4.0 (`LICENSE-DOCS.md`).
