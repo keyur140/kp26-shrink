@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0-intelligent + kp26store 0.6.0 — 2026-12-24
+- Pareto frontier recorded; hard constraints --max-seconds/--min-quality;
+  hardware profiles; content features; benchmark history database.
+- kp26store: content-defined chunking, content-addressed dedup store,
+  incremental snapshots, partial reconstruction, XOR parity repair,
+  health checks, preservation digital twin, lifecycle inspect.
+- Adaptive-vs-fixed experiment on held-out assets (adaptive 3/3).
+- 34 tests. Results: docs/RESULTS_2026-12-24.md.
+
 ## 0.4.0-trust — 2026-12-24
 - Independent verifier `kp26verify.py` (no shared code with packer).
 - Ed25519 signing (`keygen`/`sign`, OpenSSL), authenticity vs integrity.
