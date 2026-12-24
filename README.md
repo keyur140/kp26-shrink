@@ -4,7 +4,7 @@
 
 Author: Keyur Shaileshkumar Patel · ORCID [0009-0008-5261-043X](https://orcid.org/0009-0008-5261-043X) · GitHub [@keyur140](https://github.com/keyur140)
 
-Status: private research prototype, v0.5.0-intelligent + kp26store (2026-12-24). Not yet public.
+Status: private research prototype — engine v0.5.0-intelligent + kp26store, **KP26 Shrink OS app v1.1.0** (2026-12-24). Not yet public.
 
 ![KP26 Shrink banner](assets/banner.svg)
 
@@ -54,6 +54,14 @@ flowchart LR
 | Synthetic video | mandelbrot / testsrc | ×2.3 / ×1.4 | 33.5 / 37.9 dB |
 | Noisy photo | JPEG + noise | ×1.73 | 33.2 dB, segment ≥32.5 |
 | Random bytes | incompressible | ×1.0 | stored raw, honest floor |
+
+## Device test (author's phone, KP26 Shrink OS v1.1.0, 2026-12-24)
+
+6 items: **139.18 MB → 5.93 MB (×23.47 library, 133.25 MB saved)**;
+video 58.51 MB → 1.69 MB (×34.69), video 21.00 MB → 2.39 MB (×8.79),
+image ×25.88. Smart shrink is perceptual (declared, not identical);
+Exact mode is bit-identical. Diagnostics all true, echo-ok, no shrink
+error. Detail: [docs/RESULTS_2026-12-24.md](docs/RESULTS_2026-12-24.md).
 
 ## Real-world test (author's own footage, 2026-12-24)
 

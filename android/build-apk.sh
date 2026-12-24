@@ -13,7 +13,7 @@ mkdir -p build/classes build/dex
 "$BT/aapt2" link -o build/base.apk -I "$JAR" \
   --manifest app/src/main/AndroidManifest.xml -A app/src/main/assets \
   -R build/res.zip --auto-add-overlay \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code 11 \
+  --min-sdk-version 26 --target-sdk-version 34 --version-code 12 \
   --version-name 1.1.0
 javac -source 17 -target 17 -cp "$JAR" -d build/classes \
   app/src/main/java/lab/kp26/shrink/MainActivity.java \

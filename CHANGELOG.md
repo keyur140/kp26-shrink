@@ -1,3 +1,14 @@
+## App v1.1.0 compatibility pass (2026-12-24, same version)
+- Responsive any-device/screen: small phone/tablet/desktop/landscape
+  breakpoints, safe-area insets, no horizontal overflow (diagnostics
+  wrap), 44px touch targets, auto-fit grid, scrollable detail sheet,
+  progress bar no longer overlaps content, reduced-motion + contrast.
+- Android: resizeable/large-screen/foldable config, supports-screens,
+  safer WebView settings, openable file picker. minSdk 26 kept.
+- PWA: orientation any, maskable icon, theme/background, categories.
+- Device-test numbers recorded in README + RESULTS (×23.47 library).
+- versionName stays 1.1.0; versionCode 12 so it installs over v1.1.0.
+
 ## App v1.1.0 (2026-12-24)
 - Exact/Smart/Max shrink levels, image multi-quality trials, video bitrate tiers.
 - Library intelligence: total saved, biggest win, sort, multi-select bulk download/remove, duplicate SHA-256 detection.

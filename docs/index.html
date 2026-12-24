@@ -105,6 +105,39 @@ select{background:var(--panel);color:var(--text);border:1px solid #ffffff22;bord
 .card{position:relative} @keyframes pop{from{transform:scale(.92);opacity:.4}to{transform:scale(1);opacity:1}} .stat b{animation:pop .35s}
 .hint{margin:10px 18px 0;background:#f6c45318;border:1px solid #f6c45355;border-radius:14px;padding:10px 14px;color:#ffe1a0;font-size:13px}
 
+
+/* --- v1.1.0 compatibility / responsive (same version) --- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{overflow-x:hidden;max-width:100%}
+body{padding-bottom:env(safe-area-inset-bottom)}
+header{padding-top:calc(14px + env(safe-area-inset-top));padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+main,.toolbar,.filters{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+.drop{margin-left:max(18px,env(safe-area-inset-left));margin-right:max(18px,env(safe-area-inset-right))}
+button,.btn,.chip,select,input[type=search]{min-height:44px}
+.chip{padding:10px 16px}
+.modeRow{flex-wrap:wrap;width:100%}
+.modeBtn{min-width:0;flex:1 1 100px}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr))}
+.card .name{overflow-wrap:anywhere}
+#diagnostics{overflow-wrap:anywhere;word-break:break-word;max-width:100%}
+.caps{overflow-wrap:anywhere}
+.caps ul{padding-left:20px}
+table{table-layout:fixed}td{overflow-wrap:anywhere;word-break:break-word}
+.sheet{max-height:calc(100dvh - 36px);overflow:auto;-webkit-overflow-scrolling:touch}
+#detail{padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+#errBox{overflow:auto}
+#progress{left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto;box-shadow:0 12px 40px #000a}
+body.progress-on main{padding-bottom:190px}
+#toast{bottom:calc(96px + env(safe-area-inset-bottom));overflow-wrap:anywhere}
+img,video{max-width:100%}
+@media (max-width:420px){h1{font-size:22px}.sub{font-size:12px}.grid{grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:10px}.card .thumb{height:96px}.stat{flex:1 1 30%;padding:8px 10px}.toolbar button{flex:1 1 auto}input[type=search]{flex-basis:100%}}
+@media (min-width:700px){main,.toolbar,.filters,.drop,.hint{max-width:1100px;margin-left:auto;margin-right:auto}header .stats{max-width:1100px}.grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}
+@media (min-width:1200px){main,.toolbar,.filters,.drop,.hint{max-width:1280px}.grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
+@media (orientation:landscape) and (max-height:500px){header{position:static}.sheet img,.sheet video{max-height:70vh}.card .thumb{height:84px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media (prefers-contrast:more){:root{--muted:#c7dcff}.card,.stat,.caps{border-color:#ffffff55}}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+
 </style>
 </head>
 <body>
@@ -126,7 +159,7 @@ select{background:var(--panel);color:var(--text);border:1px solid #ffffff22;bord
   <button class="secondary" id="openBtn">Open .kp26</button>
   <input type="search" id="search" placeholder="Search your library…">
   <input type="file" id="fileInput" multiple hidden>
-  <input type="file" id="kp26Input" accept=".kp26" multiple hidden>
+  <input type="file" id="kp26Input" accept=".kp26,application/octet-stream,application/zip" multiple hidden>
 </div>
 <div class="hint" id="hint">Pick Exact for bit-identical, Smart for balanced shrink, Max for smallest. Everything is sealed with SHA-256 and stays on this device.</div>
 <div class="filters" id="filters"></div>
@@ -493,8 +526,8 @@ function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show')
   if(navigator.vibrate)navigator.vibrate(30);
   clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600);}
 function progress(pct,text){const box=$('progress');
-  if(pct===null){box.style.display='none';return;}
-  box.style.display='block';$('progressBar').style.width=pct+'%';
+  if(pct===null){box.style.display='none';document.body.classList.remove('progress-on');return;}
+  box.style.display='block';document.body.classList.add('progress-on');$('progressBar').style.width=pct+'%';
   $('progressText').textContent=text;}
 async function saveToPhone(blob,name){
   if(window.KP26Android&&window.KP26Android.saveFile){
