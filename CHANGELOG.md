@@ -63,3 +63,9 @@
 - Native Android video transcoding (MediaCodec AVC, 720p max, ~35% bitrate capped 1.5 Mbps, audio passthrough, rotation preserved) via chunked bridge; retry at 18% if not smaller, else held exact declared. Fixes video held exact x1 in Shrink mode.
 - Launcher icon/logo (vector, zero dependency), header logo mark, About section (author, ORCID, affiliations, licence, modes, downloads, .kp26 open).
 - Zero external dependencies: no CDN/libs, everything on-device in APK, offline.
+
+## App v1.0.0 (2026-12-24)
+- ROOT CAUSE FIX: native bridge was anonymous class; WebView hides its @JavascriptInterface methods on some Android versions -> silent stored-raw. Now public static Bridge class.
+- Diagnostics/self-test panel in About (bridge, methods, AVC encoder, storage, download).
+- Shrink fallback reason recorded in decision + toast, never silent.
+- Remux interleaves audio/video by timestamp; transcoder stall guard.

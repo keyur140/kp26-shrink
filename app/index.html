@@ -129,7 +129,7 @@ border-radius:16px;padding:12px 16px;color:#cfe0ff}
 <div class="toast" id="toast"></div>
 <footer>
 <details class="caps" style="text-align:left;max-width:640px;margin:14px auto">
-<summary>About KP26 Shrink OS v0.9.0 — who built it</summary>
+<summary>About KP26 Shrink OS v1.0.0 — who built it</summary>
 <ul>
 <li><b>Built by:</b> Keyur Shaileshkumar Patel, KP26 Research Lab (independent research lab).</li>
 <li><b>ORCID:</b> 0009-0008-5261-043X · <b>Licence:</b> AGPL-3.0-only (code).</li>
@@ -139,8 +139,11 @@ border-radius:16px;padding:12px 16px;color:#cfe0ff}
 <li><b>Downloads:</b> Download file saves the real file to Downloads/KP26; Download .kp26 saves the sealed container there too.</li>
 <li><b>.kp26 files:</b> tap a downloaded .kp26 file and choose KP26 Shrink OS — it opens here, seal checked.</li>
 <li>Your library lives on this device (IndexedDB). Nothing is uploaded anywhere.</li>
-</ul></details>
-KP26 Shrink OS v0.9.0 · Author: Keyur Shaileshkumar Patel, KP26 Research Lab ·
+</ul>
+<div id="diagnostics" style="font-family:monospace;font-size:12px;white-space:pre-wrap"></div>
+<button class="secondary" id="diagBtn" type="button">Run self-test / diagnostics</button>
+</details>
+KP26 Shrink OS v1.0.0 · Author: Keyur Shaileshkumar Patel, KP26 Research Lab ·
 ORCID 0009-0008-5261-043X · AGPL-3.0-only<br>
 Your library lives on this device (IndexedDB). Nothing is uploaded anywhere.</footer>
 
@@ -255,7 +258,7 @@ async function shrinkImage(file){
 /* Native Android video shrink: chunked bridge to MediaCodec transcoder.
    Returns {data,ext,strategy,exact} or null. Retries once at lower
    bitrate if first result is not smaller ("already shrunk? try max"). */
-const nativeShrinkWaiters={};
+const nativeShrinkWaiters={};let lastShrinkError="";
 window.onNativeShrink=(id,ok,size,err)=>{
   const w=nativeShrinkWaiters[id]; if(!w)return;
   delete nativeShrinkWaiters[id];
@@ -272,7 +275,10 @@ function b64encodeChunk(u8){
 }
 async function shrinkVideoNative(file){
   const bridge=window.KP26Android;
-  if(!bridge||!bridge.beginShrink||!bridge.finishShrink)return null;
+  if(!bridge){lastShrinkError="native bridge missing (browser mode)";return null;}
+  if(!bridge.beginShrink||!bridge.finishShrink){
+    lastShrinkError="native bridge methods hidden: "+Object.keys(bridge).join(",");
+    toast("Native shrink unavailable: "+lastShrinkError);return null;}
   const id="v"+Date.now().toString(36);
   try{
     if(!bridge.beginShrink(id))return null;
@@ -304,7 +310,7 @@ async function shrinkVideoNative(file){
     return null;
   }catch(e){
     try{bridge.cleanupShrink(id)}catch(_){}
-    toast("Native video shrink failed: "+e.message);
+    lastShrinkError=e.message;toast("Native video shrink failed: "+e.message);
     return null;
   }
 }
@@ -383,7 +389,7 @@ async function packFile(file){
     const shrunk=(await shrinkVideoNative(file))||(await shrinkVideo(file));
     if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
                exact=false;mode="small"}
-    else toast('Video already at max shrink / not smaller — held exact, declared');
+    else toast('Video held exact: '+(lastShrinkError||'already at max shrink'));
   }
   const manifest={
     format:"kp26shrink/2",original_name:file.name,kind,mode,
@@ -395,8 +401,10 @@ async function packFile(file){
     contract:{level:exact?"Level 1 — EXACT":"Level 2 — PERCEPTUAL",
       guarantee:exact?"bit-identical reconstruction; original SHA-256 must match"
                      :"declared transformation; hashes of original and payload recorded"},
-    decision:strategy+" selected in KP26 Shrink OS; seal verified on open.",
-    tool_version:"kp26-shrink-os/0.9.0",created_at:new Date().toISOString(),
+    decision:strategy+" selected in KP26 Shrink OS; seal verified on open."
+      +((packMode==="small"&&kind==="video"&&exact)
+        ?" Shrink attempted, fallback reason: "+(lastShrinkError||"already at max / not smaller")+".":""),
+    tool_version:"kp26-shrink-os/1.0.0",created_at:new Date().toISOString(),
   };
   const manifestBytes=new TextEncoder().encode(canonicalDeep(manifest));
   const entryHashes={"manifest.json":await sha256hex(manifestBytes),
@@ -608,6 +616,38 @@ window.openKp26FromNative=async(b64,name)=>{try{const bin=atob(b64);const u=new 
 drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 refresh();
+
+async function runDiagnostics(){
+  const lines=["KP26 Shrink OS v1.0.0 self-test"];
+  const b=window.KP26Android;
+  lines.push("native bridge present: "+!!b);
+  if(b){
+    lines.push("bridge methods: "+["saveFile","beginShrink","appendChunk","finishShrink","readResultChunk","cleanupShrink","bridgeInfo"].map(m=>m+"="+(typeof b[m])).join(" "));
+    try{lines.push("bridgeInfo: "+(b.bridgeInfo?b.bridgeInfo():"missing"))}catch(e){lines.push("bridgeInfo error: "+e.message)}
+  }
+  lines.push("download bridge: "+!!(b&&b.saveFile));
+  lines.push("native shrink available: "+!!(b&&b.beginShrink&&b.finishShrink));
+  lines.push("MediaRecorder (browser recode): "+!!window.MediaRecorder);
+  lines.push("CompressionStream (gzip): "+!!window.CompressionStream);
+  lines.push("WebCrypto SHA-256: "+!!(crypto&&crypto.subtle));
+  lines.push("IndexedDB: "+!!window.indexedDB);
+  try{
+    if(navigator.storage&&navigator.storage.persisted)
+      lines.push("storage persisted: "+await navigator.storage.persisted());
+    if(navigator.storage&&navigator.storage.estimate){
+      const e=await navigator.storage.estimate();
+      lines.push("storage usage/quota MB: "+Math.round((e.usage||0)/1048576)+"/"+Math.round((e.quota||0)/1048576));
+    }
+  }catch(e){lines.push("storage check error: "+e.message)}
+  lines.push("mode: "+packMode);
+  lines.push("last shrink error: "+(lastShrinkError||"none"));
+  const el=document.getElementById("diagnostics");
+  if(el)el.textContent=lines.join("\n");
+  return lines;
+}
+const _diagBtn=document.getElementById("diagBtn");
+if(_diagBtn)_diagBtn.onclick=runDiagnostics;
+runDiagnostics();
 </script>
 </body>
 </html>

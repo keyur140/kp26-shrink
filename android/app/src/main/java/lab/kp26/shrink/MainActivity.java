@@ -64,110 +64,7 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        webView.addJavascriptInterface(new Object() {
-            @JavascriptInterface
-            public boolean saveFile(String name, String mime, String base64) {
-                try {
-                    byte[] data = Base64.decode(base64, Base64.DEFAULT);
-                    ContentValues values = new ContentValues();
-                    values.put(MediaStore.Downloads.DISPLAY_NAME, name);
-                    values.put(MediaStore.Downloads.MIME_TYPE, mime);
-                    values.put(MediaStore.Downloads.RELATIVE_PATH,
-                            Environment.DIRECTORY_DOWNLOADS + "/KP26");
-                    Uri uri = getContentResolver().insert(
-                            MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                    if (uri == null) return false;
-                    try (OutputStream out =
-                                 getContentResolver().openOutputStream(uri)) {
-                        out.write(data);
-                    }
-                    runOnUiThread(() -> Toast.makeText(MainActivity.this,
-                            "Saved to Downloads/KP26: " + name,
-                            Toast.LENGTH_LONG).show());
-                    return true;
-                } catch (Exception e) {
-                    return false;
-                }
-            }
-            // ---- native video shrink (chunked, avoids huge base64 strings) ----
-            private final Map<String, File> shrinkIn = new HashMap<>();
-            private final Map<String, File> shrinkOut = new HashMap<>();
-            private File shrinkDir() {
-                File d = new File(getCacheDir(), "kp26shrink");
-                if (!d.exists()) d.mkdirs();
-                return d;
-            }
-            @JavascriptInterface
-            public boolean beginShrink(String id) {
-                try {
-                    File f = new File(shrinkDir(), id + ".in");
-                    if (f.exists()) f.delete();
-                    f.createNewFile();
-                    shrinkIn.put(id, f);
-                    return true;
-                } catch (Exception e) { return false; }
-            }
-            @JavascriptInterface
-            public boolean appendChunk(String id, String base64) {
-                try {
-                    File f = shrinkIn.get(id);
-                    if (f == null) return false;
-                    try (FileOutputStream out = new FileOutputStream(f, true)) {
-                        out.write(Base64.decode(base64, Base64.DEFAULT));
-                    }
-                    return true;
-                } catch (Exception e) { return false; }
-            }
-            @JavascriptInterface
-            public void finishShrink(String id, int ratioPercent) {
-                new Thread(() -> {
-                    try {
-                        File in = shrinkIn.get(id);
-                        if (in == null) throw new Exception("no input");
-                        File out = new File(shrinkDir(), id + ".out.mp4");
-                        if (out.exists()) out.delete();
-                        VideoTranscoder.transcode(in, out,
-                                Math.max(5, Math.min(90, ratioPercent)) / 100.0,
-                                pct -> runOnUiThread(() ->
-                                    webView.evaluateJavascript(
-                                        "window.onNativeShrinkProgress&&"
-                                        + "onNativeShrinkProgress('" + id + "',"
-                                        + pct + ")", null)));
-                        shrinkOut.put(id, out);
-                        long size = out.length();
-                        runOnUiThread(() -> webView.evaluateJavascript(
-                                "window.onNativeShrink&&onNativeShrink('"
-                                + id + "',true," + size + ",'')", null));
-                    } catch (Exception e) {
-                        String msg = String.valueOf(e.getMessage())
-                                .replace("'", "").replace("\\n", " ");
-                        runOnUiThread(() -> webView.evaluateJavascript(
-                                "window.onNativeShrink&&onNativeShrink('"
-                                + id + "',false,0,'" + msg + "')", null));
-                    }
-                }).start();
-            }
-            @JavascriptInterface
-            public String readResultChunk(String id, long offset, int length) {
-                try {
-                    File f = shrinkOut.get(id);
-                    if (f == null || offset >= f.length()) return "";
-                    int len = (int) Math.min(length, f.length() - offset);
-                    byte[] data = new byte[len];
-                    try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
-                        raf.seek(offset); raf.readFully(data);
-                    }
-                    return Base64.encodeToString(data, Base64.NO_WRAP);
-                } catch (Exception e) { return ""; }
-            }
-            @JavascriptInterface
-            public void cleanupShrink(String id) {
-                File in = shrinkIn.remove(id);
-                File out = shrinkOut.remove(id);
-                if (in != null) in.delete();
-                if (out != null) out.delete();
-            }
-        }, "KP26Android");
+        webView.addJavascriptInterface(new Bridge(this, webView), "KP26Android");
         setContentView(webView);
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
@@ -237,6 +134,138 @@ public class MainActivity extends Activity {
             webView.goBack();
         } else {
             super.onBackPressed();
+        }
+    }
+
+    /** Public bridge class: anonymous/non-public bridge objects have their
+     *  @JavascriptInterface methods hidden by WebView reflection on some
+     *  Android versions (root cause of silent native-shrink failure). */
+    public static class Bridge {
+        private final MainActivity act;
+        private final WebView webView;
+        private final Map<String, File> shrinkIn = new HashMap<>();
+        private final Map<String, File> shrinkOut = new HashMap<>();
+        public Bridge(MainActivity act, WebView webView) {
+            this.act = act; this.webView = webView;
+        }
+        private File shrinkDir() {
+            File d = new File(act.getCacheDir(), "kp26shrink");
+            if (!d.exists()) d.mkdirs();
+            return d;
+        }
+        @JavascriptInterface
+        public String bridgeInfo() {
+            String enc = "none";
+            try {
+                android.media.MediaCodecList list =
+                    new android.media.MediaCodecList(
+                        android.media.MediaCodecList.REGULAR_CODECS);
+                for (android.media.MediaCodecInfo info : list.getCodecInfos()) {
+                    if (!info.isEncoder()) continue;
+                    for (String t : info.getSupportedTypes())
+                        if (t.equalsIgnoreCase("video/avc")) enc = info.getName();
+                }
+            } catch (Exception e) { enc = "error:" + e.getMessage(); }
+            return "{\"version\":\"1.0.0\",\"bridge\":true,"
+                + "\"nativeShrink\":true,\"avcEncoder\":\"" + enc + "\","
+                + "\"download\":true,\"android\":" + Build.VERSION.SDK_INT + "}";
+        }
+        @JavascriptInterface
+        public boolean saveFile(String name, String mime, String base64) {
+            try {
+                byte[] data = Base64.decode(base64, Base64.DEFAULT);
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                values.put(MediaStore.Downloads.MIME_TYPE, mime);
+                values.put(MediaStore.Downloads.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS + "/KP26");
+                Uri uri = act.getContentResolver().insert(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) return false;
+                try (OutputStream out =
+                             act.getContentResolver().openOutputStream(uri)) {
+                    out.write(data);
+                }
+                act.runOnUiThread(() -> Toast.makeText(act,
+                        "Saved to Downloads/KP26: " + name,
+                        Toast.LENGTH_LONG).show());
+                return true;
+            } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface
+        public boolean beginShrink(String id) {
+            try {
+                File f = new File(shrinkDir(), id + ".in");
+                if (f.exists()) f.delete();
+                f.createNewFile();
+                shrinkIn.put(id, f);
+                return true;
+            } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface
+        public boolean appendChunk(String id, String base64) {
+            try {
+                File f = shrinkIn.get(id);
+                if (f == null) return false;
+                try (FileOutputStream out = new FileOutputStream(f, true)) {
+                    out.write(Base64.decode(base64, Base64.DEFAULT));
+                }
+                return true;
+            } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface
+        public void finishShrink(final String id, int ratioPercent) {
+            new Thread(() -> {
+                try {
+                    File in = shrinkIn.get(id);
+                    if (in == null) throw new Exception("no input file");
+                    if (in.length() == 0) throw new Exception("empty input");
+                    File out = new File(shrinkDir(), id + ".out.mp4");
+                    if (out.exists()) out.delete();
+                    VideoTranscoder.transcode(in, out,
+                            Math.max(5, Math.min(90, ratioPercent)) / 100.0,
+                            pct -> act.runOnUiThread(() ->
+                                webView.evaluateJavascript(
+                                    "window.onNativeShrinkProgress&&"
+                                    + "onNativeShrinkProgress('" + id + "',"
+                                    + pct + ")", null)));
+                    if (!out.exists() || out.length() == 0)
+                        throw new Exception("transcoder produced no output");
+                    shrinkOut.put(id, out);
+                    final long size = out.length();
+                    act.runOnUiThread(() -> webView.evaluateJavascript(
+                            "window.onNativeShrink&&onNativeShrink('"
+                            + id + "',true," + size + ",'')", null));
+                } catch (Throwable e) {
+                    String msg = (e.getClass().getSimpleName() + ": "
+                            + String.valueOf(e.getMessage()))
+                            .replace("'", "").replace("\n", " ")
+                            .replace("\\", " ");
+                    act.runOnUiThread(() -> webView.evaluateJavascript(
+                            "window.onNativeShrink&&onNativeShrink('"
+                            + id + "',false,0,'" + msg + "')", null));
+                }
+            }).start();
+        }
+        @JavascriptInterface
+        public String readResultChunk(String id, long offset, int length) {
+            try {
+                File f = shrinkOut.get(id);
+                if (f == null || offset >= f.length()) return "";
+                int len = (int) Math.min(length, f.length() - offset);
+                byte[] data = new byte[len];
+                try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
+                    raf.seek(offset); raf.readFully(data);
+                }
+                return Base64.encodeToString(data, Base64.NO_WRAP);
+            } catch (Exception e) { return ""; }
+        }
+        @JavascriptInterface
+        public void cleanupShrink(String id) {
+            File in = shrinkIn.remove(id);
+            File out = shrinkOut.remove(id);
+            if (in != null) in.delete();
+            if (out != null) out.delete();
         }
     }
 }

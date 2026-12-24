@@ -85,9 +85,12 @@ public class VideoTranscoder {
         int muxTrack = -1; boolean muxStarted = false;
         MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         boolean inputDone = false, decoderDone = false, encoderDone = false;
+        long stallDeadline = System.currentTimeMillis() + 120000;
         long lastProgress = -1;
         try {
             while (!encoderDone) {
+                if (System.currentTimeMillis() > stallDeadline)
+                    throw new Exception("transcoder stalled (no progress 120s)");
                 if (!inputDone) {
                     int idx = decoder.dequeueInputBuffer(10000);
                     if (idx >= 0) {
@@ -131,7 +134,8 @@ public class VideoTranscoder {
                         if (cb != null && durationUs > 0) {
                             long pct = Math.min(99,
                                     info.presentationTimeUs * 100 / durationUs);
-                            if (pct != lastProgress) {
+                            stallDeadline = System.currentTimeMillis() + 120000;
+                        if (pct != lastProgress) {
                                 lastProgress = pct; cb.onProgress((int) pct);
                             }
                         }
@@ -190,8 +194,35 @@ public class VideoTranscoder {
         int outA = muxer.addTrack(aEx.getTrackFormat(aTrack));
         vEx.selectTrack(vTrack); aEx.selectTrack(aTrack);
         muxer.start();
-        copyTrack(vEx, muxer, outV);
-        copyTrack(aEx, muxer, outA);
+        // Interleave by timestamp: MediaMuxer rejects/stalls on
+        // all-video-then-all-audio (non-chronological) sample order.
+        ByteBuffer vBuf = ByteBuffer.allocate(2 * 1024 * 1024);
+        ByteBuffer aBuf = ByteBuffer.allocate(1024 * 1024);
+        MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+        boolean vDone = false, aDone = false;
+        while (!vDone || !aDone) {
+            long vTime = vDone ? Long.MAX_VALUE : vEx.getSampleTime();
+            long aTime = aDone ? Long.MAX_VALUE : aEx.getSampleTime();
+            if (vTime < 0) { vDone = true; continue; }
+            if (aTime < 0) { aDone = true; continue; }
+            if (vTime <= aTime) {
+                int size = vEx.readSampleData(vBuf, 0);
+                if (size < 0) { vDone = true; continue; }
+                info.offset = 0; info.size = size;
+                info.presentationTimeUs = vTime;
+                info.flags = vEx.getSampleFlags();
+                muxer.writeSampleData(outV, vBuf, info);
+                vEx.advance();
+            } else {
+                int size = aEx.readSampleData(aBuf, 0);
+                if (size < 0) { aDone = true; continue; }
+                info.offset = 0; info.size = size;
+                info.presentationTimeUs = aTime;
+                info.flags = aEx.getSampleFlags();
+                muxer.writeSampleData(outA, aBuf, info);
+                aEx.advance();
+            }
+        }
         muxer.stop(); muxer.release(); vEx.release(); aEx.release();
     }
 
