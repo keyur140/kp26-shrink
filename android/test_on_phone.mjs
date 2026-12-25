@@ -40,11 +40,10 @@ function look(){
 }
 setTimeout(()=>{console.log("FAIL  not finished after 12 minutes");look();process.exit(1)},12*60000).unref();
 // ---- the page inside the app
-let ws,seq=0,waiting={},stopping=false;
-const stop=()=>{stopping=true;sh("am force-stop "+PKG)};
+let ws,seq=0,waiting={};
+const stop=()=>{ws=null;sh("am force-stop "+PKG)};
 process.exitCode=1;   // until the end says otherwise
 async function connect(){
-  stopping=false;
   const socket=await until("the app's page",()=>{const pid=sh("pidof "+PKG);
     return pid&&sh("cat /proc/net/unix").includes("webview_devtools_remote_"+pid)&&"webview_devtools_remote_"+pid});
   adb("forward","tcp:9333","localabstract:"+socket);
@@ -52,7 +51,7 @@ async function connect(){
   ws=new WebSocket(page.webSocketDebuggerUrl.replace(/ws:\/\/[^/]*/,"ws://127.0.0.1:9333"));
   await new Promise((a,b)=>{ws.onopen=a;ws.onerror=b});
   const mine=ws;
-  ws.onclose=()=>{if(ws!==mine||stopping)return;console.log("FAIL  the page of the app went away");look();
+  ws.onclose=()=>{if(ws!==mine)return;console.log("FAIL  the page of the app went away");look();
     console.log(sh("logcat -d -b crash,main,system -t 600 | grep -iE 'kp26|chromium|crash|died|kill|lowmem|webview' | tail -60 || true"));process.exit(1)};
   ws.onmessage=m=>{const r=JSON.parse(m.data);if(waiting[r.id]){waiting[r.id](r);delete waiting[r.id]}};
   await until("the page to be ready",()=>run("typeof showDetail==='function'&&document.readyState==='complete'"));
