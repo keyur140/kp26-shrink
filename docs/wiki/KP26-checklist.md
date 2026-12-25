@@ -21,7 +21,7 @@
 | ✅ 10. Every file is in one checksum list | [SHA256SUMS.txt](https://github.com/keyur140/kp26-shrink/blob/main/SHA256SUMS.txt) |
 | ✅ 11. An automatic check fails when a checksum is wrong | The job "fingerprints and numbers" in [tests](https://github.com/keyur140/kp26-shrink/actions/workflows/tests.yml), on every change |
 | ❌ 12. Every run writes a manifest (settings, seeds, versions, machine) | In part, so not counted. The [second-machine run](https://github.com/keyur140/kp26-shrink/blob/main/benchmark/RERUN_2026-12-25.json) records versions and machine. The saved benchmark run records no seeds and no codec versions |
-| ✅ 13. Every release is archived with its own DOI | Zenodo, [record 25616748](https://doi.org/10.5281/zenodo.25616748) for v1.1.0 |
+| ✅ 13. Every release is archived with its own DOI | Zenodo, [record 25616748](https://doi.org/10.5281/zenodo.25616748) for v1.1.0. [All versions](https://doi.org/10.5281/zenodo.25616747) |
 | 🧮 **Code writes the numbers** | |
 | ❌ 14. Every number in a report comes from code | In part, so not counted. Code writes the [benchmark table](https://github.com/keyur140/kp26-shrink/blob/main/benchmark/RESULTS.md). The numbers on the front page and in this wiki are typed by hand |
 | ❌ 15. Every number is traced back to a saved result | In part, so not counted. The [number checker](https://github.com/keyur140/kp26-shrink/blob/main/tools/check_numbers.py) compares every ratio, quality value, byte count and test count on the front page, the wiki and the banner with the saved results, on every change. But the numbers of the phone test and of the real video exist only as written records, with no result file to trace to |

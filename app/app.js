@@ -10,7 +10,11 @@
    carries a content security policy that allows scripts and styles from these
    files only, so there is no script and no style inside index.html itself. */
 "use strict";
-const APP_VERSION="1.2.0";
+const APP_VERSION="1.2.1";
+// Phones with Android 8 and 9 can have a browser part from before 2019, which
+// cannot read a file this way yet.
+if(!Blob.prototype.arrayBuffer)
+  Blob.prototype.arrayBuffer=function(){return new Response(this).arrayBuffer()};
 /* ---------- tiny ZIP (stored) writer/reader + CRC32 ---------- */
 const CRC_TABLE=(()=>{const t=new Int32Array(256);for(let n=0;n<256;n++){let c=n;
 for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c}return t})();
@@ -1034,14 +1038,27 @@ function progress(pct,text){const box=$("progress");
   if(pct===null){box.style.display="none";document.body.classList.remove("progress-on");return;}
   box.style.display="block";document.body.classList.add("progress-on");$("progressBar").style.width=pct+"%";
   $("progressText").textContent=text;}
+/* The Android app: a file goes to the phone in pieces, so its size is not
+   limited by what fits into one message. Android answers through
+   onNativeSaved: "saved", "cancelled", or what went wrong. */
+const nativeSaves={};
+window.onNativeSaved=(id,how)=>{const done=nativeSaves[id];delete nativeSaves[id];if(done)done(how)};
+async function nativeSave(blob,name,mime,share){
+  const bridge=window.KP26Android,CHUNK=512*1024;
+  const id=bridge.beginSave(name,mime||"application/octet-stream");
+  if(!id)throw new Error("the phone did not give a place for the file");
+  try{
+    for(let off=0;off<blob.size;off+=CHUNK)
+      if(!bridge.appendSave(id,b64encodeChunk(new Uint8Array(await blob.slice(off,off+CHUNK).arrayBuffer()))))
+        throw new Error("the phone could not write the file (is it full?)");
+  }catch(e){bridge.abortSave(id);throw e}
+  return new Promise(done=>{nativeSaves[id]=done;bridge.finishSave(id,share)});
+}
 async function saveToPhone(blob,name){
-  if(window.KP26Android&&window.KP26Android.saveFile){
-    const buf=new Uint8Array(await blob.arrayBuffer());let bin="";
-    for(let i=0;i<buf.length;i+=32768)
-      bin+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));
-    const ok=window.KP26Android.saveFile(name,blob.type||"application/octet-stream",btoa(bin));
-    toast(ok?("Saved to Downloads: "+name):"Save failed (saving needs Android 10 or newer)");
-    return ok;
+  if(window.KP26Android){
+    const how=await nativeSave(blob,name,blob.type,false).catch(e=>e.message);
+    toast(how==="saved"?"Saved: "+name:how==="cancelled"?"Not saved":"Save failed: "+how);
+    return how==="saved";
   }
   const url=URL.createObjectURL(blob);
   const a=el("a",{href:url,download:name});a.click();
@@ -1373,10 +1390,9 @@ async function showDetail(v){
     try{if(!ver.ok)throw new Error("seal broken");restored=await restorePayload(opened);}
     catch(e){toast("Share refused: "+e.message);return;}
     const name=restored.name,shareMime=restored.exactVerified?shownMime:mime;
-    if(window.KP26Android&&window.KP26Android.shareFile){
-      const buf=restored.data;let bin="";
-      for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));
-      toast(window.KP26Android.shareFile(name,shareMime,btoa(bin))?"Share sheet opened":"Share failed (sharing needs Android 10 or newer)");return;}
+    if(window.KP26Android){
+      const how=await nativeSave(new Blob([restored.data]),name,shareMime,true).catch(e=>e.message);
+      toast(how==="saved"?"Saved: "+name+". Pick an app to share it with":how==="cancelled"?"Not shared":"Share failed: "+how);return;}
     try{await navigator.share({title:name,files:[new File([restored.data],name,{type:shareMime})]})}catch(e){toast("Share unavailable — use Download")}};
   againBtn.onclick=async()=>{
     // From an original: the smaller copy is added beside it, and the original
@@ -1451,7 +1467,24 @@ const drop=$("drop");
   e.preventDefault();drop.classList.add("over")}));
 ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{
   e.preventDefault();drop.classList.remove("over")}));
-window.openKp26FromNative=async(b64,name)=>{try{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);await addFiles([new File([u],name||"opened.kp26")])}catch(e){toast("Could not open: "+e.message)}};
+/* The Android app: files that another app opened with this one, or shared to
+   it. Each waits in a temporary file and is fetched in pieces. */
+window.openFromNative=async list=>{
+  const files=[],CHUNK=512*1024;
+  for(const f of list){
+    try{
+      const parts=[];
+      for(let off=0;off<f.size;off+=CHUNK){
+        const bin=atob(window.KP26Android.readHandover(f.id,off,CHUNK));
+        if(bin.length!==Math.min(CHUNK,f.size-off))throw new Error("only a part of it arrived");
+        parts.push(Uint8Array.from(bin,c=>c.charCodeAt(0)));
+      }
+      files.push(new File(parts,f.name,{type:f.type}));
+    }catch(e){toast("Could not open "+f.name+": "+e.message)}
+    window.KP26Android.dropHandover(f.id);
+  }
+  if(files.length)await addFiles(files);
+};
 drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
 $("modeExact").onclick=()=>setMode("exact");
 $("modeSmart").onclick=()=>setMode("smart");
@@ -1623,10 +1656,10 @@ async function runDiagnostics(){
   const b=window.KP26Android;
   lines.push("native bridge present: "+!!b);
   if(b){
-    lines.push("bridge methods: "+["saveFile","shareFile","beginShrink","appendChunk","finishShrink","readResultChunk","cleanupShrink","bridgeInfo"].map(m=>m+"="+(typeof b[m])).join(" "));
+    lines.push("bridge methods: "+["beginSave","appendSave","finishSave","abortSave","readHandover","dropHandover","beginShrink","appendChunk","finishShrink","readResultChunk","cleanupShrink","bridgeInfo"].map(m=>m+"="+(typeof b[m])).join(" "));
     try{lines.push("bridgeInfo: "+(b.bridgeInfo?b.bridgeInfo():"missing"))}catch(e){lines.push("bridgeInfo error: "+e.message)}
   }
-  lines.push("download bridge: "+!!(b&&b.saveFile));
+  lines.push("download bridge: "+!!(b&&b.beginSave));
   lines.push("native shrink available: "+!!(b&&b.beginShrink&&b.finishShrink));
   lines.push("MediaRecorder (browser recode): "+!!window.MediaRecorder);
   lines.push("CompressionStream (gzip): "+!!window.CompressionStream);

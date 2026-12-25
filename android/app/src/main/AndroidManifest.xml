@@ -18,7 +18,10 @@
         android:allowBackup="false" android:fullBackupContent="false"
         android:resizeableActivity="true"
         android:supportsRtl="true" android:hardwareAccelerated="true">
+        <!-- One library, one window: a file from another app goes to the window
+             that is open, and never to a second one beside it. -->
         <activity android:name=".MainActivity" android:exported="true"
+            android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|fontScale|uiMode"
             android:resizeableActivity="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -37,6 +40,7 @@
             </intent-filter>
             <intent-filter android:label="Open in KP26 Shrink OS">
                 <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
             </intent-filter>

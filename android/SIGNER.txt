@@ -1,0 +1,3 @@
+# SHA-256 of the certificate that signs the Android app (public, not a secret). It is the one of the app in
+# release v1.1.0. Android installs an update only when it is signed with the same key.
+8e0cf0d6329f36f13acc58db8db2b4ea6be489f19bdf3432959e4634aebaf0ed

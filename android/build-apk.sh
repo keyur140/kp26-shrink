@@ -24,8 +24,7 @@ mkdir -p build/classes build/dex
   --min-sdk-version 26 --target-sdk-version 34 --version-code "$VERSION_CODE" \
   --version-name "$VERSION_NAME"
 javac -source 17 -target 17 -cp "$JAR" -d build/classes \
-  app/src/main/java/lab/kp26/shrink/MainActivity.java \
-  app/src/main/java/lab/kp26/shrink/VideoTranscoder.java
+  app/src/main/java/lab/kp26/shrink/*.java
 "$BT/d8" --lib "$JAR" --min-api 26 --output build/dex \
   build/classes/lab/kp26/shrink/*.class
 cd build && zip -q base.apk -j dex/classes.dex && cd ..

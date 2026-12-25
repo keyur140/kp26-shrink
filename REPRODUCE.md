@@ -40,7 +40,7 @@ python3 tools/sums.py --check        # every file against SHA256SUMS.txt
 sha256sum -c --quiet SHA256SUMS.txt  # the same check without Python
 ```
 
-`main` holds the fixes of 25 December 2026 (app 1.2.0, engine 0.5.3). Release `v1.1.0` is older: engine 0.5.0, app 1.1.0, and no `SHA256SUMS.txt` yet. To look at it: `git checkout v1.1.0`.
+Release `v1.2.1` holds the fixes of 25 December 2026 (app 1.2.1, engine 0.5.3). To look at exactly that version: `git checkout v1.2.1`. Release `v1.1.0` is older: engine 0.5.0, app 1.1.0, and no `SHA256SUMS.txt` yet.
 
 The archived copy of v1.1.0 on Zenodo is one file, `keyur140/kp26-shrink-v1.1.0.zip`: 195,821 bytes, MD5 `8c62e041bdcc34e8e70a769a590f0fca` (as Zenodo showed it on 25 December 2026).
 

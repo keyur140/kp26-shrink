@@ -7,6 +7,8 @@
 package lab.kp26.shrink;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -27,13 +29,16 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.RandomAccessFile;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.io.InputStream;
-import java.io.ByteArrayOutputStream;
 import android.webkit.WebResourceRequest;
 import android.database.Cursor;
 import android.provider.OpenableColumns;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
@@ -42,8 +47,11 @@ public class MainActivity extends Activity {
     private static final int FILE_CHOOSER = 26;
     /** The app is this one page, packed into the APK. */
     private static final String APP_PAGE = "file:///android_asset/index.html";
-    /** A file handed over by another app is passed to the page in one piece. */
-    private static final long MAX_HANDOVER_BYTES = 64L * 1024 * 1024;
+    /** The largest file that is taken from another app, and how many at once. */
+    private static final long MAX_HANDOVER_BYTES = 512L * 1024 * 1024;
+    private static final int MAX_HANDOVER_FILES = 100;
+    private static final int SAVE_AS = 27;
+    private Bridge bridge;
     private boolean pageReady = false;
     private Intent handledIntent;
 
@@ -72,15 +80,30 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view,
                     ValueCallback<Uri[]> callback,
                     FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
-                Intent intent = params.createIntent();
-                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                // Every file can be picked: Android knows no type for .kp26,
+                // and a filter by type would hide those files.
+                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                intent.setType("*/*");
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                startActivityForResult(intent, FILE_CHOOSER);
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,
+                    params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                try {
+                    startActivityForResult(intent, FILE_CHOOSER);
+                } catch (ActivityNotFoundException e) {
+                    fileCallback = null;
+                    callback.onReceiveValue(null);
+                    Toast.makeText(MainActivity.this,
+                        "KP26: this phone has no app to pick files with",
+                        Toast.LENGTH_LONG).show();
+                }
                 return true;
             }
         });
-        webView.addJavascriptInterface(new Bridge(this, webView), "KP26Android");
+        bridge = new Bridge(this, webView);
+        bridge.clearTemporaryFiles();
+        webView.addJavascriptInterface(bridge, "KP26Android");
         setContentView(webView);
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
@@ -133,47 +156,87 @@ public class MainActivity extends Activity {
         // Each intent is handled once, and only when the page can take it.
         if (intent == null || !pageReady || intent == handledIntent) return;
         handledIntent = intent;
-        Uri uri = null;
+        // Opened again from the list of recent apps: that file was taken before.
+        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        // Any app can send an intent here; what it carries is checked, not trusted.
+        final List<Uri> uris = new ArrayList<>();
         try {
-            if (Intent.ACTION_VIEW.equals(intent.getAction())) uri = intent.getData();
-            else if (Intent.ACTION_SEND.equals(intent.getAction())) {
-                // Any app can send an intent here; what it carries is checked, not trusted.
+            if (Intent.ACTION_VIEW.equals(intent.getAction())) {
+                if (intent.getData() != null) uris.add(intent.getData());
+            } else if (Intent.ACTION_SEND.equals(intent.getAction())) {
                 Object stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
-                if (stream instanceof Uri) uri = (Uri) stream;
+                if (stream instanceof Uri) uris.add((Uri) stream);
+            } else if (Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
+                List<?> streams = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (streams != null) for (Object stream : streams)
+                    if (stream instanceof Uri) uris.add((Uri) stream);
             }
         } catch (RuntimeException e) { return; }
-        if (uri == null) return;
-        final Uri fileUri = uri;
-        new Thread(() -> {
-            try (InputStream in = getContentResolver().openInputStream(fileUri)) {
-                ByteArrayOutputStream buf = new ByteArrayOutputStream();
-                byte[] chunk = new byte[65536]; int n; long total = 0;
-                while ((n = in.read(chunk)) > 0) {
-                    total += n;
-                    if (total > MAX_HANDOVER_BYTES) {
-                        runOnUiThread(() -> Toast.makeText(MainActivity.this,
-                            "KP26: that file is too large to hand over. Open it "
-                            + "from inside the app with Add to library or Open .kp26.",
-                            Toast.LENGTH_LONG).show());
-                        return;
-                    }
-                    buf.write(chunk, 0, n);
-                }
-                String b64 = Base64.encodeToString(buf.toByteArray(), Base64.NO_WRAP);
+        if (uris.isEmpty()) return;
+        new Thread(() -> takeOver(uris)).start();
+    }
+
+    private void say(String text) {
+        runOnUiThread(() -> Toast.makeText(this, "KP26: " + text, Toast.LENGTH_LONG).show());
+    }
+
+    /** Copies files from other apps to temporary files and tells the page. */
+    private void takeOver(List<Uri> uris) {
+        JSONArray list = new JSONArray();
+        if (uris.size() > MAX_HANDOVER_FILES)
+            say("only the first " + MAX_HANDOVER_FILES + " files are taken");
+        for (Uri uri : uris.subList(0, Math.min(uris.size(), MAX_HANDOVER_FILES))) {
+            File copy = null;
+            try {
+                if (!mayRead(uri)) throw new Exception("not a file of another app");
                 String name = "opened.kp26";
-                try (Cursor c = getContentResolver().query(fileUri,
+                try (Cursor c = getContentResolver().query(uri,
                         new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-                    if (c != null && c.moveToFirst()) name = c.getString(0);
+                    if (c != null && c.moveToFirst() && c.getString(0) != null)
+                        name = c.getString(0);
                 } catch (Exception ignored) {}
-                // b64 is letters, digits, + / = only; the name is any text at all.
-                final String js = "window.openKp26FromNative&&openKp26FromNative('"
-                    + b64 + "'," + jsString(name) + ")";
-                runOnUiThread(() -> webView.evaluateJavascript(js, null));
-            } catch (Exception | OutOfMemoryError e) {
-                runOnUiThread(() -> Toast.makeText(MainActivity.this,
-                    "KP26: could not open file", Toast.LENGTH_LONG).show());
+                if ("file".equals(uri.getScheme()) && uri.getLastPathSegment() != null)
+                    name = uri.getLastPathSegment();
+                String type = getContentResolver().getType(uri);
+                String id = bridge.newHandover();
+                copy = bridge.handover(id);
+                long total = 0;
+                try (InputStream in = getContentResolver().openInputStream(uri);
+                     OutputStream out = new FileOutputStream(copy)) {
+                    byte[] chunk = new byte[65536]; int n;
+                    while ((n = in.read(chunk)) > 0) {
+                        total += n;
+                        if (total > MAX_HANDOVER_BYTES) break;
+                        out.write(chunk, 0, n);
+                    }
+                }
+                if (total > MAX_HANDOVER_BYTES) {
+                    copy.delete();
+                    say("that file is too large to hand over. Open it from inside "
+                        + "the app with Add to library or Open .kp26.");
+                    continue;
+                }
+                list.put(new JSONObject().put("id", id).put("name", name)
+                    .put("size", total).put("type", type == null ? "" : type));
+            } catch (Exception e) {
+                if (copy != null) copy.delete();
+                say("could not open file");
             }
-        }).start();
+        }
+        if (list.length() == 0) return;
+        final String js = "window.openFromNative&&openFromNative("
+            + "JSON.parse(" + jsString(list.toString()) + "))";
+        runOnUiThread(() -> webView.evaluateJavascript(js, null));
+    }
+
+    /** Files of other apps only: an address that points into this app's own
+     *  storage is refused. */
+    private boolean mayRead(Uri uri) throws Exception {
+        if ("content".equals(uri.getScheme())) return true;
+        if (!"file".equals(uri.getScheme()) || uri.getPath() == null) return false;
+        String path = new File(uri.getPath()).getCanonicalPath();
+        return !path.startsWith(getDataDir().getCanonicalPath() + "/")
+            && !path.startsWith("/proc/");
     }
 
     @Override
@@ -195,6 +258,9 @@ public class MainActivity extends Activity {
             fileCallback.onReceiveValue(results);
             fileCallback = null;
         }
+        if (requestCode == SAVE_AS)
+            bridge.placeChosen(resultCode == RESULT_OK && data != null
+                ? data.getData() : null);
     }
 
     @Override
@@ -212,8 +278,8 @@ public class MainActivity extends Activity {
     public static class Bridge {
         private final MainActivity act;
         private final WebView webView;
-        private final Map<String, File> shrinkIn = new HashMap<>();
-        private final Map<String, File> shrinkOut = new HashMap<>();
+        private final Map<String, File> shrinkIn = new ConcurrentHashMap<>();
+        private final Map<String, File> shrinkOut = new ConcurrentHashMap<>();
         public Bridge(MainActivity act, WebView webView) {
             this.act = act; this.webView = webView;
         }
@@ -247,63 +313,171 @@ public class MainActivity extends Activity {
             try {
                 return new JSONObject().put("version", version).put("bridge", true)
                     .put("nativeShrink", true).put("avcEncoder", enc)
-                    .put("download", Build.VERSION.SDK_INT >= 29)
+                    .put("download", Build.VERSION.SDK_INT >= 29
+                        ? "Downloads/KP26" : "a place you pick")
                     .put("android", Build.VERSION.SDK_INT).toString();
             } catch (Exception e) { return "{}"; }
         }
         @JavascriptInterface
         public String echo(String s) { return "echo-ok:" + s + ":" + s.length(); }
+        /** One file on its way out of the app. From Android 10 it is written
+         *  straight to Downloads/KP26 and stays hidden until it is complete.
+         *  Android 8 and 9 have no such place, so there it is a temporary
+         *  file first, and the person picks where it goes. */
+        private static class Save {
+            String name, mime; Uri uri; File file; OutputStream out; boolean share;
+        }
+        private final Map<String, Save> saves = new ConcurrentHashMap<>();
+        private final AtomicInteger counter = new AtomicInteger();
+        private volatile String waitingForPlace;
+
+        /** What an earlier run left behind is of no use any more. */
+        void clearTemporaryFiles() {
+            File[] left = shrinkDir().listFiles();
+            if (left != null) for (File f : left) f.delete();
+        }
+        String newHandover() { return "h" + counter.incrementAndGet(); }
+        File handover(String id) { return new File(shrinkDir(), id + ".open"); }
+
         @JavascriptInterface
-        public boolean saveFile(String name, String mime, String base64) {
-            // The shared Downloads collection exists from Android 10 (API 29).
-            // On Android 8 and 9 this says so (false) instead of failing in a
-            // way the page cannot report.
-            if (Build.VERSION.SDK_INT < 29) return false;
+        public String readHandover(String id, long offset, int length) {
+            return plainId(id) ? readPart(handover(id), offset, length) : "";
+        }
+        @JavascriptInterface
+        public void dropHandover(String id) {
+            if (plainId(id)) handover(id).delete();
+        }
+        @JavascriptInterface
+        public String beginSave(String name, String mime) {
+            Save s = new Save();
+            s.name = name; s.mime = mime;
             try {
-                byte[] data = Base64.decode(base64, Base64.DEFAULT);
-                ContentValues values = new ContentValues();
-                values.put(MediaStore.Downloads.DISPLAY_NAME, name);
-                values.put(MediaStore.Downloads.MIME_TYPE, mime);
-                values.put(MediaStore.Downloads.RELATIVE_PATH,
-                        Environment.DIRECTORY_DOWNLOADS + "/KP26");
-                Uri uri = act.getContentResolver().insert(
-                        MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                if (uri == null) return false;
-                try (OutputStream out =
-                             act.getContentResolver().openOutputStream(uri)) {
-                    out.write(data);
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                    values.put(MediaStore.Downloads.MIME_TYPE, mime);
+                    values.put(MediaStore.Downloads.RELATIVE_PATH,
+                            Environment.DIRECTORY_DOWNLOADS + "/KP26");
+                    values.put(MediaStore.Downloads.IS_PENDING, 1);
+                    s.uri = act.getContentResolver().insert(
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (s.uri == null) return "";
+                    s.out = act.getContentResolver().openOutputStream(s.uri);
+                } else {
+                    s.file = File.createTempFile("save", ".tmp", shrinkDir());
+                    s.out = new FileOutputStream(s.file);
                 }
-                act.runOnUiThread(() -> Toast.makeText(act,
-                        "Saved to Downloads/KP26: " + name,
-                        Toast.LENGTH_LONG).show());
+                String id = "s" + counter.incrementAndGet();
+                saves.put(id, s);
+                return id;
+            } catch (Exception e) { discard(s); return ""; }
+        }
+        @JavascriptInterface
+        public boolean appendSave(String id, String base64) {
+            Save s = id == null ? null : saves.get(id);
+            if (s == null) return false;
+            try {
+                s.out.write(Base64.decode(base64, Base64.DEFAULT));
                 return true;
             } catch (Exception e) { return false; }
         }
         @JavascriptInterface
-        public boolean shareFile(String name, String mime, String base64) {
-            if (Build.VERSION.SDK_INT < 29) return false;
+        public void abortSave(String id) {
+            Save s = id == null ? null : saves.remove(id);
+            if (s != null) discard(s);
+        }
+        private void discard(Save s) {
+            try { if (s.out != null) s.out.close(); } catch (Exception ignored) {}
+            if (s.file != null) s.file.delete();
+            else if (s.uri != null) try {
+                act.getContentResolver().delete(s.uri, null, null);
+            } catch (Exception ignored) {}
+        }
+        @JavascriptInterface
+        public void finishSave(String id, boolean share) {
+            Save s = id == null ? null : saves.get(id);
+            if (s == null) return;
+            s.share = share;
             try {
-                byte[] data = Base64.decode(base64, Base64.DEFAULT);
-                ContentValues values = new ContentValues();
-                values.put(MediaStore.Downloads.DISPLAY_NAME, name);
-                values.put(MediaStore.Downloads.MIME_TYPE, mime);
-                values.put(MediaStore.Downloads.RELATIVE_PATH,
-                        Environment.DIRECTORY_DOWNLOADS + "/KP26");
-                Uri uri = act.getContentResolver().insert(
-                        MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                if (uri == null) return false;
-                try (OutputStream out =
-                             act.getContentResolver().openOutputStream(uri)) {
-                    out.write(data);
+                s.out.close();
+                if (s.file == null) {
+                    ContentValues done = new ContentValues();
+                    done.put(MediaStore.Downloads.IS_PENDING, 0);
+                    act.getContentResolver().update(s.uri, done, null, null);
+                    saved(id, s);
+                    return;
                 }
+                if (waitingForPlace != null) {
+                    failed(id, "another file is being saved");
+                    return;
+                }
+                waitingForPlace = id;
+                Intent where = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                where.addCategory(Intent.CATEGORY_OPENABLE);
+                where.setType(s.mime);
+                where.putExtra(Intent.EXTRA_TITLE, s.name);
+                act.runOnUiThread(() -> {
+                    try { act.startActivityForResult(where, SAVE_AS); }
+                    catch (ActivityNotFoundException e) {
+                        waitingForPlace = null;
+                        failed(id, "this phone has no app to pick a place with");
+                    }
+                });
+            } catch (Exception e) { failed(id, String.valueOf(e.getMessage())); }
+        }
+        /** Android 8 and 9: the person picked a place, or none. */
+        void placeChosen(Uri place) {
+            final String id = waitingForPlace;
+            waitingForPlace = null;
+            final Save s = id == null ? null : saves.get(id);
+            if (s == null) return;
+            if (place == null) { failed(id, "cancelled"); return; }
+            new Thread(() -> {
+                try (InputStream in = new FileInputStream(s.file);
+                     OutputStream out = act.getContentResolver().openOutputStream(place)) {
+                    byte[] chunk = new byte[65536]; int n;
+                    while ((n = in.read(chunk)) > 0) out.write(chunk, 0, n);
+                } catch (Exception e) {
+                    failed(id, String.valueOf(e.getMessage()));
+                    return;
+                }
+                s.file.delete();
+                s.uri = place;
+                saved(id, s);
+            }).start();
+        }
+        private void failed(String id, String why) {
+            abortSave(id);
+            tellSaved(id, why);
+        }
+        private void saved(String id, Save s) {
+            saves.remove(id);
+            if (s.share) act.runOnUiThread(() -> {
                 Intent send = new Intent(Intent.ACTION_SEND);
-                send.setType(mime);
-                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.setType(s.mime);
+                send.putExtra(Intent.EXTRA_STREAM, s.uri);
+                send.setClipData(ClipData.newRawUri(s.name, s.uri));
                 send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                act.runOnUiThread(() -> act.startActivity(
-                        Intent.createChooser(send, "Share " + name)));
-                return true;
-            } catch (Exception e) { return false; }
+                act.startActivity(Intent.createChooser(send, "Share " + s.name));
+            });
+            tellSaved(id, "saved");
+        }
+        private void tellSaved(String id, String how) {
+            act.runOnUiThread(() -> webView.evaluateJavascript(
+                "window.onNativeSaved&&onNativeSaved('" + id + "',"
+                + jsString(how) + ")", null));
+        }
+        /** A part of a temporary file as base64; "" when there is none. */
+        private static String readPart(File f, long offset, int length) {
+            try {
+                if (f == null || offset < 0 || length < 0 || offset >= f.length()) return "";
+                byte[] data = new byte[(int) Math.min(
+                    Math.min(length, 1 << 20), f.length() - offset)];
+                try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
+                    raf.seek(offset); raf.readFully(data);
+                }
+                return Base64.encodeToString(data, Base64.NO_WRAP);
+            } catch (Exception e) { return ""; }
         }
         @JavascriptInterface
         public boolean beginShrink(String id) {
@@ -362,16 +536,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface
         public String readResultChunk(String id, long offset, int length) {
-            try {
-                File f = shrinkOut.get(id);
-                if (f == null || offset >= f.length()) return "";
-                int len = (int) Math.min(length, f.length() - offset);
-                byte[] data = new byte[len];
-                try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
-                    raf.seek(offset); raf.readFully(data);
-                }
-                return Base64.encodeToString(data, Base64.NO_WRAP);
-            } catch (Exception e) { return ""; }
+            return readPart(shrinkOut.get(id), offset, length);
         }
         @JavascriptInterface
         public void cleanupShrink(String id) {

@@ -76,7 +76,7 @@ do. See that page for the rules a container must keep.
 
 ## Scope
 
-Honest scope v1.2.0: image shrink is WebP with a measured PSNR gate
+Honest scope v1.2.1: image shrink is WebP with a measured PSNR gate
 (Smart >=30 dB, Max >=24 dB vs original at output dimensions,
 transparency counted; failing candidates rejected, held exact
 declared). A moving picture is always held exact. Video shrink (native

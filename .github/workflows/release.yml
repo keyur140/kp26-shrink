@@ -1,0 +1,83 @@
+# KP26 Shrink — KP26 Research Lab
+# Author: KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab (independent)
+# ORCID: https://orcid.org/0009-0008-5261-043X
+# License: AGPL-3.0-only, or commercial licence (see COMMERCIAL.md).
+#
+# Publishes a release: the tag, the notes from docs/RELEASE_v<version>.md and the Android app file. It is started
+# by hand only, from main. The Android app is signed with the author's key, which is kept as two secrets of this
+# repository (KP26_KEYSTORE_BASE64, KP26_KEYSTORE_PASSWORD). The run stops when the key is not the one whose
+# fingerprint android/SIGNER.txt names, so an app file with another signature is never given out.
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version, without v (for example 1.2.1)"
+        required: true
+      publish:
+        description: "Publish the release. Off: only build and sign, to see that it works"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: release
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write   # the tag and the release
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install system tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg zstd xz-utils
+          pip install -q numpy Pillow brotli
+      - name: The version is the same everywhere, and every check passes
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -qx "const APP_VERSION=\"$VERSION\";" app/app.js
+          grep -qx "version: $VERSION" CITATION.cff
+          grep -q "\"version\": \"$VERSION\"" codemeta.json
+          test -f "docs/RELEASE_v$VERSION.md"
+          python3 tools/sums.py --check
+          python3 tools/check_numbers.py
+          python3 tools/build_app.py --check
+          python3 -m unittest discover -s tests
+      - name: Build and sign the Android app
+        env:
+          KP26_KEYSTORE_BASE64: ${{ secrets.KP26_KEYSTORE_BASE64 }}
+          KP26_KEYSTORE_PASSWORD: ${{ secrets.KP26_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KP26_KEYSTORE_BASE64" ] || { echo "::error::The secret KP26_KEYSTORE_BASE64 is not set"; exit 1; }
+          export KP26_KEYSTORE="$RUNNER_TEMP/kp26.keystore" ANDROID_SDK="$ANDROID_HOME" PATH="$JAVA_HOME_17_X64/bin:$PATH"
+          trap 'rm -f "$KP26_KEYSTORE"' EXIT
+          (umask 077; printf %s "$KP26_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KP26_KEYSTORE")
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34" > /dev/null
+          bash android/build-apk.sh
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs android/KP26-Shrink-OS.apk \
+            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' > seen.txt
+          grep -v '^#' android/SIGNER.txt | diff - seen.txt
+          mkdir out && cp android/KP26-Shrink-OS.apk "out/KP26-Shrink-OS-v$VERSION.apk"
+          (cd out && sha256sum ./*.apk | sed 's#\./##' | tee SHA256.txt)
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: android-app
+          path: out/
+      - name: Publish the release
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          { cat "docs/RELEASE_v$VERSION.md"; printf '\n## The Android app file\n\nSHA-256:\n\n```\n'; cat out/SHA256.txt; printf '```\n'; } > notes.md
+          gh release create "v$VERSION" out/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "KP26 Shrink v$VERSION" --notes-file notes.md

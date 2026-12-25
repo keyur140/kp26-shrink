@@ -5,8 +5,8 @@
   "description": "Verifiable adaptive storage and reconstruction engine: exact, perceptual and regenerative preservation with measured quality gates and Merkle-sealed .kp26 containers.",
   "codeRepository": "https://github.com/keyur140/kp26-shrink",
   "license": "https://spdx.org/licenses/AGPL-3.0-only.html",
-  "version": "1.1.0",
-  "datePublished": "2026-12-24",
+  "version": "1.2.1",
+  "datePublished": "2026-12-25",
   "author": {
     "@type": "Person",
     "givenName": "Keyur Shaileshkumar",
@@ -33,8 +33,8 @@
     "https://doi.org/10.5281/zenodo.25616748",
     "https://doi.org/10.5281/zenodo.25616747"
   ],
-  "identifier": "https://doi.org/10.5281/zenodo.25616748",
+  "identifier": "https://doi.org/10.5281/zenodo.25616747",
   "sameAs": [
-    "https://zenodo.org/records/25616748"
+    "https://doi.org/10.5281/zenodo.25616747"
   ]
 }

@@ -57,7 +57,7 @@ Yes. It is kept in the browser's storage, and a browser may clear that when spac
 No. It tells you when there is a newer version and what is new. You press Update. Every new file is checked against a list of SHA-256 values before the app switches. [More](Shrink-OS-App#updates-you-decide).
 
 **Is the Android app up to date?**
-Not yet. The Android app of release v1.1.0 does not have the safety fixes of 25 Dec 2026. Until there is a new release, open only your own `.kp26` files in it, or use the app in the browser.
+Yes, since release [v1.2.1](https://github.com/keyur140/kp26-shrink/releases/tag/v1.2.1). Install that file. The Android app of release v1.1.0 does not have the safety fixes of 25 Dec 2026, and the Android app does not update by itself.
 
 **Why is there no quality number for video in the app?**
 Because the app does not measure it, and it does not pretend to. The container says `quality_measured: false`. The Python tool does measure video quality.
@@ -77,7 +77,7 @@ Check its seal: "Verify all seals" in the app, or `python3 kp26verify.py file.kp
 No. Anyone can seal anything. Only a signature, checked with the maker's public key, says who made it. [More](Security-Model).
 
 **Is it safe to open a `.kp26` file from a stranger?**
-In the live app and with the Python files from `main`: the tools treat everything inside as untrusted, and three faults of this kind were fixed on 25 Dec 2026. With the Android app and the Python files of release v1.1.0: no, those do not have the fixes.
+In the live app and with the Python files of release v1.2.1 or `main`: the tools treat everything inside as untrusted, and three faults of this kind were fixed on 25 Dec 2026. With the Android app and the Python files of release v1.1.0: no, those do not have the fixes.
 
 **Has anyone outside the lab checked this?**
 No. Not the results, and not the security. That is the most important open point.
@@ -105,7 +105,7 @@ KEYUR SHAILESHKUMAR PATEL, as an independent project under the name KP26 Researc
 The author's own way of working, so that research can be checked and not only trusted. [The method](https://github.com/keyur140/kp26-method). [How this project scores](KP26-checklist).
 
 **Why are there two version numbers?**
-The Python engine counts 0.5.x. The app and the releases count 1.x. Release v1.1.0 holds engine 0.5.0. On `main` today the app is 1.2.0 and the engine 0.5.3.
+The Python engine counts 0.5.x. The app and the releases count 1.x. Release v1.1.0 holds engine 0.5.0. Release v1.2.1 holds app 1.2.1 and engine 0.5.3.
 
 **How do I cite it?**
 Use the "Cite this repository" button on GitHub, or [CITATION.cff](https://github.com/keyur140/kp26-shrink/blob/main/CITATION.cff). The archived release has the DOI [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748).
