@@ -40,7 +40,7 @@ function look(){
 }
 setTimeout(()=>{console.log("FAIL  not finished after 12 minutes");look();process.exit(1)},12*60000).unref();
 // ---- the page inside the app
-let ws,seq=0,waiting={};
+let ws,seq=0;const waiting=new Map();
 const stop=()=>{ws=null;sh("am force-stop "+PKG)};
 process.exitCode=1;   // until the end says otherwise
 async function connect(){
@@ -53,16 +53,23 @@ async function connect(){
   const mine=ws;
   ws.onclose=()=>{if(ws!==mine)return;console.log("FAIL  the page of the app went away");look();
     console.log(sh("logcat -d -b crash,main,system -t 600 | grep -iE 'kp26|chromium|crash|died|kill|lowmem|webview' | tail -60 || true"));process.exit(1)};
-  ws.onmessage=m=>{const r=JSON.parse(m.data);if(waiting[r.id]){waiting[r.id](r);delete waiting[r.id]}};
+  ws.onmessage=m=>{const r=JSON.parse(m.data);const done=waiting.get(r.id);waiting.delete(r.id);if(typeof done==="function")done(r)};
   await until("the page to be ready",()=>run("typeof showDetail==='function'&&document.readyState==='complete'"));
 }
-async function run(js){
-  const id=++seq,r=await new Promise(done=>{waiting[id]=done;
-    setTimeout(()=>done({error:"no answer from the page in 4 minutes: "+js.slice(0,90)}),240000).unref();
-    ws.send(JSON.stringify({id,method:"Runtime.evaluate",params:{expression:js,awaitPromise:true,returnByValue:true}}))});
-  if(r.error||r.result.exceptionDetails)throw new Error(JSON.stringify(r.error||r.result.exceptionDetails).slice(0,600));
-  return r.result.result.value;
+function ask(method,params){
+  const id=++seq;
+  return new Promise(done=>{waiting.set(id,done);
+    setTimeout(()=>done({error:"no answer from the page in 4 minutes: "+JSON.stringify(params).slice(0,120)}),240000).unref();
+    ws.send(JSON.stringify({id,method,params}))});
 }
+const answer=r=>{
+  if(r.error||r.result.exceptionDetails)throw new Error(JSON.stringify(r.error||r.result.exceptionDetails).slice(0,600));
+  return r.result.result;
+};
+const run=async js=>answer(await ask("Runtime.evaluate",{expression:js,awaitPromise:true,returnByValue:true})).value;
+// Calls a function in the page. The name of a file goes along as a value, never as code.
+const call=async(code,value)=>answer(await ask("Runtime.callFunctionOn",{functionDeclaration:code,arguments:[{value}],
+  objectId:answer(await ask("Runtime.evaluate",{expression:"window"})).objectId,awaitPromise:true,returnByValue:true})).value;
 const start=(extra="")=>sh("am start -W -n "+PKG+"/.MainActivity "+extra);
 const names=()=>run("dbAll().then(l=>l.map(viewOf).map(v=>v.fileName))");   // not in v1.1.0
 // ---- a file that another app would hand over: an entry of the phone's media list
@@ -113,8 +120,8 @@ async function main(){
   // 2. Files handed over by other apps.
   const save=async name=>{
     // Reads the file back from the phone, as another app would see it.
-    const saving=run(`(async()=>{const v=(await dbAll()).map(viewOf).find(x=>x.fileName===${JSON.stringify(name)});const o=await openKp26(v.item.container);
-      const r=await restorePayload(o);return saveToPhone(new Blob([r.data],{type:"application/octet-stream"}),r.name)})()`);
+    const saving=call(`async name=>{const v=(await dbAll()).map(viewOf).find(x=>x.fileName===name);const o=await openKp26(v.item.container);
+      const r=await restorePayload(o);return saveToPhone(new Blob([r.data],{type:"application/octet-stream"}),r.name)}`,name);
     let where;
     if(API<29){
       await until("the place picker",()=>/documentsui/i.test(onTop()),30000);await sleep(1500);
@@ -130,8 +137,8 @@ async function main(){
     start(`-a android.intent.action.VIEW -d ${uri} -t application/octet-stream --grant-read-uri-permission`);
     await until(file+" in the library",async()=>(await names()).includes(original.name));
     if(file==="gzip-9.kp26"&&!gzip){
-      const said=await run(`(async()=>{const v=(await dbAll()).map(viewOf).find(x=>x.fileName===${JSON.stringify(original.name)});
-        try{await restorePayload(await openKp26(v.item.container));return""}catch(e){return e.message}})()`);
+      const said=await call(`async name=>{const v=(await dbAll()).map(viewOf).find(x=>x.fileName===name);
+        try{await restorePayload(await openKp26(v.item.container));return""}catch(e){return e.message}}`,original.name);
       ok(file+": says that this phone cannot undo gzip",/not available/.test(said),said);continue}
     const back=await save(original.name);
     ok(file+": opened from another app, the original saved, same SHA-256",back.said===true&&back.sha===original.sha256,back);
@@ -170,9 +177,9 @@ async function main(){
   for(const v of want.videos){
     await run('setMode("smart")');await share("video/mp4",v.file);
     await until(v.file+" in the library",async()=>(await names()).includes(v.file),240000);
-    const r=await run(`(async()=>{const x=(await dbAll()).map(viewOf).find(x=>x.fileName===${JSON.stringify(v.file)});const m=viewOf(x.item);const o=await openKp26(x.item.container);
+    const r=await call(`async name=>{const x=(await dbAll()).map(viewOf).find(x=>x.fileName===name);const m=viewOf(x.item);const o=await openKp26(x.item.container);
       const q=o.manifest;const d=await restorePayload(o);let s="";for(let i=0;i<d.data.length;i+=32768)s+=String.fromCharCode.apply(null,d.data.subarray(i,i+32768));
-      return{strategy:q.strategy,exact:q.exact_reconstruction,data:btoa(s),error:lastShrinkError}})()`);
+      return{strategy:q.strategy,exact:q.exact_reconstruction,data:btoa(s),error:lastShrinkError}}`,v.file);
     writeFileSync(DIR+"/small-"+v.file,Buffer.from(r.data,"base64"));
     ok(v.file+": the phone's encoder made it smaller",/^native-mediacodec/.test(r.strategy)&&!r.exact,{s:r.strategy,e:r.error});
   }
