@@ -656,7 +656,10 @@ async function shrinkVideoNative(file){
 }
 async function shrinkVideo(file){
   return new Promise(resolve=>{
-    const url=URL.createObjectURL(file);
+    // The address carries a video type or none. So it is never a page of
+    // text or HTML, whatever type the picked file claims to have.
+    const type=/^video\/[\w.+-]+$/.test(file.type||"")?file.type:"";
+    const url=URL.createObjectURL(new Blob([file],{type}));
     const video=document.createElement('video');
     video.muted=true;video.playsInline=true;video.src=url;
     video.onloadedmetadata=async()=>{
