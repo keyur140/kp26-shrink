@@ -26,9 +26,94 @@ from pathlib import Path
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tiff"}
 AUDIO_EXT = {".wav", ".flac", ".mp3", ".opus", ".ogg", ".m4a", ".aac"}
 VIDEO_EXT = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
-VERSION = "0.5.0-intelligent"  # multi-objective optimiser, hardware profiles
+VERSION = "0.5.1-intelligent"  # multi-objective optimiser, hardware profiles
 SEGMENT_TOLERANCE_DB = 6.0  # worst segment may sit this far below the floor
 MAX_AV_DRIFT_MS = 150.0
+MAX_UNPACKED_BYTES = 4 * 1024**3  # same ceiling as the hostile-archive checks
+IMAGE_FORMATS = ("WEBP", "PNG", "JPEG")           # what image payloads may be
+AUDIO_DEMUXERS = {"flac": "flac", "opus": "ogg", "ogg": "ogg", "mp3": "mp3",
+                  "wav": "wav"}                   # payload type -> ffmpeg demuxer
+
+# ---------------- names that come from a container are untrusted ----------------
+_SAFE_EXT = re.compile(r"[A-Za-z0-9]{1,16}\Z")
+
+def safe_file_name(name, what="name"):
+    """Return `name` unchanged if it is ONE plain file name, else raise
+    ValueError. A manifest or a recipe is data written by someone else, so
+    a name inside it may never choose a folder: no separator, no drive, no
+    '.' or '..', no control character.
+    The rule is written out here exactly as docs/CONTAINER_SPEC.md states it
+    ("Names inside a container"). It does not ask pathlib what a name means,
+    because pathlib's answer differs between Python versions (a drive prefix
+    such as '1:' is one from Python 3.12 on and was not one before)."""
+    if not isinstance(name, str) or not name or len(name) > 255:
+        raise ValueError(f"{what} must be a plain file name of 1-255 characters")
+    if (name in (".", "..") or "/" in name or "\\" in name
+            or name[1:2] == ":"         # a drive, such as C:evil.txt
+            or any(ord(c) < 32 or ord(c) == 127 for c in name)):
+        raise ValueError(f"{what} is not a plain file name: {name!r}")
+    return name
+
+def check_manifest_names(m):
+    """Refuse a manifest whose names could steer a write. Every item needs a
+    plain original_name and a short letters-and-digits payload_ext."""
+    if not isinstance(m, dict):
+        raise ValueError("manifest is not a JSON object")
+    bundle = m.get("format") in ("kp26shrink-bundle/1", "kp26shrink-bundle/2")
+    items = m.get("items") if bundle else [m]
+    if not isinstance(items, list):
+        raise ValueError("bundle manifest has no item list")
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("manifest item is not a JSON object")
+        safe_file_name(item.get("original_name"), "original_name")
+        ext = item.get("payload_ext")
+        if not isinstance(ext, str) or not _SAFE_EXT.match(ext):
+            raise ValueError(f"payload_ext must be 1-16 letters or digits: {ext!r}")
+        if "generated_filename" in item:
+            safe_file_name(item["generated_filename"], "generated_filename")
+    return items
+
+def packable_name(path):
+    """Refuse, before any work is done, a file whose name the container
+    rules do not allow: packing it would make a container that every tool
+    then refuses to open."""
+    try:
+        return safe_file_name(Path(path).name, "file name")
+    except ValueError as e:
+        sys.exit(f"PACK REFUSED: {e}. Rename the file, then pack it again.")
+
+def shown(value):
+    """Text from a manifest is data. In a one-line report, anything but a
+    short plain word is quoted, so it cannot pose as part of the report or
+    carry terminal control codes."""
+    text = str(value)
+    return text if re.fullmatch(r"[A-Za-z0-9._/+-]{1,64}", text) else repr(value)
+
+# Strategies that store the original file itself, byte for byte.
+BYTE_STRATEGIES = ("stored-raw", "zstd-19", "xz-9", "lzma-9", "bz2-9",
+                   "brotli-11")
+
+def is_byte_strategy(strategy):
+    """True when the payload is the original file, stored or losslessly
+    compressed as bytes (whatever its kind). The app writes 'gzip (browser)',
+    this tool 'gzip-9': both are plain gzip."""
+    return isinstance(strategy, str) and (
+        strategy in BYTE_STRATEGIES or strategy.startswith("gzip"))
+
+def default_out_name(m):
+    """File name used when the caller gives none: '<stem>_back<type>'. It is
+    built from the checked, plain original_name, so the output always lands
+    in the folder the caller chose and never replaces a file that does not
+    end in '_back'."""
+    name = Path(safe_file_name(m["original_name"], "original_name"))
+    kind = m.get("kind")
+    if is_byte_strategy(m.get("strategy")):
+        ext = name.suffix               # the original file itself comes back
+    else:
+        ext = (".png" if kind == "image" else ".wav" if kind == "audio"
+               else f".{m['payload_ext']}" if kind == "video" else name.suffix)
+    return name.stem + "_back" + ext
 
 def canonical_json(obj):
     """Canonical manifest bytes: same content -> same bytes -> same hash."""
@@ -52,6 +137,7 @@ def write_container(out_path, manifest, payloads):
     """v2 container: canonical manifest.json + payloads + integrity.json
     holding the manifest hash and a Merkle root over every entry."""
     manifest = dict(manifest)
+    check_manifest_names(manifest)      # never write what unpack would refuse
     manifest["tool_version"] = VERSION
     mbytes = canonical_json(manifest)
     hashes = {"manifest.json": sha_bytes(mbytes)}
@@ -94,6 +180,7 @@ def verify_container(container):
             raise ValueError("decompression ratio exceeds 10000x (possible bomb)")
         mbytes = z.read("manifest.json")
         m = json.loads(mbytes)
+        check_manifest_names(m)
         report = {"format": m.get("format"), "entries": names,
                   "integrity_file": "integrity.json" in names, "ok": False}
         if report["integrity_file"]:
@@ -118,6 +205,16 @@ def verify_container(container):
                 payload = zz.read(payload_name)
             if sha_bytes(payload) != item["payload_sha256"]:
                 raise ValueError(f"payload seal broken for {payload_name}")
+            if item.get("kind") == "recipe":
+                # A recipe names the file it regenerates: that name is data too.
+                try:
+                    recipe = json.loads(payload)
+                except ValueError:
+                    raise ValueError("recipe payload is not JSON")
+                if not isinstance(recipe, dict):
+                    raise ValueError("recipe payload is not a JSON object")
+                if "filename" in recipe:
+                    safe_file_name(recipe["filename"], "recipe filename")
         report["ok"] = True
         return report
 
@@ -347,7 +444,12 @@ def content_analysis(path, kind):
 # ---------------- regenerative mode: recipe + seed -> exact output ----------------
 def generate_from_recipe(recipe):
     """Deterministic generators only. Returns (filename, bytes).
-    The recipe is the storage; regeneration must hash-match or refuse."""
+    The recipe is the storage; regeneration must hash-match or refuse.
+    The file name a recipe carries is checked to be one plain file name."""
+    if not isinstance(recipe, dict):
+        raise ValueError("recipe must be a JSON object")
+    if "filename" in recipe:
+        safe_file_name(recipe["filename"], "recipe filename")
     kind = recipe["generator"]
     # Hostile-recipe resource caps: a recipe must never allocate unboundedly.
     for field, cap in (("repeats", 1_000_000), ("count", 5_000_000),
@@ -395,7 +497,7 @@ def generate_from_recipe(recipe):
     raise ValueError(f"unknown generator: {kind}")
 
 def pack_recipe(src, out_path):
-    src = Path(src)
+    src = Path(src); packable_name(src)
     recipe = json.loads(src.read_text())
     filename, generated = generate_from_recipe(recipe)
     payload = canonical_json(recipe)
@@ -627,24 +729,58 @@ def file_candidates(src, mode, tmp):
                     canonical_sha=sha_bytes(data)))
     return out
 
-def decompress_file(strategy, payload):
-    import bz2, gzip, lzma
+def _within(data, limit, finished=True):
+    if len(data) > limit:
+        raise ValueError("payload expands beyond the size its manifest "
+                         "declares (possible decompression bomb)")
+    if not finished:
+        raise ValueError("compressed payload is cut short")
+    return data
+
+def _run_capped(cmd, payload, limit):
+    """Run an external decompressor and read at most limit+1 bytes from it."""
+    with tempfile.TemporaryFile() as src:
+        src.write(payload); src.seek(0)
+        proc = subprocess.Popen(cmd, stdin=src, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL)
+        try:
+            data = proc.stdout.read(limit + 1)
+            if len(data) > limit:
+                proc.kill()
+        finally:
+            proc.stdout.close()
+            status = proc.wait()
+    _within(data, limit)
+    if status != 0:
+        raise ValueError(f"{cmd[0]} could not decompress the payload")
+    return data
+
+def decompress_file(strategy, payload, limit=MAX_UNPACKED_BYTES):
+    """Undo a lossless file strategy. `limit` is the largest output allowed;
+    unpack passes the size the manifest declares. A payload that grows past
+    it is stopped while it expands, so a small hostile payload cannot fill
+    memory or disk."""
+    import bz2, lzma, zlib
     if strategy == "zstd-19":
-        return subprocess.run(["zstd", "-d", "-q", "-c"], input=payload,
-                              capture_output=True, check=True).stdout
+        return _run_capped(["zstd", "-d", "-q", "-c"], payload, limit)
     if strategy == "xz-9":
-        return subprocess.run(["xz", "-d", "-c"], input=payload,
-                              capture_output=True, check=True).stdout
-    if strategy == "lzma-9":
-        return lzma.decompress(payload)
-    if strategy == "bz2-9":
-        return bz2.decompress(payload)
-    if strategy == "gzip-9":
-        return gzip.decompress(payload)
+        return _run_capped(["xz", "-d", "-c"], payload, limit)
+    gzip_like = isinstance(strategy, str) and strategy.startswith("gzip")
+    if strategy in ("lzma-9", "bz2-9") or gzip_like:
+        d = (lzma.LZMADecompressor() if strategy == "lzma-9" else
+             bz2.BZ2Decompressor() if strategy == "bz2-9" else
+             zlib.decompressobj(31))            # 31 = gzip wrapper
+        data = d.decompress(payload, limit + 1)
+        return _within(data, limit, d.eof)
     if strategy == "brotli-11":
         import brotli
-        return brotli.decompress(payload)
-    return payload
+        d = brotli.Decompressor()
+        try:
+            data = d.process(payload, output_buffer_limit=limit + 1)
+        except TypeError:                       # brotli before 1.2: no limit
+            data = d.process(payload)
+        return _within(data, limit, d.is_finished())
+    return _within(payload, limit)
 
 FLOORS = {"exact": None, "small": 30.0, "tiny": 24.0}  # dB quality floor for lossy
 
@@ -756,6 +892,8 @@ def pack_bundle(sources, mode, out_path, profile='smallest'):
         s = Path(s)
         files += sorted(p for p in s.rglob("*") if p.is_file()) if s.is_dir() else [s]
     items, payloads = [], {}
+    for f in files:
+        packable_name(f)
     for i, f in enumerate(files):
         kind, cands = evaluate(f, mode)
         best = select_best(cands, profile)
@@ -784,7 +922,8 @@ def pack_bundle(sources, mode, out_path, profile='smallest'):
     return write_container(out_path, manifest, payloads)
 
 def pack(src, mode, out_path, profile='smallest', max_seconds=None, min_quality=None):
-    src = Path(src); kind, cands = evaluate(src, mode)
+    src = Path(src); packable_name(src)
+    kind, cands = evaluate(src, mode)
     best = select_best(cands, profile, max_seconds, min_quality)
     if best is None:
         sys.exit(f"No strategy passed the {mode} gate for {src.name}; nothing stored.")
@@ -811,32 +950,47 @@ def pack(src, mode, out_path, profile='smallest', max_seconds=None, min_quality=
 def unpack_bundle(container, out_dir):
     out_dir = Path(out_dir or (Path(container).stem + "_back"))
     out_dir.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(container) as z:
+    with zipfile.ZipFile(container) as z, tempfile.TemporaryDirectory() as td:
         m = json.loads(z.read("manifest.json"))
-        results = []
-        for item in m["items"]:
-            payload = z.read(item["payload"])
+        results, taken = [], set()
+        for n, item in enumerate(m["items"]):
+            payload = z.read(item.get("payload") or
+                             f"payload.{item['payload_ext']}")
             if sha_bytes(payload) != item["payload_sha256"]:
-                sys.exit(f"SEAL BROKEN for {item['original_name']}. Refusing.")
+                sys.exit(f"SEAL BROKEN for {item['original_name']!r}. Refusing.")
             single = {"format": "kp26shrink/2", **item,
                           "payload": f"payload.{item['payload_ext']}"}
-            tmp_c = out_dir / f".tmp_{item['original_name']}.kp26"
+            # The temporary container is numbered: it never takes a name
+            # from the manifest, and it lives outside the output folder.
+            tmp_c = Path(td) / f"item_{n}.kp26"
             with zipfile.ZipFile(tmp_c, "w", zipfile.ZIP_STORED) as zz:
                 zz.writestr("manifest.json", json.dumps(single))
                 zz.writestr(f"payload.{item['payload_ext']}", payload)
-            _, out, exact_now = unpack(tmp_c, out_dir / (
-                Path(item["original_name"]).stem + "_back" +
-                (".png" if item["kind"] == "image" else ".wav" if item["kind"] == "audio"
-                 else f".{item['payload_ext']}" if item["kind"] == "video"
-                 else Path(item["original_name"]).suffix)))
-            tmp_c.unlink()
+            _, out, exact_now = unpack(tmp_c, out_dir / default_out_name(item),
+                                       derived=True, taken=taken)
             results.append((item, out, exact_now))
     return m, out_dir, results
 
-def unpack(container, out_path):
+def _free_name(path, taken):
+    """Inside one bundle, two items may share a name: number the later ones
+    ('x_back.txt', 'x_back_2.txt') so that none silently replaces another."""
+    if taken is None:
+        return path
+    candidate, k = path, 1
+    while str(candidate) in taken:
+        k += 1
+        candidate = path.with_name(f"{path.stem}_{k}{path.suffix}")
+    taken.add(str(candidate))
+    return candidate
+
+def unpack(container, out_path, derived=False, taken=None):
+    """Drive a container back to a file. `out_path` given by the caller is
+    used exactly as given. With no `out_path` the name is derived as
+    '<stem>_back<type>' in the current folder; `derived=True` says the
+    caller derived it the same way (bundles do)."""
     try:
         verify_container(container)
-    except ValueError as e:
+    except (ValueError, KeyError, TypeError, zipfile.BadZipFile) as e:
         sys.exit(f"SEAL BROKEN: {e}. Refusing.")
     with zipfile.ZipFile(container) as z:
         m = json.loads(z.read("manifest.json"))
@@ -845,36 +999,86 @@ def unpack(container, out_path):
         payload = z.read(f"payload.{m['payload_ext']}")
     if sha_bytes(payload) != m["payload_sha256"]:
         sys.exit("SEAL BROKEN: payload hash does not match manifest. Refusing.")
-    out_path = Path(out_path) if out_path else Path(
-        Path(m["original_name"]).stem + "_back" +
-        (".png" if m["kind"] == "image" else ".wav" if m["kind"] == "audio"
-         else f".{m['payload_ext']}" if m["kind"] == "video" else Path(m["original_name"]).suffix))
+    kind, strategy = m.get("kind"), m.get("strategy")
+    as_bytes = kind != "recipe" and (is_byte_strategy(strategy) or
+                                     kind not in ("image", "audio", "video"))
+    if (kind == "recipe" or as_bytes) and not isinstance(m.get("original_sha256"), str):
+        sys.exit("MANIFEST REFUSED: original_sha256 is missing.")
+    claims_exact = m.get("exact_reconstruction") is True
+    if not out_path:
+        out_path, derived = default_out_name(m), True
+    out_path = Path(out_path)
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td); p = tmp / f"payload.{m['payload_ext']}"; p.write_bytes(payload)
-        if m["kind"] == "recipe":
-            recipe = json.loads(payload)
-            filename, generated = generate_from_recipe(recipe)
+        if kind == "recipe":
+            try:
+                filename, generated = generate_from_recipe(json.loads(payload))
+            except (ValueError, KeyError, TypeError) as e:
+                sys.exit(f"RECIPE REFUSED: {e}.")
             if sha_bytes(generated) != m["original_sha256"]:
                 sys.exit("REGENERATION MISMATCH: output hash differs. Refusing.")
-            out_path = Path(filename) if str(out_path).endswith("_back.json") \
-                else Path(out_path)
+            if derived:
+                # A derived name ends in the recipe file's own type (.json).
+                # Give the output its real type instead. Only the stem and
+                # the suffix of the checked, plain recipe file name are used,
+                # and the folder stays the one that was already chosen.
+                gen = Path(filename)
+                out_path = out_path.parent / (gen.stem + "_back" + gen.suffix)
+            out_path = _free_name(out_path, taken)
             out_path.write_bytes(generated)
             return m, out_path, True
-        elif m["kind"] == "image":
-            from PIL import Image
-            im = Image.open(p).convert("RGB"); im.save(out_path)
-            import numpy as np
-            exact_now = sha_bytes(np.asarray(im).tobytes()) == m["canonical_sha256"]
-        elif m["kind"] == "audio":
-            run(["ffmpeg", "-y", "-i", str(p), "-ac", "1", str(out_path)])
-            with wave.open(str(out_path)) as w:
-                exact_now = sha_bytes(w.readframes(w.getnframes())) == m["canonical_sha256"]
-        elif m["kind"] == "video":
-            shutil.copy(p, out_path); exact_now = m["exact_reconstruction"]
-        else:
-            data = decompress_file(m["strategy"], payload)
-            out_path.write_bytes(data)
+        out_path = _free_name(out_path, taken)
+        # The file is rebuilt in the temporary folder, checked there, and
+        # only moved to its place when it keeps the manifest's promise.
+        made = tmp / ("made" + out_path.suffix)
+        if as_bytes:
+            # The payload is the original file itself, stored or losslessly
+            # compressed, whatever its kind (the app stores photos, audio and
+            # video this way in Exact mode).
+            declared = m.get("original_bytes")
+            if not isinstance(declared, int) or isinstance(declared, bool) \
+                    or not 0 <= declared <= MAX_UNPACKED_BYTES:
+                sys.exit("PAYLOAD REFUSED: original_bytes must be a size "
+                         f"from 0 to {MAX_UNPACKED_BYTES} bytes.")
+            try:
+                data = decompress_file(strategy, payload, declared)
+            except Exception as e:
+                sys.exit(f"PAYLOAD REFUSED: {e}.")
+            made.write_bytes(data)
             exact_now = sha_bytes(data) == m["original_sha256"]
+        elif kind == "image":
+            from PIL import Image
+            import numpy as np
+            try:
+                # Only the formats this tool and the app write: a payload
+                # cannot pick another decoder by its content.
+                im = Image.open(p, formats=IMAGE_FORMATS).convert("RGB")
+            except Exception as e:
+                sys.exit(f"PAYLOAD REFUSED: not a WebP, PNG or JPEG image ({e}).")
+            im.save(made)
+            exact_now = sha_bytes(np.asarray(im).tobytes()) == m.get("canonical_sha256")
+        elif kind == "audio":
+            demuxer = AUDIO_DEMUXERS.get(m["payload_ext"].lower())
+            if demuxer is None:
+                sys.exit("PAYLOAD REFUSED: unknown audio payload type "
+                         f"{m['payload_ext']!r}.")
+            try:
+                # The demuxer is fixed by the payload type, so a payload
+                # cannot pose as a playlist that pulls in other files.
+                run(["ffmpeg", "-y", "-f", demuxer, "-i", str(p), "-ac", "1", str(made)])
+            except subprocess.CalledProcessError:
+                sys.exit("PAYLOAD REFUSED: the audio payload could not be decoded.")
+            with wave.open(str(made)) as w:
+                exact_now = sha_bytes(w.readframes(w.getnframes())) == m.get("canonical_sha256")
+        else:
+            # Re-encoded video is handed back as stored. Whether it is exact
+            # was measured when it was packed; it cannot be measured again
+            # here without the original, so the declared value is reported.
+            shutil.copy(p, made); exact_now = claims_exact
+        if claims_exact and not exact_now:
+            sys.exit("RECONSTRUCTION MISMATCH: the manifest promises an exact "
+                     "copy, but the rebuilt data has a different hash. Refusing.")
+        shutil.move(str(made), str(out_path))
     return m, out_path, exact_now
 
 def show_table(src, kind, cands):
@@ -944,13 +1148,14 @@ def main():
         if res[0].get("format") in ("kp26shrink-bundle/1", "kp26shrink-bundle/2"):
             m, out_dir, results = res
             for item, out, exact_now in results:
-                print(f"  {item['original_name']} -> {out} "
-                      f"(seal OK, exact: {exact_now}, strategy {item['strategy']})")
+                print(f"  {shown(item['original_name'])} -> {out} "
+                      f"(seal OK, exact: {exact_now}, "
+                      f"strategy {shown(item.get('strategy'))})")
             print(f"unpacked bundle -> {out_dir}/")
         else:
             m, out, exact_now = res
             print(f"unpacked -> {out}  (seal OK, exact reconstruction: {exact_now}, "
-                  f"strategy was {m['strategy']})")
+                  f"strategy was {shown(m.get('strategy'))})")
     elif a.cmd == "inspect":
         print(json.dumps(inspect_container(a.file), indent=2))
     elif a.cmd == "keygen":
@@ -963,14 +1168,19 @@ def main():
     elif a.cmd == "verify":
         try:
             report = verify_container(a.file)
-        except (ValueError, KeyError, zipfile.BadZipFile) as e:
+        except (ValueError, KeyError, TypeError, AttributeError,
+                zipfile.BadZipFile) as e:
             sys.exit(f"VERIFY FAILED: {e}")
-        print(f"verify OK: {a.file} format={report['format']} "
+        print(f"verify OK: {a.file} format={shown(report['format'])} "
               f"integrity_file={report['integrity_file']} "
               f"merkle_root={report.get('merkle_root', 'n/a (v1 container)')}")
     elif a.cmd == "info":
         with zipfile.ZipFile(a.file) as z:
-            print(z.read("manifest.json").decode())
+            raw = z.read("manifest.json")
+        try:    # printed as JSON text again, so control codes arrive escaped
+            print(json.dumps(json.loads(raw), indent=2))
+        except ValueError:
+            sys.exit("INFO FAILED: manifest.json is not valid JSON.")
 
 if __name__ == "__main__":
     main()

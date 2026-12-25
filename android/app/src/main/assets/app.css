@@ -1,0 +1,163 @@
+/* KP26 Shrink OS: verifiable adaptive storage & reconstruction engine of KP26 Research Lab
+   Author: KEYUR SHAILESHKUMAR PATEL
+   ORCID: https://orcid.org/0009-0008-5261-043X
+   Conducted independently; not an official Brunel University London project.
+   SPDX-License-Identifier: AGPL-3.0-only */
+:root{--bg:#0b1026;--panel:#131a38;--panel2:#1a2348;--text:#eef3ff;--muted:#9fb8d8;
+--gold:#f6c453;--teal:#2dd4bf;--bad:#fb7185;--ok:#34d399;--radius:18px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);
+font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{background:radial-gradient(900px 500px at 85% -10%,#0e5f5644,transparent),
+radial-gradient(700px 500px at -10% 110%,#f6c45322,transparent),var(--bg);min-height:100vh}
+header{position:sticky;top:0;z-index:5;backdrop-filter:blur(14px);
+background:#0b1026cc;padding:14px 18px;border-bottom:1px solid #ffffff14}
+h1{margin:0;font-size:26px;letter-spacing:.2px}h1 .gold{color:var(--gold)}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.stat{background:var(--panel);border:1px solid #ffffff14;border-radius:14px;
+padding:8px 14px;font-size:13px}.stat b{font-size:17px;display:block}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;padding:16px 18px 4px}
+button,.btn{background:linear-gradient(135deg,var(--gold),#e8a33d);color:#14213d;
+border:0;border-radius:999px;padding:12px 20px;font-weight:800;font-size:15px;cursor:pointer}
+button.secondary{background:var(--panel2);color:var(--text);border:1px solid #ffffff22}
+button:active{transform:scale(.98)}
+input[type=search]{flex:1;min-width:160px;background:var(--panel);color:var(--text);
+border:1px solid #ffffff22;border-radius:999px;padding:12px 18px;font-size:15px}
+.filters{display:flex;gap:8px;padding:12px 18px;flex-wrap:wrap}
+.chip{background:var(--panel);border:1px solid #ffffff22;color:var(--muted);
+border-radius:999px;padding:7px 14px;cursor:pointer;font-size:13px;font-weight:700}
+.chip.on{background:var(--teal);color:#07332e;border-color:transparent}
+main{padding:6px 18px 90px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid #ffffff14;border-radius:var(--radius);
+overflow:hidden;cursor:pointer}
+.card .thumb{height:118px;background:var(--panel2);display:flex;align-items:center;
+justify-content:center;font-size:44px;overflow:hidden}
+.card .thumb img,.card .thumb video{width:100%;height:100%;object-fit:cover}
+.card .meta{padding:10px 12px}.card .name{font-weight:700;font-size:14px;
+white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .small{color:var(--muted);font-size:12px;margin-top:3px;line-height:1.5}
+.badge{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;
+font-weight:800;background:#2dd4bf22;color:var(--teal)}
+.badge.gold{background:#f6c45322;color:var(--gold)}
+.empty{text-align:center;color:var(--muted);padding:60px 20px;line-height:1.7}
+.drop{border:2px dashed #ffffff33;border-radius:var(--radius);margin:14px 18px 0;
+padding:22px;text-align:center;color:var(--muted)}
+.drop.over{border-color:var(--teal);color:var(--teal)}
+#detail{position:fixed;inset:0;background:#05081add;z-index:10;display:none;
+overflow:auto;padding:18px}
+#detail.open{display:block}
+.sheet{max-width:860px;margin:0 auto;background:var(--panel);border-radius:22px;
+border:1px solid #ffffff1c;padding:20px}
+.sheet img,.sheet video{width:100%;max-height:55vh;object-fit:contain;
+background:#000;border-radius:14px}
+.sheet audio{width:100%}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:14px}
+td{padding:7px 6px;border-bottom:1px solid #ffffff10;vertical-align:top}
+td:first-child{color:var(--muted);width:42%}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.ok{color:var(--ok);font-weight:800}.bad{color:var(--bad);font-weight:800}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:0 18px 30px;line-height:1.7}
+
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);
+background:#0f2b26;color:#2ee6a8;border:1px solid #2ee6a8;border-radius:999px;
+padding:10px 18px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:60;
+max-width:92vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+#progress{position:fixed;left:16px;right:16px;bottom:24px;background:#101a33;
+border:1px solid #2a3a63;border-radius:16px;padding:12px 16px;display:none;z-index:60}
+#progressBar{height:8px;border-radius:99px;background:linear-gradient(90deg,#f5b942,#2ee6a8);
+width:0%;transition:width .2s}
+#progressText{display:block;margin-top:8px;color:#cfe0ff;font-size:13px}
+button:active{transform:scale(.97)}
+.card{transition:transform .15s,border-color .15s}
+.card:active{transform:scale(.98);border-color:#f5b942}
+
+.modeRow{display:flex;gap:8px;margin:10px 0}
+.modeBtn{flex:1;padding:12px;border-radius:14px;border:1px solid #2a3a63;
+background:#101a33;color:#cfe0ff;font-weight:700}
+.modeBtn.active{background:linear-gradient(135deg,#f5b942,#ff8a3d);color:#141414;border:none}
+
+.caps{margin:12px 0;background:#101a33;border:1px solid #2a3a63;
+border-radius:16px;padding:12px 16px;color:#cfe0ff}
+.caps summary{font-weight:800;color:#f5b942;cursor:pointer}
+.caps li{margin:6px 0}
+select{background:var(--panel);color:var(--text);border:1px solid #ffffff22;border-radius:999px;padding:11px 14px;font-weight:700}
+.card.sel{outline:3px solid var(--gold)} .selbox{position:absolute;top:8px;left:8px;width:22px;height:22px;accent-color:#f6c453}
+.card{position:relative} @keyframes pop{from{transform:scale(.92);opacity:.4}to{transform:scale(1);opacity:1}} .stat b{animation:pop .35s}
+.hint{margin:10px 18px 0;background:#f6c45318;border:1px solid #f6c45355;border-radius:14px;padding:10px 14px;color:#ffe1a0;font-size:13px}
+
+
+/* --- v1.1.0 compatibility / responsive (same version) --- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{overflow-x:hidden;max-width:100%}
+body{padding-bottom:env(safe-area-inset-bottom)}
+header{padding-top:calc(14px + env(safe-area-inset-top));padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+main,.toolbar,.filters{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+.drop{margin-left:max(18px,env(safe-area-inset-left));margin-right:max(18px,env(safe-area-inset-right))}
+button,.btn,.chip,select,input[type=search]{min-height:44px}
+.chip{padding:10px 16px}
+.modeRow{flex-wrap:wrap;width:100%}
+.modeBtn{min-width:0;flex:1 1 100px}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr))}
+.card .name{overflow-wrap:anywhere}
+#diagnostics{overflow-wrap:anywhere;word-break:break-word;max-width:100%}
+.caps{overflow-wrap:anywhere}
+.caps ul{padding-left:20px}
+table{table-layout:fixed}td{overflow-wrap:anywhere;word-break:break-word}
+.sheet{max-height:calc(100dvh - 36px);overflow:auto;-webkit-overflow-scrolling:touch}
+#detail{padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+#errBox{overflow:auto}
+#progress{left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto;box-shadow:0 12px 40px #000a}
+body.progress-on main{padding-bottom:190px}
+#toast{bottom:calc(96px + env(safe-area-inset-bottom));overflow-wrap:anywhere}
+img,video{max-width:100%}
+@media (max-width:420px){h1{font-size:22px}.sub{font-size:12px}.grid{grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:10px}.card .thumb{height:96px}.stat{flex:1 1 30%;padding:8px 10px}.toolbar button{flex:1 1 auto}input[type=search]{flex-basis:100%}}
+@media (min-width:700px){main,.toolbar,.filters,.drop,.hint{max-width:1100px;margin-left:auto;margin-right:auto}header .stats{max-width:1100px}.grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}
+@media (min-width:1200px){main,.toolbar,.filters,.drop,.hint{max-width:1280px}.grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
+@media (orientation:landscape) and (max-height:500px){header{position:static}.sheet img,.sheet video{max-height:70vh}.card .thumb{height:84px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media (prefers-contrast:more){:root{--muted:#c7dcff}.card,.stat,.caps{border-color:#ffffff55}}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+
+/* --- 1.1.1: these styles used to sit in style="" attributes. The page's
+   content security policy allows no inline style, so they live here. --- */
+.logo{vertical-align:-8px;border-radius:10px}
+.toolbar.tight{padding-top:0}
+#bulkBar{display:none;gap:8px;flex-wrap:wrap}
+button.small{padding:6px 14px}
+#errBox{display:none;position:fixed;inset:0;background:#05081add;z-index:80;padding:24px}
+#errText{white-space:pre-wrap;line-height:1.6}
+.caps.about{text-align:left;max-width:640px;margin:14px auto}
+#diagnostics{font-family:monospace;font-size:12px;white-space:pre-wrap}
+.row.head{margin:0 0 14px;justify-content:space-between}
+.sheet .title{font-size:19px;overflow-wrap:anywhere}
+td.hash{word-break:break-all;font-size:12px}
+
+/* --- 1.1.1: filter chips are real buttons (keyboard), same look; a card
+   can be reached with the keyboard; a refused item is marked --- */
+.chip{font-family:inherit}
+.card.refused{border-color:#fb718588}
+
+/* --- 1.1.1: messages. A rule that kept every message hidden is gone. A
+   message uses the width of the screen instead of half of it, so it stays a
+   few lines at most --- */
+#toast{width:max-content;max-width:min(92vw,480px);border-radius:18px}
+[hidden]{display:none!important}
+
+/* --- 1.1.1: update bar and About links --- */
+.updateBar{margin:10px 18px 0;background:#2dd4bf18;border:1px solid #2dd4bf66;border-radius:14px;
+padding:10px 14px;color:#c9fff5;font-size:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.updateBar span{flex:1 1 220px;overflow-wrap:anywhere}
+.caps a{color:var(--teal)}
+
+/* --- 1.1.1: wide screens. The drop box, the hint and the update bar keep a
+   side margin, and the header lines up with the content below it. --- */
+@media (min-width:700px){
+  .drop,.hint,.updateBar{max-width:min(1064px,calc(100% - 36px));margin-left:auto;margin-right:auto}
+  header{padding-left:max(18px,calc((100% - 1100px)/2 + 18px));padding-right:max(18px,calc((100% - 1100px)/2 + 18px))}
+}
+@media (min-width:1200px){
+  .drop,.hint,.updateBar{max-width:min(1244px,calc(100% - 36px))}
+  header{padding-left:max(18px,calc((100% - 1280px)/2 + 18px));padding-right:max(18px,calc((100% - 1280px)/2 + 18px))}
+}

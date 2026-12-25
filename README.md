@@ -4,11 +4,11 @@
 
 Author: Keyur Shaileshkumar Patel · ORCID [0009-0008-5261-043X](https://orcid.org/0009-0008-5261-043X) · GitHub [@keyur140](https://github.com/keyur140)
 
-Status: research prototype — engine v0.5.0-intelligent + kp26store, **KP26 Shrink OS app v1.1.0** (2026-12-24). **OSF registration approved 2026-12-24:** [https://osf.io/sbda3/overview](https://osf.io/sbda3/overview) — DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3). **Release v1.1.0 published** and archived on Zenodo: [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) (record [https://zenodo.org/records/25616748](https://zenodo.org/records/25616748); concept DOI [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747) for all versions).
+Status: research prototype — engine v0.5.1-intelligent + kp26store, **KP26 Shrink OS app v1.1.1** on `main` and on the website (2026-12-25, safety fixes: see [CHANGELOG.md](CHANGELOG.md)). The archived release is still **v1.1.0** (2026-12-24); its APK and its Zenodo copy do not have these fixes yet. **OSF registration approved 2026-12-24:** [https://osf.io/sbda3/overview](https://osf.io/sbda3/overview) — DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3). **Release v1.1.0 published** and archived on Zenodo: [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) (record [https://zenodo.org/records/25616748](https://zenodo.org/records/25616748); concept DOI [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747) for all versions).
 
 ![KP26 Shrink banner](assets/banner.svg)
 
-![Python](https://img.shields.io/badge/python-3.12-blue) ![Tests](https://img.shields.io/badge/tests-44%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-research%20prototype-orange) ![Licence](https://img.shields.io/badge/licence-AGPL--3.0--only-blue) ![App](https://img.shields.io/badge/app-v1.1.0-purple) [![OSF DOI](https://img.shields.io/badge/OSF%20DOI-10.17605%2FOSF.IO%2FSBDA3-teal)](https://doi.org/10.17605/OSF.IO/SBDA3) [![Zenodo DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25616748.svg)](https://doi.org/10.5281/zenodo.25616748)
+![Python](https://img.shields.io/badge/python-3.10%20to%203.14-blue) ![Tests](https://img.shields.io/badge/tests-94%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-research%20prototype-orange) ![Licence](https://img.shields.io/badge/licence-AGPL--3.0--only-blue) ![App](https://img.shields.io/badge/app-v1.1.1-purple) [![OSF DOI](https://img.shields.io/badge/OSF%20DOI-10.17605%2FOSF.IO%2FSBDA3-teal)](https://doi.org/10.17605/OSF.IO/SBDA3) [![Zenodo DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25616748.svg)](https://doi.org/10.5281/zenodo.25616748)
 
 ## At a glance
 
@@ -21,13 +21,13 @@ Status: research prototype — engine v0.5.0-intelligent + kp26store, **KP26 Shr
 | **Gates** | average + worst-segment quality, A/V drift, resolution, hash |
 | **Container** | canonical manifest + payloads + integrity.json (Merkle root) |
 | **Guarantee** | payload never grows; failures recorded, never hidden |
-| **Tests** | 44 passing, incl. corruption, hostile archives, signatures, chunk store, duplicate-chunk parity repair, app full-Merkle verify + gzip restore (Node) |
+| **Tests** | 94 passing, incl. corruption, hostile archives, hostile names and sizes inside correctly sealed containers, signatures, chunk store, duplicate-chunk parity repair, and the app's own code and service worker run under Node (manifest rules, containers crossing between app and engine, update list) |
 | **Trust** | independent verifier (`kp26verify.py`, no shared code) + Ed25519 signing |
 | **Store** | `kp26store.py`: content-defined chunking, dedup, incremental, parity repair, digital twin |
 | **Results** | [docs/RESULTS_2026-12-24.md](docs/RESULTS_2026-12-24.md) · [Report PDF](docs/KP26_Shrink_Report_2026-12-24.pdf) |
 | **OSF registration** | [https://osf.io/sbda3/overview](https://osf.io/sbda3/overview) — approved 2026-12-24, **DOI [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3)** · pack: [docs/OSF_REGISTRATION_PACK.md](docs/OSF_REGISTRATION_PACK.md) · [PDF](docs/OSF_Registration_KP26_Shrink.pdf) (both PDFs uploaded to OSF Storage) |
 | **Zenodo archive** | v1.1.0 [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) · concept [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747) · [record](https://zenodo.org/records/25616748) |
-| **App** | **KP26 Shrink OS** (`app/`, hosted copy in `docs/` for GitHub Pages): installable PWA library — add photos/videos/files, sealed on-device, browse/search/preview, open any .kp26 with seal verification |
+| **App** | **KP26 Shrink OS** (`app/`, hosted copy in `docs/` for GitHub Pages): installable PWA library — add photos/videos/files, sealed on-device, browse/search/preview, open single-file .kp26 containers (also ones made by the Python engine) with seal verification; you decide when it updates |
 | **Wiki** | [docs/wiki](docs/wiki/Home.md) — contracts, format, app, benchmarks, security, roadmap |
 
 ![Architecture](assets/architecture.svg)
@@ -95,7 +95,7 @@ python3 kp26shrink.py pack   folder/                   # one sealed bundle
 python3 kp26shrink.py verify archive.kp26              # integrity + Merkle + seals
 python3 kp26shrink.py unpack archive.kp26              # drives it back, verifies first
 python3 kp26shrink.py info   archive.kp26              # the sealed manifest
-python3 -m unittest discover -s tests -v                 # 44 tests
+python3 -m unittest discover -s tests -v                 # 94 tests
 python3 benchmark.py                                   # corpus v1 + RESULTS.md
 ```
 
@@ -174,6 +174,15 @@ PDFs): https://github.com/keyur140/kp26-shrink/releases/tag/v1.1.0 —
 archived on Zenodo as [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) (concept DOI
 [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747)). OSF registration is approved
 (DOI [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3), above).
+
+**Since v1.1.0, on `main` and not yet a release:** app 1.1.1 and engine
+0.5.1 close two faults found on 2026-12-25. In the app, text inside a
+`.kp26` file could become part of the page; in the Python tool, a name
+inside a `.kp26` file could choose where the unpacked file was written.
+Both needed a `.kp26` file made by someone hostile. The hosted app
+already has the fix. The v1.1.0 APK and the v1.1.0 Python files do not:
+until a new release is made, use them only with `.kp26` files you made
+yourself, or take the Python files from `main`. Details: [CHANGELOG.md](CHANGELOG.md).
 
 | Platform | Get it |
 |---|---|

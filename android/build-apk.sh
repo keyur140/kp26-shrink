@@ -7,14 +7,22 @@ cd "$(dirname "$0")"
 SDK="${ANDROID_SDK:-$HOME/android-sdk}"
 BT="$SDK/build-tools/34.0.0"
 JAR="$SDK/platforms/android-34/android.jar"
-cp ../app/index.html app/src/main/assets/index.html
+# The app's files are put into app/src/main/assets by tools/build_app.py, which
+# also writes the release list. Stop here if that copy is not the app as it is
+# in ../app, so an APK can never carry an older or half-copied app.
+python3 ../tools/build_app.py --check
+# The version shown on the phone is the app's own version, read from the app.
+VERSION_NAME="$(sed -n 's/^const APP_VERSION="\([0-9][0-9.]*\)";$/\1/p' ../app/app.js)"
+VERSION_CODE=14   # one higher for every APK that is given out
+[ -n "$VERSION_NAME" ] || { echo "ERROR: no APP_VERSION line in ../app/app.js" >&2; exit 1; }
+echo "Building KP26 Shrink OS $VERSION_NAME (version code $VERSION_CODE)"
 mkdir -p build/classes build/dex
 "$BT/aapt2" compile --dir app/src/main/res -o build/res.zip
 "$BT/aapt2" link -o build/base.apk -I "$JAR" \
   --manifest app/src/main/AndroidManifest.xml -A app/src/main/assets \
   -R build/res.zip --auto-add-overlay \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code 13 \
-  --version-name 1.1.0
+  --min-sdk-version 26 --target-sdk-version 34 --version-code "$VERSION_CODE" \
+  --version-name "$VERSION_NAME"
 javac -source 17 -target 17 -cp "$JAR" -d build/classes \
   app/src/main/java/lab/kp26/shrink/MainActivity.java \
   app/src/main/java/lab/kp26/shrink/VideoTranscoder.java

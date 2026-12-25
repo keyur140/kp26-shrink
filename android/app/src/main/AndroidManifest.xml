@@ -3,7 +3,9 @@
      ORCID 0009-0008-5261-043X. AGPL-3.0-only. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="lab.kp26.shrink">
-    <!-- No INTERNET permission: fully offline, on-device only. -->
+    <!-- No INTERNET permission: fully offline, on-device only.
+         allowBackup is off for the same reason: the library is not copied to
+         a cloud backup behind the person's back. -->
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <supports-screens android:smallScreens="true" android:normalScreens="true"
         android:largeScreens="true" android:xlargeScreens="true"
@@ -13,7 +15,8 @@
         android:icon="@drawable/ic_launcher"
         android:roundIcon="@drawable/ic_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar"
-        android:allowBackup="true" android:resizeableActivity="true"
+        android:allowBackup="false" android:fullBackupContent="false"
+        android:resizeableActivity="true"
         android:supportsRtl="true" android:hardwareAccelerated="true">
         <activity android:name=".MainActivity" android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|fontScale|uiMode"

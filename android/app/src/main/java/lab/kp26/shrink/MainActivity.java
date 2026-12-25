@@ -34,11 +34,18 @@ import java.io.ByteArrayOutputStream;
 import android.webkit.WebResourceRequest;
 import android.database.Cursor;
 import android.provider.OpenableColumns;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
     private static final int FILE_CHOOSER = 26;
+    /** The app is this one page, packed into the APK. */
+    private static final String APP_PAGE = "file:///android_asset/index.html";
+    /** A file handed over by another app is passed to the page in one piece. */
+    private static final long MAX_HANDOVER_BYTES = 64L * 1024 * 1024;
+    private boolean pageReady = false;
+    private Intent handledIntent;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -60,7 +67,6 @@ public class MainActivity extends Activity {
         s.setDisplayZoomControls(false);
         if (android.os.Build.VERSION.SDK_INT >= 26) s.setSafeBrowsingEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view,
@@ -78,10 +84,45 @@ public class MainActivity extends Activity {
         setContentView(webView);
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
+                pageReady = true;
                 handleIntent(getIntent());
             }
+            /** Only the app's own page is ever shown here. Any other address
+             *  (a link in About, for one) is handed to the phone's browser, so
+             *  no other page can reach the bridge to this app. */
+            @Override public boolean shouldOverrideUrlLoading(WebView view,
+                    WebResourceRequest request) {
+                Uri target = request.getUrl();
+                if (isAppPage(target)) return false;
+                openOutside(target);
+                return true;
+            }
         });
-        webView.loadUrl("file:///android_asset/index.html");
+        webView.loadUrl(APP_PAGE);
+    }
+
+    static boolean isAppPage(Uri uri) {
+        return uri != null && "file".equals(uri.getScheme())
+            && "/android_asset/index.html".equals(uri.getPath());
+    }
+
+    private void openOutside(Uri uri) {
+        String scheme = uri == null ? null : uri.getScheme();
+        if (!"https".equals(scheme) && !"http".equals(scheme)
+                && !"mailto".equals(scheme)) return;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (Exception e) {
+            Toast.makeText(this, "KP26: no app on this phone can open that link",
+                Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Text as a JavaScript string, quotes included. Nothing in it can end
+     *  the string early, whatever the text is. */
+    static String jsString(String text) {
+        return JSONObject.quote(text == null ? "" : text)
+            .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -89,28 +130,46 @@ public class MainActivity extends Activity {
     }
 
     private void handleIntent(Intent intent) {
-        if (intent == null) return;
+        // Each intent is handled once, and only when the page can take it.
+        if (intent == null || !pageReady || intent == handledIntent) return;
+        handledIntent = intent;
         Uri uri = null;
-        if (Intent.ACTION_VIEW.equals(intent.getAction())) uri = intent.getData();
-        else if (Intent.ACTION_SEND.equals(intent.getAction()))
-            uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        try {
+            if (Intent.ACTION_VIEW.equals(intent.getAction())) uri = intent.getData();
+            else if (Intent.ACTION_SEND.equals(intent.getAction())) {
+                // Any app can send an intent here; what it carries is checked, not trusted.
+                Object stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+                if (stream instanceof Uri) uri = (Uri) stream;
+            }
+        } catch (RuntimeException e) { return; }
         if (uri == null) return;
         final Uri fileUri = uri;
         new Thread(() -> {
             try (InputStream in = getContentResolver().openInputStream(fileUri)) {
                 ByteArrayOutputStream buf = new ByteArrayOutputStream();
-                byte[] chunk = new byte[65536]; int n;
-                while ((n = in.read(chunk)) > 0) buf.write(chunk, 0, n);
+                byte[] chunk = new byte[65536]; int n; long total = 0;
+                while ((n = in.read(chunk)) > 0) {
+                    total += n;
+                    if (total > MAX_HANDOVER_BYTES) {
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                            "KP26: that file is too large to hand over. Open it "
+                            + "from inside the app with Add to library or Open .kp26.",
+                            Toast.LENGTH_LONG).show());
+                        return;
+                    }
+                    buf.write(chunk, 0, n);
+                }
                 String b64 = Base64.encodeToString(buf.toByteArray(), Base64.NO_WRAP);
                 String name = "opened.kp26";
                 try (Cursor c = getContentResolver().query(fileUri,
                         new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
                     if (c != null && c.moveToFirst()) name = c.getString(0);
                 } catch (Exception ignored) {}
+                // b64 is letters, digits, + / = only; the name is any text at all.
                 final String js = "window.openKp26FromNative&&openKp26FromNative('"
-                    + b64 + "','" + name.replace("'", "") + "')";
+                    + b64 + "'," + jsString(name) + ")";
                 runOnUiThread(() -> webView.evaluateJavascript(js, null));
-            } catch (Exception e) {
+            } catch (Exception | OutOfMemoryError e) {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this,
                     "KP26: could not open file", Toast.LENGTH_LONG).show());
             }
@@ -158,6 +217,10 @@ public class MainActivity extends Activity {
         public Bridge(MainActivity act, WebView webView) {
             this.act = act; this.webView = webView;
         }
+        /** An id names a temporary file, so it is letters and digits only. */
+        private static boolean plainId(String id) {
+            return id != null && id.matches("[A-Za-z0-9]{1,32}");
+        }
         private File shrinkDir() {
             File d = new File(act.getCacheDir(), "kp26shrink");
             if (!d.exists()) d.mkdirs();
@@ -176,14 +239,26 @@ public class MainActivity extends Activity {
                         if (t.equalsIgnoreCase("video/avc")) enc = info.getName();
                 }
             } catch (Exception e) { enc = "error:" + e.getMessage(); }
-            return "{\"version\":\"1.1.0\",\"bridge\":true,"
-                + "\"nativeShrink\":true,\"avcEncoder\":\"" + enc + "\","
-                + "\"download\":true,\"android\":" + Build.VERSION.SDK_INT + "}";
+            String version = "unknown";
+            try {
+                version = act.getPackageManager()
+                    .getPackageInfo(act.getPackageName(), 0).versionName;
+            } catch (Exception e) { /* stays "unknown" */ }
+            try {
+                return new JSONObject().put("version", version).put("bridge", true)
+                    .put("nativeShrink", true).put("avcEncoder", enc)
+                    .put("download", Build.VERSION.SDK_INT >= 29)
+                    .put("android", Build.VERSION.SDK_INT).toString();
+            } catch (Exception e) { return "{}"; }
         }
         @JavascriptInterface
         public String echo(String s) { return "echo-ok:" + s + ":" + s.length(); }
         @JavascriptInterface
         public boolean saveFile(String name, String mime, String base64) {
+            // The shared Downloads collection exists from Android 10 (API 29).
+            // On Android 8 and 9 this says so (false) instead of failing in a
+            // way the page cannot report.
+            if (Build.VERSION.SDK_INT < 29) return false;
             try {
                 byte[] data = Base64.decode(base64, Base64.DEFAULT);
                 ContentValues values = new ContentValues();
@@ -206,6 +281,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface
         public boolean shareFile(String name, String mime, String base64) {
+            if (Build.VERSION.SDK_INT < 29) return false;
             try {
                 byte[] data = Base64.decode(base64, Base64.DEFAULT);
                 ContentValues values = new ContentValues();
@@ -231,6 +307,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface
         public boolean beginShrink(String id) {
+            if (!plainId(id)) return false;
             try {
                 File f = new File(shrinkDir(), id + ".in");
                 if (f.exists()) f.delete();
@@ -252,6 +329,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface
         public void finishShrink(final String id, int ratioPercent) {
+            if (!plainId(id)) return;
             new Thread(() -> {
                 try {
                     File in = shrinkIn.get(id);
@@ -274,13 +352,11 @@ public class MainActivity extends Activity {
                             "window.onNativeShrink&&onNativeShrink('"
                             + id + "',true," + size + ",'')", null));
                 } catch (Throwable e) {
-                    String msg = (e.getClass().getSimpleName() + ": "
-                            + String.valueOf(e.getMessage()))
-                            .replace("'", "").replace("\n", " ")
-                            .replace("\\", " ");
+                    String msg = e.getClass().getSimpleName() + ": "
+                            + String.valueOf(e.getMessage());
                     act.runOnUiThread(() -> webView.evaluateJavascript(
                             "window.onNativeShrink&&onNativeShrink('"
-                            + id + "',false,0,'" + msg + "')", null));
+                            + id + "',false,0," + jsString(msg) + ")", null));
                 }
             }).start();
         }
