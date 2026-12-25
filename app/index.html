@@ -47,13 +47,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 <button type="button" id="modeSmart" class="modeBtn active">Smart shrink</button>
 <button type="button" id="modeMax" class="modeBtn">Max shrink</button>
 </div>
+<div class="modeNote" id="modeNote"></div>
 <button type="button" id="addBtn">＋ Add to library</button>
   <button type="button" class="secondary" id="openBtn">Open .kp26</button>
+  <button type="button" class="secondary" id="checkBtn">Is this the original?</button>
   <input type="search" id="search" placeholder="Search your library…" aria-label="Search your library">
   <input type="file" id="fileInput" multiple hidden>
   <input type="file" id="kp26Input" accept=".kp26,application/octet-stream,application/zip" multiple hidden>
+  <input type="file" id="checkInput" hidden>
+  <input type="file" id="keyInput" hidden>
 </div>
-<div class="hint" id="hint">Pick Exact for bit-identical, Smart for balanced shrink, Max for smallest. Everything is sealed with SHA-256 and stays on this device.</div>
+<div class="hint" id="hint">Everything is sealed with SHA-256 and stays on this device.</div>
 <div class="filters" id="filters" role="group" aria-label="Show only"></div>
 <div class="toolbar tight">
 <select id="sortSel" aria-label="Sort library"><option value="new">Newest first</option><option value="saving">Biggest saving</option><option value="name">Name A–Z</option><option value="size">Largest original</option></select>
@@ -66,6 +70,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <div id="errBox" role="alertdialog" aria-labelledby="errTitle"><div class="sheet"><h2 class="bad" id="errTitle">Video shrink FAILED</h2><p id="errText"></p><p>Item was kept EXACT and labelled FAILED-SHRINK — not silently. Screenshot this + diagnostics and send to KP26.</p><button type="button" id="errOk">OK, I see it</button></div></div>
 <div id="detail"><div class="sheet" id="sheet"></div></div>
+<div id="askBox" role="alertdialog" aria-labelledby="askText"><div class="sheet"><p id="askText"></p><div class="row"><button type="button" class="secondary" id="askNo">Keep it as it is</button><button type="button" id="askYes"></button></div></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <footer>
 <details class="caps about">
@@ -79,7 +84,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 <li><b>Exact · identical:</b> bit-identical storage, SHA-256 seal proves it.</li>
 <li><b>Smart / Max shrink:</b> photos shrink to WebP only if measured PSNR vs the original passes the gate (Smart &ge;30 dB, Max &ge;24 dB), else held exact and declared. Videos transcode natively on Android (MediaCodec AVC, 720p max) or in browser — video quality is declared perceptual and NOT measured in-app (quality_db null, never claimed). Files/audio gzip exact, and Download restores the original bytes + name, SHA-256 checked. Every .kp26 open/verify recomputes all entry hashes and the Merkle root.</li>
 <li><b>Downloads:</b> Download file saves the real file to Downloads/KP26; Download .kp26 saves the sealed container there too.</li>
-<li><b>.kp26 files:</b> tap a downloaded .kp26 file and choose KP26 Shrink OS — it opens here, seal checked. Files made by the Python tool open here too; what the app cannot restore itself (other compression methods, recipes, bundles of several files) it says so and leaves to the Python tool.</li>
+<li><b>.kp26 files:</b> tap a downloaded .kp26 file and choose KP26 Shrink OS — it opens here, seal checked. Files made by the Python tool open here too, also bundles of several files. Where the container holds the original, Download gives it back byte for byte, whichever compressor packed it (gzip, zstd, xz, bzip2, brotli). Recipes are left to the Python tool.</li>
+<li><b>Is this the original?</b> Pick any file and the app says whether it is, byte for byte, the original of something in your library. A smaller copy also finds its original by itself when both are in the library.</li>
+<li><b>Signature:</b> if a container is signed, you can check it here with the public key of the person who signed it.</li>
 <li><b>A .kp26 file is data, not a friend:</b> the seal proves the file is unchanged since it was sealed, not who sealed it. Nothing inside a file is run, and every name and number in it is checked before it is shown.</li>
 <li>Your library lives on this device (IndexedDB). Nothing is uploaded anywhere.</li>
 <li><b>Source and records:</b> <a href="https://github.com/keyur140/kp26-shrink" target="_blank" rel="noopener noreferrer">source code and licence</a> · <a href="https://doi.org/10.17605/OSF.IO/SBDA3" target="_blank" rel="noopener noreferrer">OSF registration</a> · <a href="https://doi.org/10.5281/zenodo.25616747" target="_blank" rel="noopener noreferrer">Zenodo archive</a> · <a href="https://github.com/keyur140/kp26-shrink/issues" target="_blank" rel="noopener noreferrer">report a problem</a></li>
@@ -91,6 +98,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 KP26 Shrink OS <span class="ver"></span> · Author: Keyur Shaileshkumar Patel, KP26 Research Lab ·
 ORCID 0009-0008-5261-043X · AGPL-3.0-only<br>
 Your library lives on this device (IndexedDB). Nothing is uploaded anywhere.</footer>
+<script src="brotli-words.js"></script>
+<script src="unpack.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,20 +1,23 @@
 {
   "app": "KP26 Shrink OS",
   "licence": "AGPL-3.0-only",
-  "app_version": "1.1.2",
-  "version": "1.1.2+0937909154ce",
+  "app_version": "1.2.0",
+  "version": "1.2.0+61e7f74298db",
   "built": "2026-12-25",
   "notes": [
-    "A container now has one exact layout. A file built to show one content to one program and another content to the next is refused.",
-    "An animated picture is kept whole instead of being shrunk to its first frame, and transparency now counts in the quality check.",
-    "A shrunk copy lists what it does not carry, and the app says what comes back: the original file, the same pixels in a new file, or a smaller version.",
-    "Files made by the Python tool 0.5.3 open in the app."
+    "Open any .kp26 file and download the original inside it, whichever compressor packed it. Before, the app could undo gzip only.",
+    "Bundles open too: one .kp26 with several files, each with its own download button.",
+    "New button \"Is this the original?\": pick any file and the app says whether it is, byte for byte, the original of something in your library. A smaller copy finds its original by itself.",
+    "The app says in plain words that Smart and Max do not keep the original, and it asks before the last exact copy is removed. A smaller copy of an Exact item is now added beside it instead of replacing it.",
+    "A signed container can be checked in the app with the public key of its signer."
   ],
-  "digest": "0937909154cea819ea1d081f54e67894d9a299c0cacc80f9516f903931986099",
+  "digest": "61e7f74298dbcba1ca1d6961943d31896fe3aa42f161e1b2981e957a7ec8bfa7",
   "files": {
-    "index.html": "4f9abe42d9b8c83f7ff61c598bd0bd153b5528334f9b7fcf5d496e35491e334d",
-    "app.js": "e8022ce4af80f061f3436e176f584725c2f2892711acd35388ff05f0d58393e2",
-    "app.css": "2cf6b0a8b22dfbaa0c4a5283387356521930691c328bd65a705e8a000aebb6ab",
+    "index.html": "75b0b91900263b5201c0de1331f0e613f164defab63b898cc60b3f267aa1917f",
+    "app.js": "25cfa8e12722be08815bf8f705a7cf12b296cc5afa3110773eefa770b9ea5400",
+    "unpack.js": "fbd80cad7207628502e5fde8deefe49f12efee6467b174df037cb65367c60571",
+    "brotli-words.js": "5bc06b29270c0760ba574d7fa7c309b76af6614f90438e4a0169230a5d093ab3",
+    "app.css": "8e06cc960592b3b5a873c136c783cea8b9a00b7a280d64eccf750608aad3e146",
     "manifest.webmanifest": "08d847f67eaac46272c0914536c3bb3e56b1a391b023b959e047899e9188c21f",
     "icon.svg": "50a96458b0fc104bd7cc15b777464f3e2edc4696caedbcbd9e995474ac9f2f61",
     "icon-192.png": "2cdc3a07122ca9bd166b634ebd7a987f1689d11dc593a5fe1e7292fd757fec0f",

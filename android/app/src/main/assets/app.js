@@ -5,11 +5,12 @@
    Conducted independently; not an official Brunel University London project.
    SPDX-License-Identifier: AGPL-3.0-only
 
-   The whole app is this one file, app.css and index.html. The page carries a
-   content security policy that allows scripts and styles from these files
-   only, so there is no script and no style inside index.html itself. */
+   The app is this file, app.css and index.html, and two files that undo the
+   compressors a browser does not know: unpack.js and brotli-words.js. The page
+   carries a content security policy that allows scripts and styles from these
+   files only, so there is no script and no style inside index.html itself. */
 "use strict";
-const APP_VERSION="1.1.2";
+const APP_VERSION="1.2.0";
 /* ---------- tiny ZIP (stored) writer/reader + CRC32 ---------- */
 const CRC_TABLE=(()=>{const t=new Int32Array(256);for(let n=0;n<256;n++){let c=n;
 for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c}return t})();
@@ -207,6 +208,16 @@ function plainName(name){
 // Strategies whose payload is the original file itself, stored or packed as
 // bytes: the same list as BYTE_STRATEGIES in kp26shrink.py.
 const BYTE_STRATEGY=/^(?:stored-raw|zstd-19|xz-9|lzma-9|bz2-9|brotli-11|gzip.*)$/;
+const isBundle=m=>m!==null&&typeof m==="object"&&typeof m.format==="string"&&
+  /^kp26shrink-bundle\/[0-9]{1,3}$/.test(m.format);
+// The files a manifest speaks of: one, or every file of a bundle.
+const filesOf=m=>isBundle(m)?m.items.map(it=>({...it,format:"kp26shrink/2"})):[m];
+const payloadEntry=m=>m.payload===undefined||m.payload===null?"payload."+m.payload_ext:m.payload;
+// The original file itself comes back. An engine up to 0.5.2 also wrote
+// exact_reconstruction for a picture, sound or video it had encoded again.
+const givesOriginal=m=>m.exact_reconstruction===true&&typeof m.strategy==="string"&&BYTE_STRATEGY.test(m.strategy);
+const isRecipe=m=>m.kind==="recipe";
+const sameContentOnly=m=>!givesOriginal(m)&&!isRecipe(m)&&(m.canonical_exact===true||m.exact_reconstruction===true);
 function checkManifest(m){
   // Returns the manifest when every field the app reads has the right
   // type. Throws "manifest refused: ..." otherwise.
@@ -215,8 +226,23 @@ function checkManifest(m){
   const absent=v=>v===undefined||v===null;
   if(!isObject(m))no("it is not a JSON object");
   if(typeof m.format!=="string")no("format is missing");
-  if(/^kp26shrink-bundle\/[0-9]{1,3}$/.test(m.format))
-    no("this is a bundle of several files; the app opens single files. Unpack a bundle with kp26shrink.py");
+  if(isBundle(m)){
+    // One container with several files. Each file in it has to pass the very
+    // same rules as a file on its own.
+    if(!Array.isArray(m.items)||m.items.length<1||m.items.length>MAX_ENTRIES)
+      no("a bundle needs a list of 1 to "+MAX_ENTRIES+" files");
+    const used=new Set();
+    m.items.forEach((it,i)=>{
+      if(!isObject(it))no("file "+(i+1)+" of the bundle is not a JSON object");
+      try{checkManifest({...it,format:"kp26shrink/2"})}
+      catch(e){no("file "+(i+1)+" of the bundle: "+e.message.replace(/^manifest refused: /,""))}
+      const at=payloadEntry(it);
+      if(typeof at!=="string"||at.length>255||!ENTRY_NAME.test(at)||used.has(at))
+        no("file "+(i+1)+" of the bundle has no payload of its own");
+      used.add(at);
+    });
+    return m;
+  }
   if(!/^kp26shrink\/[0-9]{1,3}$/.test(m.format))no("unknown format");
   if(!plainName(m.original_name))no("original_name is not a plain file name");
   if(typeof m.payload_ext!=="string"||!EXT_RULE.test(m.payload_ext))
@@ -274,20 +300,26 @@ function viewOf(item){
     try{s=typeof v==="string"?v:(v===undefined||v===null?"":String(v))}catch(e){}
     return s.length>max?s.slice(0,max)+"…":s};
   const size=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0?v:0;
-  const orig=size(m.original_bytes),pay=size(m.payload_bytes),kind=text(m.kind,32);
+  const bundle=!refused&&isBundle(m),files=refused?[]:filesOf(m);
+  const total=k=>files.reduce((a,f)=>a+size(f[k]),0);
+  const orig=bundle?total("original_bytes"):size(m.original_bytes),
+    pay=bundle?total("payload_bytes"):size(m.payload_bytes),kind=bundle?"bundle":text(m.kind,32);
   const stored=it.container&&typeof it.container==="object"?size(it.container.size):0;
   return{item:it,refused,
-    name:text(m.original_name,255)||"(no name)",
-    fileName:plainName(m.original_name)?m.original_name:"item",
+    bundle,files,
+    name:bundle?(plainName(it.label)?it.label:"Bundle of "+files.length+" files"):text(m.original_name,255)||"(no name)",
+    fileName:bundle?(plainName(it.label)?it.label:"bundle"):plainName(m.original_name)?m.original_name:"item",
     kind,group:["image","video","audio"].includes(kind)?kind:"file",
     orig,pay,stored:stored||pay,
     ratio:typeof m.shrink_ratio==="number"&&Number.isFinite(m.shrink_ratio)&&m.shrink_ratio>=0
       ?m.shrink_ratio:(pay?+(orig/pay).toFixed(2):0),
-    exact:m.exact_reconstruction===true,
+    exact:files.length>0&&files.every(givesOriginal),
+    recipe:files.length===1&&isRecipe(m),
     // the same pixels or samples as the original, in a file that is a new one
-    sameContent:m.exact_reconstruction!==true&&m.canonical_exact===true,
-    sha:typeof m.original_sha256==="string"?m.original_sha256:"",
-    payloadSha:typeof m.payload_sha256==="string"?m.payload_sha256:"",
+    sameContent:files.length===1&&sameContentOnly(m),
+    mode:text(m.mode,32),
+    sha:bundle?files.map(f=>f.original_sha256).join(" "):typeof m.original_sha256==="string"?m.original_sha256:"",
+    payloadSha:bundle?files.map(f=>f.payload_sha256).join(" "):typeof m.payload_sha256==="string"?m.payload_sha256:"",
     thumb:typeof it.thumb==="string"&&it.thumb.length<2000000&&
       /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+=*$/.test(it.thumb)?it.thumb:null,
     addedAt:typeof it.addedAt==="number"&&Number.isFinite(it.addedAt)?it.addedAt:0};
@@ -719,10 +751,12 @@ async function verifyEntries(entries,manifest){
   // integrity.json, recompute the Merkle root, check manifest hash +
   // canonical form + payload seal. Structured result, failures named.
   const failures=[];
-  const payloadName="payload."+manifest.payload_ext;
-  const payload=entries[payloadName];
-  const sealOk=!!payload&&(await sha256hex(payload))===manifest.payload_sha256;
-  if(!sealOk)failures.push("payload seal broken: "+payloadName);
+  let sealOk=true;
+  for(const f of filesOf(manifest)){
+    const payloadName=payloadEntry(f),payload=entries[payloadName];
+    if(!payload||(await sha256hex(payload))!==f.payload_sha256){
+      sealOk=false;failures.push("payload seal broken: "+payloadName)}
+  }
   let manifestOk=null,entryHashesOk=null,merkleOk=null,entriesChecked=0;
   const hasIntegrity=!!entries["integrity.json"];
   if(hasIntegrity){
@@ -843,47 +877,108 @@ async function openKp26(blob){
   const entries=await zipRead(blob);
   if(!entries["manifest.json"])throw new Error("no manifest.json");
   const manifest=checkManifest(jsonEntry(entries["manifest.json"],"manifest").value);
-  const payloadName="payload."+manifest.payload_ext;
-  const payload=entries[payloadName];
-  if(!payload)throw new Error("missing payload");
+  const files=filesOf(manifest).map(m=>({manifest:m,payload:entries[payloadEntry(m)]}));
+  if(files.some(f=>!f.payload))throw new Error("missing payload");
   const verification=await verifyEntries(entries,manifest);
-  return{manifest,payload,verification,
+  return{manifest,files,payload:files[0].payload,verification,
          sealOk:verification.ok,merkleOk:verification.merkleOk,
-         signed:verification.signed};
+         signed:verification.signed,
+         manifestBytes:entries["manifest.json"],signatureBytes:entries["signature.json"]||null};
 }
 const MAX_RESTORE_BYTES=2*1024**3;   // more than a browser tab can hold anyway
-function isGzipExact(m){
-  // Told by the strategy alone. A file that is itself a .gz and was stored
-  // as it is also has the payload type "gz", and must not be unzipped.
-  return m.exact_reconstruction===true&&typeof m.strategy==="string"&&
-    m.strategy.startsWith("gzip");
+let unpackWorker=null,unpackJob=0;    // one worker, made when it is first needed
+function unpackApart(strategy,bytes,limit){
+  // Unpack in a worker, so that the screen stays alive. Resolves to null when
+  // there is no worker here (the Android app opens its page from a file, and
+  // a page from a file may not have one): the caller then does the work itself.
+  return new Promise((res,rej)=>{
+    try{if(!unpackWorker)unpackWorker=new Worker("unpack.js")}catch(e){return res(null)}
+    const w=unpackWorker,job=++unpackJob;
+    const end=(go,v)=>{w.removeEventListener("message",said);w.removeEventListener("error",broke);go(v)};
+    const said=e=>{if(e.data.job!==job)return;
+      if(e.data.error)end(rej,new Error(e.data.error));else end(res,e.data.data)};
+    const broke=()=>{if(unpackWorker===w){w.terminate();unpackWorker=null}end(res,null)};
+    w.addEventListener("message",said);w.addEventListener("error",broke);
+    w.postMessage({job,strategy,bytes,limit});
+  });
+}
+async function undoPacking(strategy,bytes,limit){
+  // The bytes a plain compressor packed, never more of them than `limit`.
+  if(strategy==="stored-raw")return bytes;
+  if(strategy.startsWith("gzip"))return inflateCapped(bytes,"gzip",limit);
+  if(typeof Worker!=="undefined"&&(bytes.length>200000||limit>2000000)){
+    const data=await unpackApart(strategy,bytes,limit);
+    if(data)return data;
+  }
+  return KP26Unpack.unpack(strategy,bytes,limit);
 }
 async function restorePayload(opened){
-  // Exact restore: gzip payloads are decompressed back to the original
-  // bytes (never past the size the manifest declares); the result is
-  // SHA-256 checked against original_sha256 before any download.
-  // Returns {data,name,exactVerified}.
+  // What a person gets for one file of a container: {data,name,exactVerified}.
+  // An original is given only when its SHA-256 is the one in the container.
   const m=opened.manifest;
-  let data=opened.payload;
-  if(isGzipExact(m)){
+  if(givesOriginal(m)){
+    if(opened.restored)return opened.restored;
     if(m.original_bytes>MAX_RESTORE_BYTES)
       throw new Error("too large to restore inside the app; use kp26shrink.py unpack");
-    data=await inflateCapped(data,"gzip",m.original_bytes);
+    const data=await undoPacking(m.strategy,opened.payload,m.original_bytes);
+    if((await sha256hex(data))!==m.original_sha256)
+      throw new Error("restored bytes do not match original SHA-256; download refused");
+    return opened.restored={data,name:m.original_name,exactVerified:true};
   }
-  let exactVerified=false;
-  if(m.exact_reconstruction){
-    exactVerified=(await sha256hex(data))===m.original_sha256;
-    if(!exactVerified){
-      const known=isGzipExact(m)||m.strategy==="stored-raw";
-      throw new Error(known
-        ?"restored bytes do not match original SHA-256; download refused"
-        :"the app cannot undo the way this file was packed ("+String(m.strategy||m.kind).slice(0,60)+
-         "). Restore it with the Python tool: kp26shrink.py unpack");
+  if(isRecipe(m))
+    throw new Error("this container holds a recipe, not a file. The Python tool makes the file from it: kp26shrink.py unpack");
+  if(m.exact_reconstruction===true&&!/^(?:webp-lossless|png|flac-lossless|h264-lossless\+flac)$/.test(m.strategy))
+    throw new Error("the app cannot undo the way this file was packed ("+String(m.strategy||m.kind).slice(0,60)+
+      "). Restore it with the Python tool: kp26shrink.py unpack");
+  return{data:opened.payload,name:m.original_name.replace(/\.[^.]+$/,"")+"."+m.payload_ext,exactVerified:false};
+}
+async function checkSignature(opened,pemBytes){
+  // Ed25519 over the bytes of manifest.json, as kp26shrink.py sign writes it
+  // and kp26verify.py --pubkey checks it. The manifest holds the SHA-256 of
+  // the payload, so a signature under it stands for the payload too, but only
+  // in a container whose seal holds.
+  if(!opened.verification.ok)throw new Error("the seal of this container does not hold, so a signature says nothing");
+  if(!opened.signatureBytes)throw new Error("this container is not signed");
+  const sig=jsonEntry(opened.signatureBytes,"signature.json").value;
+  if(sig===null||typeof sig!=="object"||sig.algorithm!=="Ed25519"||
+     typeof sig.signature_hex!=="string"||!/^[0-9a-fA-F]{128}$/.test(sig.signature_hex))
+    throw new Error("the signature in this container is not one the app knows (Ed25519)");
+  const pem=/^\s*-----BEGIN PUBLIC KEY-----([A-Za-z0-9+\/=\s]+)-----END PUBLIC KEY-----\s*$/
+    .exec(pemBytes.length<=10000?new TextDecoder().decode(pemBytes):"");
+  if(!pem)throw new Error("this file is not a public key (it should begin with BEGIN PUBLIC KEY)");
+  let key;
+  try{key=await crypto.subtle.importKey("spki",Uint8Array.from(atob(pem[1].replace(/\s/g,"")),c=>c.charCodeAt(0)),
+    {name:"Ed25519"},false,["verify"])}
+  catch(e){throw new Error(e.name==="NotSupportedError"
+    ?"this browser cannot check Ed25519 signatures; use kp26verify.py --pubkey"
+    :"this file is not an Ed25519 public key")}
+  const good=await crypto.subtle.verify({name:"Ed25519"},key,
+    Uint8Array.from(sig.signature_hex.match(/../g),h=>parseInt(h,16)),opened.manifestBytes);
+  return{good,keyId:(await sha256hex(pemBytes)).slice(0,16)};
+}
+function whatIsThisFile(sha,all){
+  // Where in the library a file with this SHA-256 is known. "original": it is
+  // the file an item was made from. "copy": it is the smaller or newly
+  // written file that an item holds.
+  const found=[];
+  for(const v of all){
+    if(v.refused)continue;
+    for(const m of v.files){
+      if(m.original_sha256===sha)found.push({v,m,as:"original"});
+      else if(m.payload_sha256===sha&&!givesOriginal(m)&&!isRecipe(m))found.push({v,m,as:"copy"});
     }
   }
-  const name=m.exact_reconstruction?m.original_name
-    :m.original_name.replace(/\.[^.]+$/,"")+"."+m.payload_ext;
-  return{data,name,exactVerified};
+  return found;
+}
+function originalIn(sha,all,not){
+  // The first item of the library that gives back the original with this
+  // SHA-256: {v, n} with n the place of the file inside a bundle.
+  for(const v of all){
+    if(v===not||v.refused)continue;
+    const n=v.files.findIndex(m=>m.original_sha256===sha&&givesOriginal(m));
+    if(n>=0)return{v,n};
+  }
+  return null;
 }
 
 /* ---------- UI ----------
@@ -923,6 +1018,8 @@ function setMode(m,quiet){packMode=m;prefs.set("kp26-mode",m);
     $(id).classList.toggle("active",m===mode);
     $(id).setAttribute("aria-pressed",m===mode?"true":"false");
   }
+  $("modeNote").textContent=m==="exact"?"Exact keeps the original file itself. You can always download it again."
+    :(m==="max"?"Max":"Smart")+" keeps a smaller copy of a photo or video, NOT the original. Keep the original yourself, or add it in Exact mode too. Sound and other files are always kept exact.";
   if(!quiet)toast(m==="exact"?"Exact: identical to original":m==="max"?"Max shrink: smallest, declared":"Smart shrink: balanced, declared");}
 function toast(msg){const t=$("toast");msg=String(msg);
   if(msg.length>280)msg=msg.slice(0,279)+"…";   // a message, not a page: it must never cover the screen
@@ -949,7 +1046,7 @@ async function saveToPhone(blob,name){
   toast("Downloading "+name);return true;
 }
 let items=[],views=[],filter="all",query="",sortMode="new",selectMode=false;const selected=new Set();let cancelFlag=false;
-const ICONS={image:"🖼️",video:"🎬",audio:"🎵",file:"📄"};
+const ICONS={image:"🖼️",video:"🎬",audio:"🎵",file:"📄",bundle:"🗂️"};
 const KINDS=["all","image","video","audio","file"];
 function fmtBytes(n){if(n<1024)return n+" B";if(n<1048576)
   return(n/1024).toFixed(1)+" KB";if(n<1073741824)
@@ -993,7 +1090,9 @@ async function refresh(){
           el("span",{class:"badge gold"},"×"+v.ratio),el("br"),
           fmtBytes(v.orig)+" → "+fmtBytes(v.pay),el("br"),
           v.refused?el("span",{class:"bad"},"refused ✗"):
-            (v.exact?"exact ✓":v.sameContent?"same content, new file ✓":"perceptual · sealed ✓"))));
+            (v.exact?(v.bundle?v.files.length+" files · exact ✓":"exact ✓"):v.recipe?"recipe · sealed ✓":v.bundle?v.files.length+" files · sealed ✓"
+              :v.sameContent?"same content, new file ✓"
+              :originalIn(v.sha,views,v)?"smaller copy · original here too ✓":"smaller copy · sealed ✓"))));
     const open=()=>{
       if(selectMode){selected.has(id)?selected.delete(id):selected.add(id);refresh();}
       else showDetail(v);};
@@ -1003,30 +1102,40 @@ async function refresh(){
   $("bulkBar").style.display=selectMode?"flex":"none";
   $("hint").style.display=views.length?"none":"block";
 }
-function sameAsStored(manifest){
-  return views.some(v=>v.sha===manifest.original_sha256&&v.payloadSha===manifest.payload_sha256);
+function storedLike(manifest){
+  const files=filesOf(manifest),all=k=>files.map(f=>f[k]).join(" ");
+  return views.find(v=>v.sha===all("original_sha256")&&v.payloadSha===all("payload_sha256"))||null;
 }
-async function addFiles(fileList){
-  let added=0,cancelled=false;cancelFlag=false;
+function alreadyHeld(sha,kind,mode){
+  // Is there an item that already is what this would become? An original
+  // counts once. A smaller copy may stand beside its original, once per mode.
+  if(originalIn(sha,views,null)&&(mode==="exact"||(kind!=="image"&&kind!=="video")))return true;
+  return mode!=="exact"&&views.some(v=>!v.bundle&&v.sha===sha&&v.mode===mode&&!v.exact);
+}
+async function addFiles(fileList,asContainers){
+  let added=0,cancelled=false,show=null;cancelFlag=false;
   // What did not go as asked is said once more when all files are through:
   // a message shown on the way is covered by the next one before it is read.
-  const notAdded=[],keptExact=[];
-  for(const file of Array.from(fileList)){
+  const notAdded=[],keptExact=[],files=Array.from(fileList);
+  for(const file of files){
     if(cancelFlag){cancelled=true;break;}
     progress(5,"Sealing "+file.name+"…");
     try{
-      if(file.name.toLowerCase().endsWith(".kp26")){
+      if(asContainers||file.name.toLowerCase().endsWith(".kp26")){
         const opened=await openKp26(file);
         if(!opened.verification.ok){notAdded.push("SEAL BROKEN: "+file.name+" refused ("+opened.verification.failures.join("; ")+")");continue}
-        if(sameAsStored(opened.manifest)){notAdded.push("Already in your library: "+file.name);continue}
-        await saveItem(opened.manifest,file,opened.payload);
+        const held=storedLike(opened.manifest);
+        if(held){show=held.item.id;notAdded.push("Already in your library: "+file.name);continue}
+        show=await saveItem(opened.manifest,file,opened,file.name.replace(/\.kp26$/i,""));
       }else{
         const sha=await sha256hex(new Uint8Array(await file.arrayBuffer()));
-        if(views.some(v=>v.sha===sha)){notAdded.push("Duplicate skipped (same SHA-256): "+file.name);continue;}
+        if(alreadyHeld(sha,kindOf(file.name,file.type||""),packMode)){notAdded.push("Duplicate skipped (same SHA-256): "+file.name);continue;}
         const{manifest,container}=await packFile(file);
+        if(manifest.exact_reconstruction&&originalIn(sha,views,null)){
+          notAdded.push(file.name+" is already here as the original, and no smaller copy came out"+(lastShrinkError?": "+lastShrinkError:""));continue}
         const opened=await openKp26(container);
         if(!opened.verification.ok)throw new Error("the new seal did not verify: "+opened.verification.failures.join("; "));
-        await saveItem(manifest,container,opened.payload);
+        await saveItem(manifest,container,opened);
         if(manifest.kind==="image"&&manifest.fallback_to_exact===true&&lastShrinkError)
           keptExact.push(file.name+" was kept exact: "+lastShrinkError);
       }
@@ -1037,10 +1146,15 @@ async function addFiles(fileList){
   progress(null);
   const said=addSummary(added,keptExact,notAdded,cancelled);
   if(said)toast(said);
-  refresh();
+  await refresh();
+  // One container was opened: go straight to what is in it.
+  if(files.length===1&&show){const v=views.find(x=>x.item.id===show);if(v)showDetail(v)}
 }
-async function saveItem(manifest,container,payload){
-  let thumb=null;
+async function saveItem(manifest,container,opened,label){
+  // Returns the id of the new library entry.
+  let thumb=null,payload=opened.payload;
+  if(manifest.kind==="image"&&givesOriginal(manifest)&&manifest.original_bytes<=64*1024*1024)
+    try{payload=(await restorePayload(opened)).data}catch(e){}
   if(manifest.kind==="image"){
     thumb=await new Promise(res=>{
       const url=URL.createObjectURL(new Blob([payload]));
@@ -1053,19 +1167,78 @@ async function saveItem(manifest,container,payload){
       img.onerror=()=>{URL.revokeObjectURL(url);res(null)};img.src=url;
     });
   }
-  await dbPut({id:manifest.payload_sha256+"-"+Date.now(),manifest,container,
-               thumb,addedAt:Date.now()});
+  const id=(isBundle(manifest)?"bundle-"+opened.files[0].manifest.payload_sha256:manifest.payload_sha256)+"-"+Date.now();
+  await dbPut({id,manifest,container,thumb,addedAt:Date.now(),
+               ...(isBundle(manifest)&&plainName(label)?{label}:{})});
+  return id;
+}
+function ask(question,yes){
+  // A question before something is lost. Resolves to true or false.
+  return new Promise(res=>{
+    const end=v=>{$("askBox").style.display="none";ask.end=null;res(v)};
+    if(ask.end)ask.end(false);
+    ask.end=end;
+    $("askText").textContent=question;$("askYes").textContent=yes;
+    $("askYes").onclick=()=>end(true);$("askNo").onclick=()=>end(false);
+    $("askBox").style.display="block";$("askNo").focus();
+  });
+}
+function lostWith(list){
+  // Originals that would be gone from the library with these entries.
+  const rest=views.filter(v=>!list.includes(v)),gone=[];
+  for(const v of list)if(!v.refused)for(const m of v.files)
+    if(givesOriginal(m)&&!originalIn(m.original_sha256,rest,null))gone.push(m.original_name);
+  return gone;
+}
+async function mayRemove(list){
+  const gone=lostWith(list);
+  return !gone.length||ask((gone.length===1?"\u201c"+gone[0]+"\u201d is an original":gone.length+" of these files are originals")+
+    ", and there is no other exact copy in this library. Remove anyway? This cannot be undone.","Remove");
+}
+function say(title,...body){
+  // A plain answer that stays until it is closed.
+  closeDetail();
+  const closeBtn=button("Close","secondary");closeBtn.onclick=closeDetail;
+  fill($("sheet"),el("div",{class:"row head"},el("b",{class:"title"},title),closeBtn),...body);
+  $("detail").classList.add("open");
+}
+async function checkFile(file){
+  // "Is this the original?" for any file the person picks.
+  progress(30,"Reading "+file.name+"…");
+  let sha;
+  try{sha=await sha256hex(new Uint8Array(await file.arrayBuffer()))}
+  catch(e){progress(null);toast("Could not read "+file.name+": "+e.message);return}
+  progress(null);
+  const found=whatIsThisFile(sha,views),line=f=>{
+    const open=button("Open","secondary small");open.onclick=()=>showDetail(f.v);
+    const what=f.as==="copy"?(sameContentOnly(f.m)?"the new file with the same content":"the smaller copy")+" that this item holds, not the original"
+      :givesOriginal(f.m)?"the original, byte for byte; this item gives it back":"the original, byte for byte; this item holds only a "+(isRecipe(f.m)?"recipe for it":"copy made from it");
+    return el("li",null,el("b",null,f.m.original_name),f.v.bundle?" (in "+f.v.name+")":"",": this file is "+what+". ",open)};
+  const original=found.some(f=>f.as==="original");
+  say(original?"Yes: this is an original ✓":found.length?"No: this is a copy, not the original":"This file is not known here",
+    el("p",null,file.name+" · "+fmtBytes(file.size)),
+    found.length?el("ul",{class:"found"},
+      [...found].sort((a,b)=>givesOriginal(b.m)-givesOriginal(a.m)).map(line))
+      :el("p",null,"No item in your library was made from this file, and none holds it. One changed byte is enough for that. If you expected a match, the file is not the one that was packed."),
+    el("p",{class:"hash small"},"SHA-256 "+sha));
 }
 function closeDetail(){$("detail").classList.remove("open");
   if(closeDetail.url){URL.revokeObjectURL(closeDetail.url);closeDetail.url=null}
   fill($("sheet"));}
 const button=(label,cls)=>el("button",{type:"button",class:cls||false},label);
+const mimeOf=(m,ext)=>["image","video","audio"].includes(m.kind)
+  ?m.kind+"/"+(m.kind==="image"&&ext==="svg"?"svg+xml":ext==="jpg"?"jpeg":ext==="mov"?"quicktime":m.kind==="audio"&&ext==="mp3"?"mpeg":ext):"application/octet-stream";
+const comesBack=m=>givesOriginal(m)?"the original file, byte for byte"
+  :isRecipe(m)?"a recipe: the Python tool makes the original file from it"
+  :sameContentOnly(m)?"the same pixels or samples as the original, in a new file"
+  :"a smaller version of the original — perceptual, declared";
 async function showDetail(v){
   const item=v.item;
   closeDetail();
   const closeBtn=button("Close","secondary"),delBtn=button("Remove from library","secondary");
   closeBtn.onclick=closeDetail;
-  delBtn.onclick=async()=>{await dbDel(item.id);closeDetail();toast("Removed");refresh()};
+  delBtn.onclick=async()=>{if(!await mayRemove([v]))return;
+    await dbDel(item.id);closeDetail();toast("Removed");refresh()};
   const kp26Blob=()=>item.container instanceof Blob?item.container:new Blob([]);
   const dlKp26=button("Download .kp26","secondary");
   dlKp26.onclick=()=>saveToPhone(kp26Blob(),v.fileName+".kp26");
@@ -1082,88 +1255,145 @@ async function showDetail(v){
     $("detail").classList.add("open");return;
   }
   const m=opened.manifest,ver=opened.verification;
-  // What is previewed: the stored payload, or, for an exact item stored
-  // gzipped, the restored original (a player cannot play gzip).
-  let shown=opened.payload,shownExt=m.payload_ext,restoreNote="";
-  if(isGzipExact(m)&&v.group!=="file"&&m.original_bytes<=64*1024*1024){
-    try{shown=(await restorePayload(opened)).data;
-      shownExt=(/\.([A-Za-z0-9]{1,8})$/.exec(m.original_name)||[0,"bin"])[1].toLowerCase()}
-    catch(e){restoreNote=e.message}
+  const seal=!opened.sealOk?"BROKEN ✗ "+ver.failures.join("; "):
+    ver.integrityFile?"FULLY VERIFIED ✓ "+ver.level+" ("+ver.entriesChecked+" entries)":
+    "PAYLOAD SEAL ONLY ✓ older container without integrity.json: the payload matches its hash, the manifest itself is not sealed";
+  const row=(label,value,cls)=>el("tr",null,el("td",null,label),el("td",{class:cls||false},value));
+  const give=async f=>{
+    // Download one file of the container. Says exactly what it was.
+    try{
+      if(!ver.ok){toast("Seal broken - download refused: "+ver.failures.join("; "));return false;}
+      if(f.manifest.original_bytes>5000000&&!f.restored)progress(50,"Unpacking "+f.manifest.original_name+"…");
+      const got=await restorePayload(f);
+      progress(null);
+      const type=got.exactVerified?"application/octet-stream":mimeOf(f.manifest,f.manifest.payload_ext);
+      if(await saveToPhone(new Blob([got.data],{type}),got.name)&&got.exactVerified)
+        toast("Original restored exactly, SHA-256 verified ✓ "+got.name);
+      return true;
+    }catch(e){progress(null);toast("Restore refused: "+e.message);return false}};
+  const signedCell=el("td",null,opened.signed?"a signature is in the file, not checked yet ":"no — integrity only");
+  if(opened.signed){
+    const keyBtn=button("Check with a public key","secondary small");
+    keyBtn.onclick=()=>pickOne("keyInput",async file=>{
+      try{const r=await checkSignature(opened,new Uint8Array(await file.arrayBuffer()));
+        fill(signedCell,r.good?el("span",{class:"ok"},"SIGNED ✓ by the owner of this key (key "+r.keyId+"). Whose key it is, you have to know yourself.")
+          :el("span",{class:"bad"},"✗ NOT signed with this key"),keyBtn)}
+      catch(e){fill(signedCell,el("span",{class:"bad"},"Not checked: "+e.message+" "),keyBtn)}});
+    signedCell.appendChild(keyBtn);
   }
-  const mime={image:"image/"+m.payload_ext,video:"video/"+m.payload_ext,
-              audio:"audio/"+m.payload_ext}[v.group]||"application/octet-stream";
-  const shownMime=v.group==="file"?"application/octet-stream":v.group+"/"+shownExt;
+  const signedRow=el("tr",null,el("td",null,"Signed"),signedCell);
+  if(v.bundle){
+    const SHOW=300,all=button("Download all files");
+    all.onclick=async()=>{let n=0;all.disabled=true;
+      for(const f of opened.files)if(await give(f))n++;
+      all.disabled=false;toast(n+" of "+opened.files.length+" files downloaded")};
+    fill($("sheet"),
+      el("div",{class:"row head"},el("b",{class:"title"},v.name),closeBtn),
+      el("p",null,"One container with "+opened.files.length+" files. Each one is checked against its own SHA-256 when you download it."),
+      el("div",{class:"row main"},all),
+      el("div",{class:"bundle"},opened.files.slice(0,SHOW).map(f=>{
+        const get=button(givesOriginal(f.manifest)?"Download original":"Download copy","secondary small");
+        get.onclick=()=>give(f);
+        return el("div",{class:"bundleRow"},el("span",{class:"bundleName"},f.manifest.original_name,el("br"),
+          el("span",{class:"small"},fmtBytes(f.manifest.original_bytes)+" · "+comesBack(f.manifest))),get)})),
+      opened.files.length>SHOW&&el("p",null,"… and "+(opened.files.length-SHOW)+" more. \u201cDownload all files\u201d gives them too."),
+      el("table",null,row("Seal",seal,opened.sealOk?"ok":"bad"),
+        row("Size",fmtBytes(v.orig)+" → "+fmtBytes(v.pay)+" (×"+v.ratio+")"),signedRow),
+      el("div",{class:"row"},dlKp26,delBtn));
+    $("detail").classList.add("open");return;
+  }
+  const gives=givesOriginal(m),pair=gives?null:originalIn(m.original_sha256,views,v);
+  // What is previewed: the original where the item gives it back (a player
+  // cannot play a packed file), else the copy the item holds.
+  let shown=opened.payload,shownExt=m.payload_ext,restoreNote="";
+  if(gives&&v.group!=="file"){
+    shownExt=(/\.([A-Za-z0-9]{1,8})$/.exec(m.original_name)||[0,"bin"])[1].toLowerCase();
+    if(m.strategy!=="stored-raw"&&m.original_bytes>64*1024*1024)restoreNote="the file is large; download it to look at it";
+    else try{shown=(await restorePayload(opened)).data}catch(e){restoreNote=e.message}
+  }
+  const shownMime=mimeOf(m,shownExt),mime=mimeOf(m,m.payload_ext);
   const url=closeDetail.url=URL.createObjectURL(new Blob([shown],{type:shownMime}));
   const preview=v.group==="image"?el("img",{src:url,alt:""}):
     v.group==="video"?el("video",{src:url,controls:true,playsinline:true}):
     v.group==="audio"?el("audio",{src:url,controls:true}):
     el("div",{class:"empty"},ICONS.file+" "+v.name);
-  const seal=!opened.sealOk?"BROKEN ✗ "+ver.failures.join("; "):
-    ver.integrityFile?"FULLY VERIFIED ✓ "+ver.level+" ("+ver.entriesChecked+" entries)":
-    "PAYLOAD SEAL ONLY ✓ older container without integrity.json: the payload matches its hash, the manifest itself is not sealed";
   const quality=typeof m.quality_db==="number"
     ?m.quality_db+" dB"+(m.quality_measured===true?" measured PSNR":", measured when it was packed")+
       (typeof m.quality_floor_db==="number"?" (floor "+m.quality_floor_db+" dB)":"")+
       (typeof m.segment_min_db==="number"?", worst part "+m.segment_min_db+" dB":"")+
       (m.provenance&&m.provenance.parent_strategy!=="stored-raw"?" — measured against the previous shrunk copy, not the original":"")
-    :(m.exact_reconstruction?"exact - no quality loss"
+    :(gives||v.recipe?"exact - no quality loss"
       :v.sameContent?"lossless - the same pixels or samples"
       :"not measured in-app (declared, quality_db null)");
-  const row=(label,value,cls)=>el("tr",null,el("td",null,label),el("td",{class:cls||false},value));
-  const dlPayload=button("Download file"),shareBtn=button("Share file","secondary"),
-    againBtn=button("Shrink again (Max)","secondary"),copyShaBtn=button("Copy SHA-256","secondary");
+  const dlPayload=button(gives?"Download original":v.sameContent?"Download file":"Download smaller copy",pair?"secondary":""),
+    shareBtn=button("Share file","secondary"),
+    againBtn=button(gives?"Add a smaller copy (Max)":"Shrink again (Max)","secondary"),copyShaBtn=button("Copy SHA-256","secondary"),
+    checkBtn=button("Is this the original? Check a file","secondary"),
+    dlPair=button("Download original"),openPair=button("Open that item","secondary small");
+  if(pair){
+    openPair.onclick=()=>showDetail(pair.v);
+    dlPair.onclick=async()=>{
+      let o;
+      try{o=await openKp26(pair.v.item.container);if(!o.verification.ok)throw new Error("its seal is broken")}
+      catch(e){toast("Restore refused: "+e.message);return}
+      await give(o.files[pair.n]);};
+  }
+  checkBtn.onclick=()=>pickOne("checkInput",checkFile);
   fill($("sheet"),
     el("div",{class:"row head"},el("b",{class:"title"},v.name),closeBtn),
     preview,
     restoreNote&&el("p",{class:"bad"},"Preview not available: "+restoreNote),
+    gives?false:pair?el("p",{class:"note good"},"This item is a copy. The original is in your library too"+(pair.v.bundle?", in the bundle \u201c"+pair.v.name+"\u201d":"")+". ",openPair)
+      :v.recipe?el("p",{class:"note"},"This container holds a recipe, not a file. The Python tool makes the file from it and checks its SHA-256.")
+      :el("p",{class:"note"},v.sameContent?"The original file itself is not in this container: it holds a new file with the same content."
+        :"The original is NOT in this container: it holds only the smaller copy. Keep your original somewhere, or add it here in Exact mode, and this item will find it."),
+    !v.recipe&&el("div",{class:"row main"},pair&&dlPair,dlPayload),
     el("table",null,
       row("Seal",seal,opened.sealOk?"ok":"bad"),
       row("Contract",m.contract&&typeof m.contract.level==="string"?m.contract.level:(m.mode||"")),
       row("Strategy",m.strategy||""),
       row("Size",fmtBytes(m.original_bytes)+" → "+fmtBytes(m.payload_bytes)+" (×"+v.ratio+")"),
-      row("What comes back",v.exact?"the original file, byte for byte"
-        :v.sameContent?"the same pixels or samples as the original, in a new file"
-        :"a smaller version of the original — perceptual, declared"),
+      row("What comes back",comesBack(m)),
       Array.isArray(m.reductions)&&m.reductions.length>0&&row("Not carried",m.reductions.join("; ")),
       m.fallback_to_exact===true&&row("Shrink","asked for; the file was kept exact instead (the reason is in Decision)"),
       row("Quality",quality),
-      row("Signed",opened.signed?"a signature file is present; the app does not check it (use kp26verify --pubkey)":"no — integrity only"),
+      signedRow,
       row("Original SHA-256",m.original_sha256,"hash"),
       row("Decision",m.decision||"")),
-    el("div",{class:"row"},dlPayload,dlKp26,shareBtn,againBtn,copyShaBtn,delBtn));
+    el("div",{class:"row"},dlKp26,!v.recipe&&shareBtn,
+      (v.group==="image"||v.group==="video")&&againBtn,checkBtn,copyShaBtn,delBtn));
   $("detail").classList.add("open");
-  dlPayload.onclick=async()=>{
-    try{
-      if(!ver.ok){toast("Seal broken - download refused: "+ver.failures.join("; "));return;}
-      const restored=await restorePayload(opened);
-      const type=m.exact_reconstruction?"application/octet-stream":mime;
-      await saveToPhone(new Blob([restored.data],{type}),restored.name);
-      if(restored.exactVerified)toast("Original restored exactly, SHA-256 verified ✓");
-    }catch(e){toast("Restore refused: "+e.message);}};
+  dlPayload.onclick=()=>give(opened);
   copyShaBtn.onclick=async()=>{try{await navigator.clipboard.writeText(m.original_sha256);toast("SHA-256 copied")}catch(e){toast(m.original_sha256)}};
   shareBtn.onclick=async()=>{
     let restored;
     try{if(!ver.ok)throw new Error("seal broken");restored=await restorePayload(opened);}
     catch(e){toast("Share refused: "+e.message);return;}
-    const name=restored.name;
+    const name=restored.name,shareMime=restored.exactVerified?shownMime:mime;
     if(window.KP26Android&&window.KP26Android.shareFile){
       const buf=restored.data;let bin="";
       for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));
-      toast(window.KP26Android.shareFile(name,mime,btoa(bin))?"Share sheet opened":"Share failed (sharing needs Android 10 or newer)");return;}
-    try{await navigator.share({title:name,files:[new File([restored.data],name,{type:mime})]})}catch(e){toast("Share unavailable — use Download")}};
+      toast(window.KP26Android.shareFile(name,shareMime,btoa(bin))?"Share sheet opened":"Share failed (sharing needs Android 10 or newer)");return;}
+    try{await navigator.share({title:name,files:[new File([restored.data],name,{type:shareMime})]})}catch(e){toast("Share unavailable — use Download")}};
   againBtn.onclick=async()=>{
-    const prev=packMode;packMode="max";toast("Trying max shrink again…");
+    // From an original: the smaller copy is added beside it, and the original
+    // stays. From a copy: a still smaller one takes its place, after a question.
+    if(!gives&&!await ask("The copy you have now will be replaced by a smaller one of lower quality."+
+      (pair?" The original in your library stays.":" The original is not in your library.")+" Go on?","Shrink again"))return;
+    if(gives&&alreadyHeld(m.original_sha256,v.group,"max")){toast("A Max copy of this file is already in your library");return}
+    const prev=packMode;packMode="max";toast("Trying max shrink…");
     try{
       if(!ver.ok)throw new Error("seal broken");
       // Is the stored copy the original itself? Then a new pass is measured
       // against the original, like any first shrink.
-      const fromOriginal=m.strategy==="stored-raw"&&m.exact_reconstruction===true;
-      const f=new File([opened.payload],m.original_name.replace(/\.[^.]+$/,"")+"."+m.payload_ext,{type:mime});
+      const fromOriginal=gives;
+      const f=fromOriginal?new File([(await restorePayload(opened)).data],m.original_name,{type:shownMime})
+        :new File([opened.payload],m.original_name.replace(/\.[^.]+$/,"")+"."+m.payload_ext,{type:mime});
       const{manifest:nm,payload:np}=await packFile(f);
       // A second pass over a copy that is not the original can only be
       // described honestly when it is perceptual: an "exact" one would have
       // to be undone twice, which a container cannot say.
-      if(nm.payload_bytes<m.payload_bytes&&(fromOriginal||nm.exact_reconstruction===false)){
+      if(nm.payload_bytes<m.payload_bytes&&nm.exact_reconstruction===false){
         // The new container is sealed again with these fields inside it, so
         // the file that is downloaded says the same as the library does.
         nm.original_name=m.original_name;nm.original_bytes=m.original_bytes;nm.original_sha256=m.original_sha256;
@@ -1183,26 +1413,35 @@ async function showDetail(v){
         const nc=await sealContainer(nm,np);
         const no=await openKp26(nc);
         if(!no.verification.ok)throw new Error("the new seal did not verify");
-        await dbDel(item.id);
-        await saveItem(no.manifest,nc,no.payload);toast("Shrunk further: "+fmtBytes(m.payload_bytes)+" → "+fmtBytes(nm.payload_bytes));
+        // The new item is saved first: if there is no room for it, nothing is lost.
+        await saveItem(no.manifest,nc,no);
+        if(!fromOriginal)await dbDel(item.id);
+        toast((fromOriginal?"Smaller copy added, the original stays: ":"Shrunk further: ")+fmtBytes(m.payload_bytes)+" → "+fmtBytes(nm.payload_bytes));
         closeDetail();refresh();
-      }else toast("Already at max shrink — kept as is ✓");
+      }else toast(fromOriginal?"No smaller copy came out"+(lastShrinkError?": "+lastShrinkError:"")+". Nothing was changed.":"Already at max shrink — kept as is ✓");
     }catch(e){toast("Shrink again failed: "+e.message)}
     packMode=prev;};
 }
 
-const pick=input=>e=>{const files=Array.from(e.target.files||[]);
+const pick=asContainers=>e=>{const files=Array.from(e.target.files||[]);
   e.target.value="";   // so the same file can be picked again
-  addFiles(files)};
+  addFiles(files,asContainers)};
+function pickOne(id,then){
+  const input=$(id);
+  input.onchange=()=>{const file=(input.files||[])[0];input.value="";if(file)then(file)};
+  input.click();
+}
+$("checkBtn").onclick=()=>pickOne("checkInput",checkFile);
 $("addBtn").onclick=()=>$("fileInput").click();
 $("openBtn").onclick=()=>$("kp26Input").click();
-$("fileInput").onchange=pick();
-$("kp26Input").onchange=pick();
+$("fileInput").onchange=pick(false);
+$("kp26Input").onchange=pick(true);
 $("search").oninput=e=>{query=e.target.value.toLowerCase();refresh()};
 $("errOk").onclick=()=>{$("errBox").style.display="none"};
 $("detail").addEventListener("click",e=>{if(e.target===$("detail"))closeDetail()});
 addEventListener("keydown",e=>{if(e.key==="Escape"){
-  if($("errBox").style.display==="block")$("errBox").style.display="none";
+  if(ask.end)ask.end(false);
+  else if($("errBox").style.display==="block")$("errBox").style.display="none";
   else if($("detail").classList.contains("open"))closeDetail()}});
 const drop=$("drop");
 ["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{
@@ -1218,7 +1457,9 @@ setMode(packMode,true);
 $("sortSel").onchange=e=>{sortMode=e.target.value;refresh()};
 $("cancelBtn").onclick=()=>{cancelFlag=true;progress(null);toast("Cancelling…")};
 $("selectBtn").onclick=()=>{selectMode=!selectMode;selected.clear();$("selectBtn").textContent=selectMode?"Done":"Select";refresh()};
-$("bulkDel").onclick=async()=>{for(const id of selected)await dbDel(id);toast(selected.size+" removed");selected.clear();refresh()};
+$("bulkDel").onclick=async()=>{
+  if(!await mayRemove(views.filter(v=>selected.has(v.item.id))))return;
+  for(const id of selected)await dbDel(id);toast(selected.size+" removed");selected.clear();refresh()};
 $("bulkDl").onclick=async()=>{let n=0;
   for(const v of views){if(!selected.has(v.item.id)||!(v.item.container instanceof Blob))continue;
     await saveToPhone(v.item.container,v.fileName+".kp26");n++;}

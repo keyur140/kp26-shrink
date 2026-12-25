@@ -49,6 +49,7 @@ These were made by the AI assistant while it wrote the second pull request, and 
 | 18 | Five of the points that were open change what the tools do (O1 to O4 and O9, below). Fix them? | Yes. The author's words: "If you fixing mistakes and making it bulletproof then yes". Taken as a yes to fixes and hardening, and to nothing else. The plan registered on OSF is not touched. No code is frozen on OSF: the plan asks for a code freeze before the run, and that freeze has not been made, so these are changes before the freeze ([`DEVIATIONS.md`](DEVIATIONS.md)). Pull request 3: engine 0.5.3, app 1.1.2 |
 | 19 | A new wish of the author: open any `.kp26` file in the app and get the original back (A3) | The options were put to the author, who chose "Build all of it": unpackers for zstd, xz, bzip2 and Brotli inside the app with no outside library, containers of several files, pairing a shrunk item with its Exact original, a check "is this the original?", plain buttons, and the signature check. It is its own pull request after the fixes, and it is not part of app 1.1.2 |
 | 20 | Version numbers, and a release | The author's word: the app with the fixes is 1.1.2, and there is no release and no tag until the author says so |
+| 33 | Merge the fixes (pull request 3: engine 0.5.3, app 1.1.2)? | Yes. Merged on the author's word on 25 Dec 2026 |
 
 ### Choices inside pull request 3
 
@@ -68,6 +69,18 @@ These were made by the AI assistant while it wrote the third pull request, and w
 | 30 | The saved benchmark results, once more (10) | Left as they are. The tool for a second run saves each run under a name with the date and the engine, and refuses to replace a saved run |
 | 31 | Faults that were found on the way and are outside the five points (E15 to E20, A9 to A12) | Fixed in the same pull request, each with a test, and each listed in [`ISSUES.md`](ISSUES.md). They are faults that lose or mislabel something, not new features |
 | 32 | What was found and not changed | Written down, as a limit or as open: the sound of a video is not measured (E21, O10), the "worst second" of a short end piece (B8, O7), what a browser records of a video (A13), and "Shrink again" without a question (A14) |
+
+### Choices inside pull request 4 (app 1.2.0)
+
+These are the AI assistant's choices for the wish in row 19. The author can change each of them.
+
+| # | Question | Choice |
+|---|---|---|
+| 34 | "No outside library": what about the word list of Brotli? | All unpacking code is written here. The format needs 122,784 fixed bytes of words that every Brotli program shares. They cannot be made up, so they are taken from the Brotli library, as data, under its MIT licence ([`NOTICE.md`](NOTICE.md)) |
+| 35 | What stands for "this is the original"? | Only the SHA-256 in the container. The checksums inside the packed formats are not used |
+| 36 | "Shrink again" on an Exact item | It adds a smaller copy beside the original. That is safer than the question that was planned: nothing is lost by a wrong tap |
+| 37 | The same file twice in the library | One original, and one smaller copy for each mode, may stand side by side. Before, a file whose shrunk copy was there could not be added in Exact mode |
+| 38 | Opening by double click on a computer | Not built, because it could not be proved in a real browser (A16) |
 
 ## Open: waiting for the author
 

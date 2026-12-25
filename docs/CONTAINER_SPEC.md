@@ -270,15 +270,21 @@ A payload that is really a playlist, or any other format that can make
 a decoder open further files, is refused for that reason.
 
 ## What the app opens
-KP26 Shrink OS (the app) opens single-file containers (`kp26shrink/<n>`)
-and checks every field of the manifest that it shows: text must be
-text, sizes must be whole numbers, hashes must be 64 hex digits, and the
-fields of "What comes back" must have their types and must not
-contradict each other. It
-restores `stored-raw` and `gzip` payloads itself. For any other strategy
-it says so and points to `kp26shrink.py unpack`; a bundle is unpacked
-with the Python engine. Nothing from a container is ever placed in the
-page as markup.
+KP26 Shrink OS (the app) opens containers of one file and, since app
+1.2.0, bundles. It checks every field of the manifest that it shows, for
+every file of a bundle: text must be text, sizes must be whole numbers,
+hashes must be 64 hex digits, and the fields of "What comes back" must
+have their types and must not contradict each other. In a bundle every
+file must have a payload entry of its own.
+
+The app undoes `stored-raw`, `gzip`, `zstd-19`, `xz-9`, `lzma-9`, `bz2-9`
+and `brotli-11` itself, never past `original_bytes` and up to 2 GiB, and
+hands out an original only when its SHA-256 is `original_sha256`. An
+xz payload must use the LZMA2 filter alone, and a zstd payload must need
+no dictionary: that is what the engine writes. For a recipe the app
+points to `kp26shrink.py unpack`. It checks `signature.json` with a
+public key the person gives it. Nothing from a container is ever placed
+in the page as markup.
 
 ## Compatibility
 v1 containers (manifest + payload, no integrity.json) verify by

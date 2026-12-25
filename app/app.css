@@ -161,3 +161,15 @@ padding:10px 14px;color:#c9fff5;font-size:14px;display:flex;gap:10px;flex-wrap:w
   .drop,.hint,.updateBar{max-width:min(1244px,calc(100% - 36px))}
   header{padding-left:max(18px,calc((100% - 1280px)/2 + 18px));padding-right:max(18px,calc((100% - 1280px)/2 + 18px))}
 }
+
+/* --- 1.2.0: what a mode keeps, copies and originals, bundles, questions --- */
+.modeNote{width:100%;color:var(--muted);font-size:13px;line-height:1.5}
+.note{background:#f6c45318;border:1px solid #f6c45355;border-radius:14px;padding:10px 14px;color:#ffe1a0;font-size:14px;line-height:1.5}
+.note.good{background:#2dd4bf18;border-color:#2dd4bf66;color:#c9fff5}
+.bundle{margin-top:10px}
+.bundleRow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #ffffff10}
+.bundleName{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.found li{margin:10px 0;overflow-wrap:anywhere}
+p.hash{word-break:break-all;color:var(--muted)}
+#askBox{display:none;position:fixed;inset:0;background:#05081add;z-index:70;padding:24px;overflow:auto}
+#askText{line-height:1.6;overflow-wrap:anywhere}

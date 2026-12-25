@@ -1,3 +1,58 @@
+## Open any .kp26 in the app (2026-12-25, app v1.2.0; engine stays v0.5.3-intelligent)
+
+On `main`. Not a GitHub release and not a tag: v1.1.0 stays the archived
+release until the author makes a new one. The website serves app 1.2.0
+from this change on. The author asked for this and chose "Build all of
+it" (`DECISIONS.md`, 19). The Python tools and the container format are
+not changed.
+
+**What is new**
+- **The app gives back the original from every container that holds it**,
+  whichever compressor packed it: gzip, zstd, xz, LZMA, bzip2 or Brotli.
+  Before, it could undo gzip only (A3). An original is handed out only
+  when its SHA-256 is the one in the container.
+- **Bundles.** A container with several files is one item in the library.
+  Each file has a download button, and there is one for all.
+- **A smaller copy finds its original.** When both are in the library, the
+  copy shows "Download original". They are matched by SHA-256.
+- **"Is this the original?"** Pick any file, and the app says whether it
+  is, byte for byte, the original of something in the library, or a copy.
+- **Signatures** are checked in the app with the signer's public key.
+- **Plain words before something is lost (A14).** Under the mode buttons
+  the app says that Smart and Max keep a copy and not the original, and
+  every copy says it again. A smaller copy of an Exact item is added
+  beside it and no longer replaces it. The app asks before a copy is
+  replaced and before the last exact copy is removed.
+- A file whose shrunk copy is in the library can now be added in Exact
+  mode too. Before, it was refused as a duplicate.
+- A single `.kp26` that is opened shows its content at once.
+- A picture or sound that an engine up to 0.5.2 had encoded again under
+  the word "exact" comes back as that new file, and the app says so.
+  Before, its download was refused.
+
+**How it is built**
+- `app/unpack.js`: four unpackers written from the published formats, with
+  no outside code. They run in a worker for larger files, and in the page
+  where there is no worker.
+- `app/brotli-words.js`: the word list that every Brotli program needs. It
+  is data from the Brotli library under the MIT licence (`NOTICE.md`).
+- The update from app 1.1.2 brings the two new files with it, each checked
+  against its SHA-256.
+
+**Limits**
+- Recipes and files of more than 2 GiB stay with the Python tool (A15). A
+  double click on a computer does not open the app (A16).
+
+**Tests**
+- 207 tests (before: 193). New: `tests/test_unpack.py` (8 tests: each
+  unpacker against the real program on files of many kinds, every word and
+  every word change of Brotli, damaged data, data that expands without
+  end) and 6 tests of the app with containers made by the engine.
+- Tried by hand in Chromium on 2026-12-25, on a phone-sized screen: the
+  step from 1.1.2 to 1.2.0 with an existing library, the compressors
+  without a network connection, pairing, bundles, signatures and the
+  questions. No other browser and no phone was tried (A8).
+
 ## Five open points fixed (2026-12-25, engine v0.5.3-intelligent, app v1.1.2)
 
 On `main`. Not a GitHub release and not a tag: v1.1.0 stays the archived

@@ -40,7 +40,7 @@ python3 tools/sums.py --check        # every file against SHA256SUMS.txt
 sha256sum -c --quiet SHA256SUMS.txt  # the same check without Python
 ```
 
-`main` holds the fixes of 25 December 2026 (app 1.1.2, engine 0.5.3). Release `v1.1.0` is older: engine 0.5.0, app 1.1.0, and no `SHA256SUMS.txt` yet. To look at it: `git checkout v1.1.0`.
+`main` holds the fixes of 25 December 2026 (app 1.2.0, engine 0.5.3). Release `v1.1.0` is older: engine 0.5.0, app 1.1.0, and no `SHA256SUMS.txt` yet. To look at it: `git checkout v1.1.0`.
 
 The archived copy of v1.1.0 on Zenodo is one file, `keyur140/kp26-shrink-v1.1.0.zip`: 195,821 bytes, MD5 `8c62e041bdcc34e8e70a769a590f0fca` (as Zenodo showed it on 25 December 2026).
 
@@ -65,7 +65,7 @@ The Python packages are not pinned to exact versions. The run on a second machin
 ## 3. Run the tests
 
 ```bash
-python3 -m unittest discover -s tests      # 193 tests
+python3 -m unittest discover -s tests      # 207 tests
 ```
 
 They take about 20 seconds on the machine used here. GitHub runs them on every change, on Python 3.10, 3.11, 3.12, 3.13 and 3.14 ([tests](https://github.com/keyur140/kp26-shrink/actions/workflows/tests.yml)). The tools are tested on Linux only.

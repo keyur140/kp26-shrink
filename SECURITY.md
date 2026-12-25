@@ -55,12 +55,13 @@ Each line has tests in [`tests/`](tests). They run on every change, on five vers
 | 11 | A container has one layout ([`docs/CONTAINER_SPEC.md`](docs/CONTAINER_SPEC.md), "Layout"). The engine, the second checker and the app refuse every other file, and no single changed byte makes them disagree. So one file cannot show two contents | `test_layout.py` |
 | 12 | A promise is checked before anything is written: "the same file", and "the same pixels or samples". A manifest whose promises contradict each other is refused | `test_what_is_kept.py`: what the container says |
 | 13 | `sign` puts no signature on a container whose seal does not hold | `test_what_is_kept.py`: hardening |
+| 14 | The app's unpackers for zstd, xz, bzip2 and Brotli treat their input as hostile: every length is checked, the output never grows past the declared size, and the result is handed out as an original only when its SHA-256 is right | `test_unpack.py`. `test_app.py`: open any container |
 
 The app was also driven in a real browser by hand ([`ISSUES.md`](ISSUES.md), A8).
 
 ## Which version gets fixes
 
-`main` and the website: app 1.1.2 and engine 0.5.3. **Release v1.1.0 and its Android app file do not have the fixes of 25 December 2026** ([`ISSUES.md`](ISSUES.md), A4 and P2). Until there is a new release, use the app on the website and the code on `main`.
+`main` and the website: app 1.2.0 and engine 0.5.3. **Release v1.1.0 and its Android app file do not have the fixes of 25 December 2026** ([`ISSUES.md`](ISSUES.md), A4 and P2). Until there is a new release, use the app on the website and the code on `main`.
 
 ## Open points that are known
 

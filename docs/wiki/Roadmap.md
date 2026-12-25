@@ -15,16 +15,7 @@ This page lists what exists, what comes next, and what is only an idea. Nothing 
 | App 1.1.0 | KP26 Shrink OS in the browser and as an Android app. Release v1.1.0 on 24 Dec 2026 |
 | 25 Dec 2026 | Safety fixes (app 1.1.1, engine 0.5.1), the update system where the person decides, Exact mode made truly exact (engine 0.5.2), every page checked against the code |
 | 25 Dec 2026 | Five open points fixed (engine 0.5.3, app 1.1.2): one layout for a container, every sound channel and transparency kept, one meaning of "exact", plain compressors tried on every file, and profiles that do what their names say |
-
-## Next in the app
-
-The author asked for this on 25 Dec 2026 ([decisions](https://github.com/keyur140/kp26-shrink/blob/main/DECISIONS.md), 19). It is in work, and it is not in app 1.1.2.
-
-- Open any `.kp26` file in the app and get its file back: unpackers for zstd, xz, bzip2 and Brotli inside the app, with no outside library.
-- Open a container of several files.
-- Pair a smaller copy with its Exact original, and a check "is this the original?".
-- Check signatures in the app.
-- Say in plain words that Smart and Max keep no original, and ask before "Shrink again" replaces an Exact item ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A14).
+| 25 Dec 2026 | App 1.2.0: opens every kind of `.kp26` that holds a file and gives the original back, bundles, a copy that finds its original, "Is this the original?", the signature check, and a question before something is lost |
 
 ## Next: what the registered test needs
 
