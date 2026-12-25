@@ -37,16 +37,34 @@ The same file is not added twice: the app notices the same SHA-256 and says so.
 - For a video the container says honestly `quality_db: null` and `quality_measured: false`. If the video cannot be made smaller, it is kept as the same file and the app shows the reason. A video that the browser records again keeps at most two sound channels, and the recorded file states no length. That was seen in Chromium.
 - A copy made by Smart or Max lists what it does not carry: tags such as camera data, date and place, the picture's own colour profile (the browser converts the colours to sRGB), a smaller size, and for a video what became of its sound. The detail view shows this as "Not carried". It also says what comes back: the original file, the same content in a new file, or a smaller version.
 - When you add several files at once, one message at the end says what was added, what was kept exact and why, and what was not added and why.
-- "Shrink again" works from the copy in the library. When that copy is not the original, the new quality is measured against the copy, and the container says so. **It replaces the item in the library and does not ask first.** When the item is an Exact copy, download the file or its `.kp26` before you shrink it again ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A14).
+- **"Add a smaller copy (Max)"** on an Exact item puts a smaller copy beside it. The original stays.
+- **"Shrink again (Max)"** on a copy makes a still smaller one, which takes its place. The app asks first. The new quality is measured against the copy, not against the original, and the container says so.
+- Before the last exact copy of a file is removed from the library, the app asks.
+
+## Get the original back
+
+Open any `.kp26` file with **Open .kp26**, or drop it on the page. The app checks the seal and says what is in it:
+
+| What the container holds | What you can download |
+|---|---|
+| The original, stored as it is or packed with gzip, zstd, xz, LZMA, bzip2 or Brotli | **The original, byte for byte.** The app compares its SHA-256 before it gives you the file |
+| The same content in a new file (a lossless picture or sound format) | That new file. The original file itself is not inside |
+| A smaller copy | The copy. **The original is not inside, and nothing can bring it back from there** |
+| Several files | Each file by itself, or all of them |
+| A recipe | Nothing in the app. `kp26shrink.py unpack` makes the file |
+
+- **A copy finds its original.** When the library holds a smaller copy and, as another item, the exact original of the same file, the copy shows a **Download original** button. The two are matched by SHA-256, not by name.
+- **"Is this the original?"** Pick any file. The app says whether it is, byte for byte, the original of something in your library, or only a copy. The file is read on your device and not added.
+- **Signature.** If a container is signed, choose the signer's public key, and the app says whether it was signed with that key. Whose key it is, you have to know yourself.
+
+The unpackers for zstd, xz, bzip2 and Brotli are written in this repository. The [tests](https://github.com/keyur140/kp26-shrink/blob/main/tests/test_unpack.py) compare them with the real programs, also on damaged files. A large file is unpacked in the background, so the screen stays alive.
 
 ## What the app cannot do
 
-- **Give back every container from the Python tool.** The app gives back files that were stored as they are or with gzip. For containers packed another way (zstd, xz, Brotli, lossless picture and sound formats, recipes), it shows and checks them and points to `kp26shrink.py unpack` for the file.
-- **Open a container of several files.** Use the Python tool.
-- **Check signatures.**
+- **Bring back an original that was never stored.** Smart and Max keep a smaller copy only.
+- **Make a file from a recipe**, or unpack a file of more than 2 GiB. Use the Python tool.
+- **Open by a double click on a computer.** Use the button, or drop the file on the page ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A16).
 - **Keep your library safe for ever.** The library is in the browser's storage. A browser may clear it when space is short. Keep exports of what matters.
-
-The first three points are next on the [roadmap](Roadmap).
 
 ## Updates: you decide
 
@@ -62,4 +80,4 @@ On the author's own phone, with v1.1.0 on 24 Dec 2026, 6 items went from 139.18 
 
 ## For developers
 
-The app is plain HTML, CSS and JavaScript with no outside library. Its source is in [`app/`](https://github.com/keyur140/kp26-shrink/tree/main/app). One tool writes the list of file hashes and makes the copies for the website and for Android, and the tests fail when a copy is out of date ([app/README.md](https://github.com/keyur140/kp26-shrink/blob/main/app/README.md)).
+The app is plain HTML, CSS and JavaScript with no outside code library. The word list that the Brotli format needs is data from the Brotli library ([notice](https://github.com/keyur140/kp26-shrink/blob/main/NOTICE.md)). Its source is in [`app/`](https://github.com/keyur140/kp26-shrink/tree/main/app). One tool writes the list of file hashes and makes the copies for the website and for Android, and the tests fail when a copy is out of date ([app/README.md](https://github.com/keyur140/kp26-shrink/blob/main/app/README.md)).

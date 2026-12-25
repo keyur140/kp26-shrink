@@ -40,7 +40,7 @@ The shrinking itself is done by well-known tools such as zstd, Brotli, WebP, Opu
 |---|---|
 | ✅ 24 Dec 2026 | The plan for the real test (benchmark v2) was registered on OSF: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3) |
 | ✅ 24 Dec 2026 | Release [v1.1.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.1.0): the Python tools, the app, and an Android app file. Archived on Zenodo: [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) |
-| ✅ 25 Dec 2026 | A check of the whole repository. Safety fixes, corrections, and five of the open points fixed, on `main` and on the website: app 1.1.2, engine 0.5.3. Not yet a release ([what changed](CHANGELOG.md)) |
+| ✅ 25 Dec 2026 | A check of the whole repository. Safety fixes, corrections, five of the open points fixed, and an app that opens every kind of `.kp26` with a file in it, on `main` and on the website: app 1.2.0, engine 0.5.3. Not yet a release ([what changed](CHANGELOG.md)) |
 | ⏳ Next | Build benchmark v2 as it was registered, and run it once |
 | ⏳ Wanted | Someone outside the lab repeats a test ([how](https://github.com/keyur140/kp26-shrink/wiki/Check-it-yourself)) |
 
@@ -165,7 +165,7 @@ On your computer (Python 3.10 or newer, with `ffmpeg`, `zstd` and `xz`; the full
 git clone https://github.com/keyur140/kp26-shrink && cd kp26-shrink
 python3 tools/sums.py --check                  # every file has the SHA-256 that is listed
 pip install -r requirements.txt
-python3 -m unittest discover -s tests          # 193 tests
+python3 -m unittest discover -s tests          # 207 tests
 python3 tools/check_numbers.py                 # every number on this page comes from a saved result
 python3 kp26shrink.py pack photo.jpg --mode exact -o photo.kp26
 python3 kp26verify.py photo.kp26               # a second program, which shares no code with the first
@@ -193,12 +193,12 @@ python3 kp26verify.py archive.kp26 --pubkey key.pem    # the second checker, als
 |---|---|
 | [`kp26shrink.py`](kp26shrink.py) | The engine: pack, try, unpack, info, verify, sign |
 | [`kp26verify.py`](kp26verify.py) | A second checker, written from the [specification](docs/CONTAINER_SPEC.md). It shares no code with the engine |
-| [`app/`](app) | KP26 Shrink OS: the app for the browser, plain HTML, CSS and JavaScript with no outside library. [Open it](https://keyur140.github.io/kp26-shrink/) |
+| [`app/`](app) | KP26 Shrink OS: the app for the browser, plain HTML, CSS and JavaScript with no outside code library (it carries the word list of the Brotli format, [see the notice](NOTICE.md)). [Open it](https://keyur140.github.io/kp26-shrink/) |
 | [`android/`](android) | A thin Android wrapper around the same app. The app file of release v1.1.0 does **not** have the safety fixes of 25 Dec 2026 yet |
 | [`kp26store.py`](kp26store.py) | An experiment: a store that cuts files into chunks, keeps each chunk once, and can rebuild one lost chunk per group |
 | [`benchmark.py`](benchmark.py), [`tools/`](tools) | The benchmark, and the checkers of this repository |
 
-The Python engine and the app are numbered separately: engine 0.5.3 and app 1.1.2 on `main`. A release carries the number of the app.
+The Python engine and the app are numbered separately: engine 0.5.3 and app 1.2.0 on `main`. A release carries the number of the app.
 
 ## Find your way
 

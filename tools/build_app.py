@@ -34,7 +34,8 @@ WEB = ROOT / "docs"
 ANDROID = ROOT / "android" / "app" / "src" / "main" / "assets"
 
 # Every file of the app, in the order a person would list them.
-APP_FILES = ["index.html", "app.js", "app.css", "manifest.webmanifest",
+APP_FILES = ["index.html", "app.js", "unpack.js", "brotli-words.js", "app.css",
+             "manifest.webmanifest",
              "icon.svg", "icon-192.png", "icon-512.png",
              "icon-maskable-512.png", "apple-touch-icon.png"]
 # Served next to the app, but not part of a version: the worker itself, and the list.
@@ -102,7 +103,7 @@ def problems():
             if not dst.exists() or dst.read_bytes() != src.read_bytes():
                 found.append(f"{dst.relative_to(ROOT)} is not the same as app/{name}")
     page = (APP / "index.html").read_text(encoding="utf-8")
-    for name in ("app.js", "app.css", "manifest.webmanifest", "icon.svg",
+    for name in ("app.js", "unpack.js", "brotli-words.js", "app.css", "manifest.webmanifest", "icon.svg",
                  "icon-192.png", "apple-touch-icon.png"):
         if f'"{name}"' not in page:
             found.append(f"app/index.html does not use {name}")

@@ -17,7 +17,7 @@
 | **CRF** | A quality setting of video encoders. A higher number means a smaller file and lower quality |
 | **dB** (decibel) | The unit in which closeness to the original is measured here. More is better |
 | **DOI** | A permanent link to a published item, such as a registered plan or an archived release |
-| **Ed25519** | The kind of digital signature the Python tool uses |
+| **Ed25519** | The kind of digital signature the Python tool uses. The app can check it |
 | **Exact** | The promise that the same file comes back, byte for byte |
 | **Exploratory** | A test done to learn and to find mistakes. Its numbers are honest, but they are not proof. Everything measured so far is exploratory |
 | **Fallback** | A shrink mode that ends without loss, because no lossy candidate passed its gate. The container says so (`fallback_to_exact`). It is never silent |

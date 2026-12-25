@@ -6,8 +6,8 @@ End-to-end app for KP26 Shrink: add photos, videos, audio and files;
 they are packed into sealed `.kp26` containers (same format as the
 Python engine, Merkle integrity included), stored in your on-device
 library (IndexedDB), and browsable with search, filters, previews and
-a preservation-contract detail view. Open a single-file `.kp26` made by
-the Python toolkit — the seal is verified before preview. Nothing is
+a preservation-contract detail view. Open any `.kp26` made by the
+Python toolkit — the seal is verified before preview. Nothing is
 uploaded anywhere.
 
 Run: serve this folder over http(s) or open via a local server, e.g.
@@ -19,7 +19,9 @@ It works offline once it has been opened one time.
 | File | What it is |
 |---|---|
 | `index.html` | the page: structure only, no script and no style inside it |
-| `app.js` | all of the app's code |
+| `app.js` | the app's code |
+| `unpack.js` | unpackers for zstd, xz, bzip2 and brotli, written here; also runs as a worker |
+| `brotli-words.js` | the fixed word list of the brotli format: data from the brotli library, MIT licence |
 | `app.css` | all of its styles |
 | `sw.js` | the service worker: keeps a checked copy for offline use |
 | `version.json` | the release list: version, what is new, SHA-256 of every file |
@@ -74,7 +76,7 @@ do. See that page for the rules a container must keep.
 
 ## Scope
 
-Honest scope v1.1.2: image shrink is WebP with a measured PSNR gate
+Honest scope v1.2.0: image shrink is WebP with a measured PSNR gate
 (Smart >=30 dB, Max >=24 dB vs original at output dimensions,
 transparency counted; failing candidates rejected, held exact
 declared). A moving picture is always held exact. Video shrink (native
@@ -87,12 +89,11 @@ Files/audio gzip exact; Download restores original bytes + name,
 SHA-256 checked, and never past the size the manifest declares.
 Open/verify-all checks the layout of the container and recomputes all
 entry hashes and the Merkle root. The
-app restores `stored-raw` and `gzip` payloads itself; for containers
-packed another way by the Python engine (zstd, xz, brotli, lossless
-picture and sound formats, recipes) it shows and verifies them, and
-points to `kp26shrink.py unpack` for the file. A bundle of several files
-is unpacked with the Python engine. "Shrink again" works from the
-stored copy: when that copy is not the original, the new quality figure
-is measured against the copy, and the container says so. It replaces
-the item in the library and does not ask first (`ISSUES.md`, A14). Full
+app gives back the original from `stored-raw`, `gzip`, `zstd-19`, `xz-9`,
+`lzma-9`, `bz2-9` and `brotli-11` payloads, also from a bundle; recipes
+stay with `kp26shrink.py unpack`. A shrunk item finds its original when
+an exact copy is in the library too. "Add a smaller copy" keeps the
+Exact item; "Shrink again" replaces a copy after a question, and its
+quality figure is measured against that copy, and the container says so.
+A signature is checked with a public key the person picks. Full
 codec candidate search stays in the Python engine.

@@ -64,7 +64,7 @@ All three refuse:
 - a missing payload, or any hash or Merkle root that does not match
 - a name inside the manifest that is not one plain file name
 
-`kp26verify.py` and the app also refuse a format they do not know. `kp26verify.py` also refuses a signature that does not fit the public key it was given. The app opens containers of one file. For a container of several files it points to the Python tool.
+`kp26verify.py` and the app also refuse a format they do not know. `kp26verify.py` also refuses a signature that does not fit the public key it was given. The app opens containers of one file and of several files.
 
 ## Signing
 
@@ -74,7 +74,7 @@ python3 kp26shrink.py sign archive.kp26 --key my.key --pub my.pub
 python3 kp26verify.py archive.kp26 --pubkey my.pub  # refuses if the signature does not fit
 ```
 
-Signing uses Ed25519 through OpenSSL. `sign` checks the seal first and refuses a container that does not verify. Limits: keys cannot be replaced or withdrawn inside the format, and there is no trusted time stamp. The app does not check signatures.
+Signing uses Ed25519 through OpenSSL. `sign` checks the seal first and refuses a container that does not verify. Limits: keys cannot be replaced or withdrawn inside the format, and there is no trusted time stamp. The app checks a signature when you give it the public key (since app 1.2.0).
 
 ## Look for yourself
 

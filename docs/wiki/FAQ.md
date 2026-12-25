@@ -31,7 +31,7 @@ No. The code is free under the AGPL-3.0 licence. Another licence can be bought f
 Only **Exact** mode promises it. Then the returned file has the same SHA-256 as the original, and if it does not, nothing is written. The other modes of the Python tool sometimes keep the file itself too, when nothing smaller passes the check. The container then says so.
 
 **What do Smart and Max do?**
-They make a smaller version that looks or sounds close to the original. It is **not** the same file, and the container says so. The original is not kept beside it. In the Python tool these modes are called `small` and `tiny`. [The limits](Preservation-Contracts#level-2-perceptual).
+They make a smaller version that looks or sounds close to the original. It is **not** the same file, and the container says so. The original is not kept beside it, unless you add the file in Exact mode too. In the Python tool these modes are called `small` and `tiny`. [The limits](Preservation-Contracts#level-2-perceptual).
 
 **What does "30 dB" mean?**
 It is a measure of how close the smaller version is to the original. More is better. The tool accepts a result in `small` mode only at 30 dB or more on average, and 24 dB or more in the worst part. A number is not the same as "looks good to you": look at the result before you delete an original.
@@ -61,6 +61,12 @@ Not yet. The Android app of release v1.1.0 does not have the safety fixes of 25 
 
 **Why is there no quality number for video in the app?**
 Because the app does not measure it, and it does not pretend to. The container says `quality_measured: false`. The Python tool does measure video quality.
+
+**Can I open any `.kp26` file and get the original back?**
+Yes, if the original is in it. Open the file in the app and press **Download original**: this works for files from the app and from the Python tool, whichever compressor packed them, and also for several files in one container. If the container holds only a smaller copy, the original is not in it, and no program can bring it back. The app tells you which of the two you have. [More](Shrink-OS-App#get-the-original-back).
+
+**Does this hold for photos, video and sound too?**
+Yes. What counts is how the file was packed, not what kind it is. Packed in Exact mode, a photo, a video or a sound comes back as the same file with the same quality, down to the last byte.
 
 ## Trust
 
@@ -99,7 +105,7 @@ KEYUR SHAILESHKUMAR PATEL, as an independent project under the name KP26 Researc
 The author's own way of working, so that research can be checked and not only trusted. [The method](https://github.com/keyur140/kp26-method). [How this project scores](KP26-checklist).
 
 **Why are there two version numbers?**
-The Python engine counts 0.5.x. The app and the releases count 1.1.x. Release v1.1.0 holds engine 0.5.0. On `main` today the app is 1.1.2 and the engine 0.5.3.
+The Python engine counts 0.5.x. The app and the releases count 1.x. Release v1.1.0 holds engine 0.5.0. On `main` today the app is 1.2.0 and the engine 0.5.3.
 
 **How do I cite it?**
 Use the "Cite this repository" button on GitHub, or [CITATION.cff](https://github.com/keyur140/kp26-shrink/blob/main/CITATION.cff). The archived release has the DOI [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748).

@@ -35,6 +35,11 @@ ANDROID = ROOT / "android" / "app" / "src" / "main" / "assets"
 MARK = '<img src=x onerror="window.__kp26_poc=1">'
 
 
+# What one version is in the browser's store: every file of the app, the
+# address "./" and the list.
+SAVED = len(json.loads((APP / "version.json").read_text(encoding="utf-8"))["files"]) + 2
+
+
 def app_js():
     return (APP / "app.js").read_text(encoding="utf-8")
 
@@ -42,7 +47,9 @@ def app_js():
 def app_logic():
     """Everything in app/app.js above the screen code."""
     js = app_js()
-    return js[:js.index("/* ---------- UI ----------")]
+    unpackers = "\n".join((APP / n).read_text(encoding="utf-8").replace('"use strict";', "")
+                          for n in ("brotli-words.js", "unpack.js"))
+    return unpackers + "\n" + js[:js.index("/* ---------- UI ----------")]
 
 
 def app_updates():
@@ -213,7 +220,7 @@ class TestAppPage(unittest.TestCase):
         # scripts: one file of the app; the only inline block is data, not code
         code = [s for s in page.scripts
                 if (s["attrs"].get("type") or "text/javascript") != "application/ld+json"]
-        self.assertEqual([s["attrs"].get("src") for s in code], ["app.js"])
+        self.assertEqual([s["attrs"].get("src") for s in code], ["brotli-words.js", "unpack.js", "app.js"])
         self.assertTrue(all(not s["text"].strip() for s in code))
         for s in page.scripts:
             if s["attrs"].get("type") == "application/ld+json":
@@ -338,7 +345,7 @@ class TestAppRules(unittest.TestCase):
                     self.assertFalse(got[path]["opened"], got[path])
                     self.assertTrue(got[path]["error"].startswith("manifest refused: "), got[path])
             self.assertIn("bundle", got[str(td / "bundle.kp26")]["error"])
-            self.assertIn("kp26shrink.py", got[str(td / "bundle.kp26")]["error"])
+            self.assertIn("1 to 10000 files", got[str(td / "bundle.kp26")]["error"])
             for control in ("markup.kp26", "proto.kp26"):
                 self.assertTrue(got[str(td / control)]["opened"] and got[str(td / control)]["ok"],
                                 got[str(td / control)])
@@ -441,11 +448,8 @@ class TestAppAndEngineAgree(unittest.TestCase):
         # what the app can undo itself comes back exactly; the rest is named
         import base64
         noise = got[str(self.dir / "noise.kp26")]
-        if "restored" in noise:
-            self.assertEqual(base64.b64decode(noise["restored"]), raw)
-            self.assertTrue(noise["exact"])
-        else:
-            self.assertIn("kp26shrink.py unpack", noise["restoreError"])
+        self.assertEqual(base64.b64decode(noise["restored"]), raw)
+        self.assertTrue(noise["exact"])
         self.assertIn("kp26shrink.py unpack", got[str(self.dir / "recipe.kp26")]["restoreError"])
 
     def test_canonical_form_agrees_on_text_and_numbers(self):
@@ -691,10 +695,7 @@ return out;""", cases)
                 self.assertIsNone(g["view"]["refused"])
                 if exact:           # noise: small mode fell back to the file itself
                     self.assertIs(m["fallback_to_exact"], True)
-                    if "restored" in g:
-                        self.assertTrue(g["exact"])
-                    else:           # packed in a way the app cannot undo yet
-                        self.assertIn("kp26shrink.py unpack", g["restoreError"])
+                    self.assertTrue(g["exact"], g)
                 else:               # the stored, re-encoded picture is handed out as it is
                     self.assertEqual(g["view"]["sameContent"], same_content)
                     self.assertEqual(g["restoredName"], back_name)
@@ -917,10 +918,203 @@ return out;""", {"cases": cases, "size": size,
                                  "the first: a.png was kept exact: r1 · Cancelled: the files after that were not added")
         self.assertEqual(got[5], "")
         # and the screen code says it once, at the end, where nothing covers it
-        screen = app_js()[len(app_logic()):]
+        screen = app_js()[app_js().index("/* ---------- UI ----------"):]
         run = screen[screen.index("async function addFiles("):screen.index("async function saveItem(")]
         self.assertEqual(run.count("toast("), 1)
         self.assertIn("addSummary(added,keptExact,notAdded,cancelled)", run)
+
+
+OPEN_FILES = r'''
+const fs=require("fs"),out={};
+for(const f of input){
+  try{const o=await openKp26(new Blob([fs.readFileSync(f)]));
+    const v=viewOf({id:f,manifest:o.manifest,container:new Blob(["x"]),label:"my folder"});
+    const files=[];
+    for(const x of o.files){try{const r=await restorePayload(x);
+        files.push({name:r.name,exact:r.exactVerified,sha:await sha256hex(r.data)})}
+      catch(e){files.push({error:e.message})}}
+    out[f]={ok:o.verification.ok,failures:o.verification.failures,files,
+      view:{name:v.name,exact:v.exact,same:v.sameContent,recipe:v.recipe,bundle:v.bundle,orig:v.orig,pay:v.pay,refused:v.refused}};
+  }catch(e){out[f]={error:e.message}}
+}
+return out;'''
+
+
+class TestOpenAnyContainer(unittest.TestCase):
+    """App 1.2.0: whatever the Python tool packed, the app gives back."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.dir = Path(self.td.name)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def open(self, *paths):
+        got = in_app(self, OPEN_FILES, [str(p) for p in paths])
+        return [got[str(p)] for p in paths]
+
+    def test_every_plain_compressor_of_the_engine(self):
+        src = self.dir / "page.txt"
+        data = (ROOT / "README.md").read_bytes() * 3
+        src.write_bytes(data)
+        with tempfile.TemporaryDirectory() as tmp:
+            ways = [c for c in ks.file_candidates(src, "exact", Path(tmp)) if c.get("data") is not None]
+        self.assertGreaterEqual(len(ways), 6)
+        good, lies = [], []
+        for c in ways:
+            m = dict(original_name="page.txt", original_bytes=len(data), original_sha256=ks.sha_bytes(data),
+                     strategy=c["strategy"], payload_ext=c["ext"])
+            box = {"payload." + c["ext"]: c["data"]}
+            good.append(self.dir / (c["strategy"] + ".kp26"))
+            seal(good[-1], base_manifest(c["data"], **m), box)
+            # the seal holds, but the promise about the original does not
+            lies.append(self.dir / (c["strategy"] + "-lie.kp26"))
+            seal(lies[-1], base_manifest(c["data"], **{**m, "original_sha256": "0" * 64}), box)
+            if c["strategy"] != "stored-raw":
+                lies.append(self.dir / (c["strategy"] + "-small.kp26"))
+                seal(lies[-1], base_manifest(c["data"], **{**m, "original_bytes": 1000}), box)
+        for path, g in zip(good, self.open(*good)):
+            with self.subTest(container=path.name):
+                self.assertEqual(g["files"], [{"name": "page.txt", "exact": True, "sha": ks.sha_bytes(data)}])
+                self.assertTrue(g["ok"] and g["view"]["exact"])
+        for path, g in zip(lies, self.open(*lies)):
+            with self.subTest(container=path.name):
+                self.assertTrue(g["ok"])
+                self.assertIn("expands beyond" if path.name.endswith("-small.kp26") else "do not match original SHA-256",
+                              g["files"][0]["error"])
+
+    def test_a_bundle_made_by_the_engine(self):
+        folder = self.dir / "folder"
+        (folder / "sub").mkdir(parents=True)
+        want = {"a.txt": b"first file " * 500, "b.bin": random.Random(26).randbytes(3000), "empty.txt": b""}
+        for n, d in want.items():
+            (folder / n).write_bytes(d)
+        (folder / "sub" / "a.txt").write_bytes(b"same name, other place " * 90)
+        box = self.dir / "folder.kp26"
+        ks.pack_bundle([folder], "exact", box)
+        g = self.open(box)[0]
+        self.assertTrue(g["ok"], g)
+        back = sorted((f["name"], f["sha"]) for f in g["files"])
+        self.assertEqual(back, sorted([(n, ks.sha_bytes(d)) for n, d in want.items()] +
+                                      [("a.txt", ks.sha_bytes(b"same name, other place " * 90))]))
+        self.assertTrue(all(f["exact"] for f in g["files"]))
+        v = g["view"]
+        self.assertEqual((v["bundle"], v["exact"], v["name"], v["refused"]), (True, True, "my folder", None))
+        self.assertEqual(v["orig"], sum(map(len, want.values())) + 23 * 90)
+        # one damaged file breaks the seal of the whole
+        c = ks.Container(box)
+        entries = {n: c.read(n) for n in c.names}
+        name = next(n for n in entries if n.startswith("payloads/0"))
+        entries[name] = entries[name][:-1] + bytes([entries[name][-1] ^ 1])
+        broken = self.dir / "broken.kp26"
+        ks.write_layout(broken, entries)
+        g = self.open(broken)[0]
+        self.assertFalse(g["ok"])
+        self.assertIn("payload seal broken: " + name, g["failures"])
+
+    def test_hostile_bundles_are_refused(self):
+        q = b"one file of a bundle"
+        item = {k: v for k, v in base_manifest(q).items() if k != "format"}
+        item["payload"] = "payloads/0.bin"
+        other = {**item, "payload": "payloads/1.bin"}
+        cases = {"no list": {"items": None}, "an empty list": {"items": []}, "not objects": {"items": [1]},
+                 "a name that is a path": {"items": [{**item, "original_name": "../x"}]},
+                 "a name with markup is text": {"items": [{**item, "original_name": "a<b>.txt"}]},
+                 "one payload twice": {"items": [item, item]},
+                 "a payload that is a path": {"items": [{**item, "payload": "../0.bin"}]},
+                 "a payload that is no text": {"items": [{**item, "payload": 7}]},
+                 "a payload that is not there": {"items": [item, {**item, "payload": "payloads/9.bin"}]},
+                 "a size that is no size": {"items": [item, {**other, "original_bytes": -1}]},
+                 "a bundle in a bundle": {"items": [{**item, "format": "kp26shrink-bundle/2", "items": [item]}]}}
+        paths = {}
+        for name, m in cases.items():
+            paths[name] = self.dir / (name.replace(" ", "-") + ".kp26")
+            seal(paths[name], {"format": "kp26shrink-bundle/2", **m}, {"payloads/0.bin": q, "payloads/1.bin": q})
+        for name, g in zip(paths, self.open(*paths.values())):
+            with self.subTest(case=name):
+                if name in ("a name with markup is text", "a bundle in a bundle"):
+                    # text stays text, and the inner list is never looked at
+                    self.assertEqual(len(g["files"]), 1, g)
+                else:
+                    self.assertRegex(g.get("error", ""), "^(manifest refused: |missing payload)", g)
+
+    def test_what_an_older_engine_called_exact(self):
+        """Up to 0.5.2 a picture that was written anew also said "exact". The
+        app gives the new file, and does not call it the original."""
+        q = b"fLaC stands here for a sound that was written anew"
+        path = self.dir / "old.kp26"
+        seal(path, base_manifest(q, original_name="voice.wav", original_bytes=9000, original_sha256="1" * 64,
+                                 kind="audio", strategy="flac-lossless", payload_ext="flac"), {"payload.flac": q})
+        g = self.open(path)[0]
+        self.assertEqual(g["files"], [{"name": "voice.flac", "exact": False, "sha": ks.sha_bytes(q)}])
+        self.assertEqual((g["view"]["exact"], g["view"]["same"]), (False, True))
+
+    @unittest.skipUnless(shutil.which("openssl"), "openssl not available")
+    def test_signature_with_the_right_and_the_wrong_key(self):
+        src = self.dir / "note.txt"
+        src.write_text("signed by the lab\n" * 40)
+        box, plain = self.dir / "signed.kp26", self.dir / "plain.kp26"
+        for b in (box, plain):
+            ks.pack(src, "exact", b)
+        kid = ks.keygen(self.dir / "a.key", self.dir / "a.pub")
+        ks.keygen(self.dir / "b.key", self.dir / "b.pub")
+        sig = ks.sign_container(box, self.dir / "a.key")
+        c = ks.Container(box)
+        entries = {n: c.read(n) for n in c.names}
+
+        def variant(name, **changes):
+            entries_now = {**entries, "signature.json": ks.canonical_json({**sig, **changes})}
+            ks.write_layout(self.dir / name, entries_now)
+            return self.dir / name
+        flipped = ("0" if sig["signature_hex"][0] != "0" else "1") + sig["signature_hex"][1:]
+        jobs = [(box, "a.pub"), (box, "b.pub"), (box, "note.txt"), (box, "a.key"), (plain, "a.pub"),
+                (variant("flipped.kp26", signature_hex=flipped), "a.pub"),
+                (variant("short.kp26", signature_hex="00"), "a.pub"),
+                (variant("other.kp26", algorithm="none"), "a.pub")]
+        got = in_app(self, r"""
+const fs=require("fs"),out=[];
+for(const[f,k]of input){
+  const o=await openKp26(new Blob([fs.readFileSync(f)]));
+  try{out.push(await checkSignature(o,new Uint8Array(fs.readFileSync(k))))}catch(e){out.push(e.message)}
+}
+return out;""", [[str(f), str(self.dir / k)] for f, k in jobs])
+        self.assertEqual(got[0], {"good": True, "keyId": kid})
+        self.assertFalse(got[1]["good"])
+        self.assertIn("not a public key", got[2])
+        self.assertIn("not a public key", got[3])
+        self.assertIn("not signed", got[4])
+        self.assertFalse(got[5]["good"])
+        for said in got[6:]:
+            self.assertIn("not one the app knows", said)
+
+    def test_a_copy_finds_its_original_and_a_file_is_recognised(self):
+        original, copy = b"the original file" * 50, b"a smaller copy"
+        exact = base_manifest(original, original_name="photo.png", kind="image")
+        small = base_manifest(copy, original_name="photo.png", kind="image", mode="smart",
+                              original_bytes=len(original), original_sha256=ks.sha_bytes(original),
+                              strategy="webp (browser)", payload_ext="webp", exact_reconstruction=False,
+                              quality_db=35.0)
+        bundle = {"format": "kp26shrink-bundle/2", "items": [
+            {**base_manifest(b"another"), "payload": "payloads/0.bin"}, {**exact, "payload": "payloads/1.bin"}]}
+        got = in_app(self, r"""
+const V=(id,manifest)=>viewOf({id,manifest,container:new Blob(["x"])});
+const small=V("small",input.small),exact=V("exact",input.exact),bundle=V("bundle",input.bundle);
+const at=r=>r?[r.v.item.id,r.n]:null,all=[small,exact];
+return{both:at(originalIn(small.sha,all,small)),alone:at(originalIn(small.sha,[small],small)),
+  itself:at(originalIn(exact.sha,[exact],exact)),inBundle:at(originalIn(small.sha,[small,bundle],small)),
+  original:whatIsThisFile(input.shaO,all).map(f=>[f.v.item.id,f.as]),
+  copy:whatIsThisFile(input.shaC,all).map(f=>[f.v.item.id,f.as]),
+  unknown:whatIsThisFile("f".repeat(64),all).length};""",
+                     {"small": small, "exact": exact, "bundle": bundle,
+                      "shaO": ks.sha_bytes(original), "shaC": ks.sha_bytes(copy)})
+        self.assertEqual(got["both"], ["exact", 0])
+        self.assertIsNone(got["alone"])
+        self.assertIsNone(got["itself"])
+        self.assertEqual(got["inBundle"], ["bundle", 1])
+        self.assertEqual(got["original"], [["small", "original"], ["exact", "original"]])
+        self.assertEqual(got["copy"], [["small", "copy"]])
+        self.assertEqual(got["unknown"], 0)
 
 
 class TestAppLimits(unittest.TestCase):
@@ -1118,7 +1312,7 @@ return out;'''
         self.assertEqual((got["same"], got["offline"], got["found"], got["foundVersion"]),
                          ("none", "offline", "available", new))
         # finding a new version changes nothing
-        self.assertEqual(got["beforeApply"], {"caches": {"kp26-shrink-v-" + cur: 11, "kp26-shrink-meta": 1,
+        self.assertEqual(got["beforeApply"], {"caches": {"kp26-shrink-v-" + cur: SAVED, "kp26-shrink-meta": 1,
                                                          self.LEFTOVER: 1}, "current": cur})
         self.assertEqual(got["apply"], {"ok": True})
         # every file was fetched fresh, and only files of the list
@@ -1126,7 +1320,7 @@ return out;'''
         self.assertTrue(all("?fresh=" in a for a in got["asked"]))
         # the new version is the only one left: the old one is gone, and so
         # is the copy that an interrupted switch had left behind
-        self.assertEqual(got["after"], {"caches": {"kp26-shrink-v-" + new: 11, "kp26-shrink-meta": 1},
+        self.assertEqual(got["after"], {"caches": {"kp26-shrink-v-" + new: SAVED, "kp26-shrink-meta": 1},
                                         "current": new})
         self.assertEqual(got["afterCheck"], "none")
 
@@ -1143,7 +1337,7 @@ return out;'''
         cur = self.listing["version"]
         # "nothing" is meant strictly: an update that is refused does not even
         # clear away a leftover copy.
-        untouched = {"caches": {"kp26-shrink-v-" + cur: 11, "kp26-shrink-meta": 1, self.LEFTOVER: 1},
+        untouched = {"caches": {"kp26-shrink-v-" + cur: SAVED, "kp26-shrink-meta": 1, self.LEFTOVER: 1},
                      "current": cur}
         for change, found, why in ((spoil_file, "available", "a file did not match its SHA-256: app.js"),
                                    (missing_file, "available", "a file could not be downloaded: icon-512.png"),
@@ -1197,7 +1391,7 @@ return out;'''
         got = self.in_worker(body, {"site": str(WEB), "names": self.NAMES})
         cur = self.listing["version"]
         self.assertEqual(got["install"], "done")
-        self.assertEqual(got["state"], {"caches": {"kp26-shrink-v-" + cur: 11, "kp26-shrink-meta": 1}, "current": cur})
+        self.assertEqual(got["state"], {"caches": {"kp26-shrink-v-" + cur: SAVED, "kp26-shrink-meta": 1}, "current": cur})
         self.assertTrue(all("?fresh=" in a for a in got["asked"]), got["asked"])
         self.assertEqual(sorted(a.split("?")[0] for a in got["asked"]), sorted(list(self.listing["files"]) + ["version.json"]))
 
@@ -1235,7 +1429,7 @@ await new Promise(r=>setTimeout(r,50));
 out.made={...made};out.state=await cachesNow();
 return out;'''
         cur = self.listing["version"]
-        kept = {"kp26-shrink-v-" + cur: 11, "kp26-shrink-meta": 1, "kp26-shrink-v-next-9.9.9": 1,
+        kept = {"kp26-shrink-v-" + cur: SAVED, "kp26-shrink-meta": 1, "kp26-shrink-v-next-9.9.9": 1,
                 "someone-elses-cache": 1}
         got = self.in_worker(body, {"site": str(WEB), "names": self.NAMES, "legacy": True})
         self.assertEqual((got["install"], got["activate"]), ("done", "done"))

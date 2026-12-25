@@ -27,7 +27,7 @@ Every `.kp26` container carries a **preservation contract**: a short statement o
 The payload is the file's own bytes, stored as they are or packed with a lossless compressor.
 
 - **Python tool.** It tries zstd, xz, LZMA, bzip2, gzip and Brotli, and "store as it is". Each result is unpacked again and compared with the original before it may win. The smallest one wins. "Store as it is" is always in the list, so the payload is never bigger than the file.
-- **The app.** It uses gzip, which every browser has built in, or stores the file as it is. On "Download file" the SHA-256 is checked again, and a file that does not match is refused.
+- **The app.** It uses gzip, which every browser has built in, or stores the file as it is. On "Download original" the SHA-256 is checked again, and a file that does not match is refused.
 
 This holds for every kind of file from engine 0.5.2 (25 Dec 2026). Before that, the Python tool re-encoded pictures, sound and video in exact mode with a lossless codec and still called the result exact. The pixels or samples were the same, but the file was not: a stereo sound came back with one channel, and a picture lost its transparency. That was found on 25 Dec 2026 and fixed the same day ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), E1). The app was not affected.
 
