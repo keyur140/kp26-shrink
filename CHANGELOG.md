@@ -78,6 +78,13 @@ tools do or what the published numbers are, so they wait for the author
   `docs/OSF_Registration_KP26_Shrink_2026-12-25.pdf`. The two PDFs that
   are on OSF and on release v1.1.0 are byte for byte unchanged, and a
   test holds them to their SHA-256.
+- `docs/CONTAINER_SPEC.md` says what an exact copy is, and what
+  `exact_reconstruction: true` means in small and tiny mode. The layout
+  of a container is unchanged.
+- The last line of `benchmark/RESULTS.md` named a folder that is not in
+  the repository. That line, and the line of `benchmark.py` that writes
+  it, now name the two pages that hold the numbers for real media. No
+  number changed.
 - `.zenodo.json` no longer calls the next version identical to v1.1.0.
   `codemeta.json` says Python 3.10 or newer. The licence table in
   `NOTICE.md` names `tools/`, `android/`, the workflows and the built
