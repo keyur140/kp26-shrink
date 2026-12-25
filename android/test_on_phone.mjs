@@ -76,18 +76,22 @@ async function main(){
   // 1. A library made with the app of release v1.1.0 is still there after the update.
   adb("install",OLD);start();
   await connect();
-  await run(`(async()=>{setMode("exact");await addFiles([new File(["kept from the old app"],"old.txt",{type:"text/plain"})])})()`);
-  await until("the old app to hold a file",async()=>(await run("dbAll().then(l=>l.length)"))===1);
+  // A page engine from before 2020 has no gzip, and the old app held no file there.
+  const gzip=await run("!!window.CompressionStream");
+  if(gzip){
+    await run(`(async()=>{setMode("exact");await addFiles([new File(["kept from the old app"],"old.txt",{type:"text/plain"})])})()`);
+    await until("the old app to hold a file",async()=>(await run("dbAll().then(l=>l.length)"))===1);
+  }
   sh("am force-stop "+PKG);
   adb("install","-r",NEW);start();await connect();
   const info=JSON.parse(await run("KP26Android.bridgeInfo()"));
   ok("the app says its version",info.version===want.version&&await run("APP_VERSION")===want.version,info);
-  ok("the library of v1.1.0 is still there",(await names()).includes("old.txt"),await names());
+  if(gzip)ok("the library of v1.1.0 is still there",(await names()).includes("old.txt"),await names());
 
   // 2. Files handed over by other apps.
   const save=async name=>{
     // Reads the file back from the phone, as another app would see it.
-    const saving=run(`(async()=>{const v=views.find(x=>x.fileName===${JSON.stringify(name)});const o=await openKp26(v.item.container);
+    const saving=run(`(async()=>{const v=(await dbAll()).map(viewOf).find(x=>x.fileName===${JSON.stringify(name)});const o=await openKp26(v.item.container);
       const r=await restorePayload(o);return saveToPhone(new Blob([r.data],{type:"application/octet-stream"}),r.name)})()`);
     let where;
     if(API<29){
@@ -103,6 +107,10 @@ async function main(){
     const uri=await shared(file);
     start(`-a android.intent.action.VIEW -d ${uri} -t application/octet-stream --grant-read-uri-permission`);
     await until(file+" in the library",async()=>(await names()).includes(original.name));
+    if(file==="gzip-9.kp26"&&!gzip){
+      const said=await run(`(async()=>{const v=(await dbAll()).map(viewOf).find(x=>x.fileName===${JSON.stringify(original.name)});
+        try{await restorePayload(await openKp26(v.item.container));return""}catch(e){return e.message}})()`);
+      ok(file+": says that this phone cannot undo gzip",/not available/.test(said),said);continue}
     const back=await save(original.name);
     ok(file+": opened from another app, the original saved, same SHA-256",back.said===true&&back.sha===original.sha256,back);
   }
@@ -142,7 +150,7 @@ async function main(){
     const uri=await shared(v.file);await run('setMode("smart")');
     start(`-a android.intent.action.SEND -t video/mp4 --eu android.intent.extra.STREAM ${uri} --grant-read-uri-permission`);
     await until(v.file+" in the library",async()=>(await names()).includes(v.file),240000);
-    const r=await run(`(async()=>{const x=views.find(x=>x.fileName===${JSON.stringify(v.file)});const m=viewOf(x.item);const o=await openKp26(x.item.container);
+    const r=await run(`(async()=>{const x=(await dbAll()).map(viewOf).find(x=>x.fileName===${JSON.stringify(v.file)});const m=viewOf(x.item);const o=await openKp26(x.item.container);
       const q=o.manifest;const d=await restorePayload(o);let s="";for(let i=0;i<d.data.length;i+=32768)s+=String.fromCharCode.apply(null,d.data.subarray(i,i+32768));
       return{strategy:q.strategy,exact:q.exact_reconstruction,data:btoa(s),error:lastShrinkError}})()`);
     writeFileSync(DIR+"/small-"+v.file,Buffer.from(r.data,"base64"));

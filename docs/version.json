@@ -2,19 +2,20 @@
   "app": "KP26 Shrink OS",
   "licence": "AGPL-3.0-only",
   "app_version": "1.2.1",
-  "version": "1.2.1+775951d306ae",
+  "version": "1.2.1+7dee11dc88ba",
   "built": "2026-12-25",
   "notes": [
+    "Version 1.2.1 is for the new Android app: it saves files on Android 8 and 9 too, and takes large files and several files at once from other apps. In the browser it works as 1.2.0 does. New since 1.2.0:",
     "Open any .kp26 file and download the original inside it, whichever compressor packed it. Before, the app could undo gzip only.",
     "Bundles open too: one .kp26 with several files, each with its own download button.",
     "New button \"Is this the original?\": pick any file and the app says whether it is, byte for byte, the original of something in your library. A smaller copy finds its original by itself.",
     "The app says in plain words that Smart and Max do not keep the original, and it asks before the last exact copy is removed. A smaller copy of an Exact item is now added beside it instead of replacing it.",
     "A signed container can be checked in the app with the public key of its signer."
   ],
-  "digest": "775951d306aecaa9b5666efd58325dfa8d969a282dc974bcd032b11d35297712",
+  "digest": "7dee11dc88bad108a81189898d18ed5ef0231b571538bd3ef4a742ad7cfb1f64",
   "files": {
     "index.html": "75b0b91900263b5201c0de1331f0e613f164defab63b898cc60b3f267aa1917f",
-    "app.js": "5dc18385c6b0a57c7b5b1b78f44d1f86be07aaf97e90b75fa940bde007987981",
+    "app.js": "241ed09826d18e69d74f63e305f259ee0b1339dc77bc41a09527fc533feb3684",
     "unpack.js": "fbd80cad7207628502e5fde8deefe49f12efee6467b174df037cb65367c60571",
     "brotli-words.js": "5bc06b29270c0760ba574d7fa7c309b76af6614f90438e4a0169230a5d093ab3",
     "app.css": "8e06cc960592b3b5a873c136c783cea8b9a00b7a280d64eccf750608aad3e146",

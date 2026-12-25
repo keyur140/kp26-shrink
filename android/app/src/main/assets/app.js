@@ -11,6 +11,10 @@
    files only, so there is no script and no style inside index.html itself. */
 "use strict";
 const APP_VERSION="1.2.1";
+// Phones with Android 8 and 9 can have a browser part from before 2019, which
+// cannot read a file this way yet.
+if(!Blob.prototype.arrayBuffer)
+  Blob.prototype.arrayBuffer=function(){return new Response(this).arrayBuffer()};
 /* ---------- tiny ZIP (stored) writer/reader + CRC32 ---------- */
 const CRC_TABLE=(()=>{const t=new Int32Array(256);for(let n=0;n<256;n++){let c=n;
 for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c}return t})();
