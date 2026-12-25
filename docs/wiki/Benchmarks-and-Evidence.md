@@ -10,6 +10,7 @@
 |---|---|---|---|
 | [Benchmark v1](#benchmark-v1-14-made-up-files): 14 made-up files | 24 Dec 2026 | The tool runs, seals and verifies on every kind of file. Random data is not shrunk | Anything about real photos, music or video |
 | [The same run on a second machine](#the-same-run-on-a-second-machine) | 25 Dec 2026 | Which rows come out the same elsewhere | That an outside person could repeat it. It was done inside the lab |
+| [The same run with engine 0.5.3](#the-same-run-with-engine-053) | 25 Dec 2026 | What the fixes of that day change in the table | Anything new about real media. It is the same made-up files on the same second machine |
 | [One real video](#one-real-video) | 24 Dec 2026 | The tool handles a real phone video and its limits hold | Anything general. The video is private, so nobody can repeat it |
 | [One phone, one library](#one-phone-one-library) | 24 Dec 2026 | The app works on a real phone | Quality. The app does not measure video quality |
 | [The registered test](#the-registered-test-not-run-yet) | not run | Nothing yet | |
@@ -42,20 +43,23 @@ How to read it:
 - **"The same pixels in a new file"** is not the same file. In `small` mode the tool may pick a lossless picture format. The picture then looks identical, but the bytes of the file differ ([what Exact means](Preservation-Contracts#level-1-exact)).
 - For `vid-testsrc.mp4` the worst second (37.96 dB) is above the average (37.87 dB). That is not a typing mistake. The average is worked out from the mean error over all frames, the worst second from the mean of the frames' dB values, and the two ways of averaging differ. One definition for both is on the list for benchmark v2.
 - `code-sample.py` is the benchmark's own source code, three times. So this row changes whenever the benchmark is edited, and its numbers from different days cannot be compared.
+- **Three rows come out differently with the engine of today.** The table is the saved run of 24 Dec 2026. With engine 0.5.3 both tones and the gradient are kept without loss, at a smaller size ([below](#the-same-run-with-engine-053)).
 
 ## Is the tool's choice the smallest?
 
-Not always, and this was only noticed on 25 Dec 2026. In `small` and `tiny` mode the tool tries picture, sound and video codecs on such files, but no plain compressor. For three of the eight media test files, a plain lossless compressor gives a smaller result than the tool's choice, and it gives back the same file:
+Until engine 0.5.2 it was not always, and this was only noticed on 25 Dec 2026. In `small` and `tiny` mode the tool tried picture, sound and video codecs on such files, but no plain compressor. For three of the eight media test files, a plain lossless compressor gave a smaller result than the tool's choice, and it gave back the same file.
 
-| File | The tool's choice | The smallest plain compressor |
+Since engine 0.5.3 the plain compressors are tried on every file. The same three files, on the same machine:
+
+| File | The tool's choice with engine 0.5.2 | The tool's choice with engine 0.5.3 |
 |---|---|---|
 | `aud-chirp.wav` | 33,536 bytes (Opus, a lossy copy) | 1,110 bytes (Brotli, the same file) |
 | `aud-sine.wav` | 29,412 bytes (Opus, a lossy copy) | 4,372 bytes (xz, the same file) |
 | `img-gradient.png` | 1,536 bytes (WebP lossless, the same pixels in a new file) | 231 bytes (Brotli, the same file) |
 
-On the other five (the noise, the noisy photo, the flat shapes and both videos) the tool's choice is smaller. These numbers are from the second machine ([RERUN_2026-12-25.json](https://github.com/keyur140/kp26-shrink/blob/main/benchmark/RERUN_2026-12-25.json)).
+On the other five (the noise, the noisy photo, the flat shapes and both videos) the choice is the same with both engines, and no plain compressor is smaller. So with engine 0.5.3 a plain compressor is smaller than the tool's choice on 0 of the 8 files. The two runs are saved: [RERUN_2026-12-25.json](https://github.com/keyur140/kp26-shrink/blob/main/benchmark/RERUN_2026-12-25.json) and [RERUN_2026-12-25_engine-0.5.3.json](https://github.com/keyur140/kp26-shrink/blob/main/benchmark/RERUN_2026-12-25_engine-0.5.3.json).
 
-Pure tones and smooth gradients are far more regular than real recordings, so this says little about real media. But it shows a gap: "the smallest candidate that passes" is only the smallest of those that were tried. It is listed as open ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), E4).
+**This is how the tool is built now. It is not a finding.** The plain compressors are among the candidates, so the smallest candidate that passes can never be larger than one of them. And pure tones and smooth gradients are far more regular than real recordings, so these rows say little about real media. What the fault was is in the [known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), E4.
 
 ## "Adaptive beats fixed": a claim that did not hold
 
@@ -63,7 +67,7 @@ Pure tones and smooth gradients are far more regular than real recordings, so th
 
 **What the saved result really compares.** For the sound and the picture, the baseline was the unchanged file. zstd was never run on them, because the tool does not try it on media. So two of the three "wins" are a codec against no compression at all.
 
-**The same three files, with zstd really run** (second machine, 25 Dec 2026):
+**The same three files, with zstd really run** (second machine, 25 Dec 2026, engine 0.5.2):
 
 | Held-out file | The tool's choice | zstd-19 | Smaller |
 |---|---|---|---|
@@ -73,6 +77,19 @@ Pure tones and smooth gradients are far more regular than real recordings, so th
 | **Total** | 42,349 bytes | 18,254 bytes | zstd |
 
 The tool's choice is smaller on 1 of 3 files, and zstd is smaller in total. Only `data-records.json` is a like-for-like comparison, because there both sides give back the same file.
+
+**The same three files with engine 0.5.3:**
+
+| Held-out file | The tool's choice | zstd-19 | Smaller |
+|---|---|---|---|
+| `aud-sine.wav` | 4,372 bytes (xz, the same file) | 5,566 bytes (the same file) | the tool |
+| `data-records.json` | 11,401 bytes (Brotli, the same file) | 12,439 bytes (the same file) | the tool |
+| `img-gradient.png` | 231 bytes (Brotli, the same file) | 249 bytes (the same file) | the tool |
+| **Total** | 16,004 bytes | 18,254 bytes | the tool |
+
+Now all three rows are like-for-like, and the tool's choice is smaller on 3 of 3. **This does not rescue the old claim.** zstd-19 is one of the tool's own candidates on every file now, so the tool cannot come out larger than zstd-19. The table shows only that on these three files another plain compressor is a little smaller than zstd-19.
+
+The same holds for any such comparison, and for the registered test too: a choice per file, taken from a set that contains the fixed compressor, can never be larger in total than that compressor. What a test can show is how much smaller it is on real files, and whether every chosen candidate keeps its promise.
 
 **So this experiment does not show that adaptive selection beats a fixed compressor.** This page no longer says it does. The dated pages that carry the old sentence have a note added on 25 Dec 2026. The registered plan mentions the old result as background. Its hypotheses do not depend on it ([registration record](https://github.com/keyur140/kp26-shrink/blob/main/OSF_REGISTRATION.md)).
 
@@ -85,6 +102,17 @@ On 25 Dec 2026 benchmark v1 was run again on another machine, with other version
 - The six that differ: both Opus rows and both video rows (another version of ffmpeg writes other bytes), `img-gradient.png` (another version of the WebP library: 1,536 bytes instead of 1,542), and `code-sample.py` (the benchmark's own source, which had changed).
 
 This was done inside the lab, by the AI assistant that works under the author's direction. It is not an independent check. The result is saved in [RERUN_2026-12-25.json](https://github.com/keyur140/kp26-shrink/blob/main/benchmark/RERUN_2026-12-25.json), with the versions of every tool. To do it yourself: [Check it yourself](Check-it-yourself).
+
+## The same run with engine 0.5.3
+
+On 25 Dec 2026 five open points of the engine were fixed ([changelog](https://github.com/keyur140/kp26-shrink/blob/main/CHANGELOG.md)). Benchmark v1 was then run once more on the second machine:
+
+- **11 of 14** rows chose the same strategy as the saved run of 24 Dec 2026.
+- **8 of 14** rows gave exactly the same stored size.
+- The three rows with another strategy are both tones and the gradient. A plain compressor now keeps each of them without loss, at a smaller size than the codec before ([the table above](#is-the-tools-choice-the-smallest)).
+- The other three rows that differ in size are both videos (the version of ffmpeg, as in the run with engine 0.5.2, and to the byte the same sizes as in that run) and `code-sample.py` (the benchmark's own source, which had changed again).
+
+Like the run before, this was done inside the lab by the AI assistant that works under the author's direction. The result is saved in [RERUN_2026-12-25_engine-0.5.3.json](https://github.com/keyur140/kp26-shrink/blob/main/benchmark/RERUN_2026-12-25_engine-0.5.3.json), with the versions of every tool. The saved results of 24 Dec 2026 and the run with engine 0.5.2 are not changed.
 
 ## One real video
 

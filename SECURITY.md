@@ -52,16 +52,19 @@ Each line has tests in [`tests/`](tests). They run on every change, on five vers
 | 8 | The app sends no file, no name and no statistics anywhere. It only loads its own files from its own address | `test_app.py`: the page's content security policy |
 | 9 | The app updates only when the user asks, and only after every new file matches the release list | `test_app.py`: updates |
 | 10 | `pack` refuses a file that `unpack` would refuse | `test_security.py` |
+| 11 | A container has one layout ([`docs/CONTAINER_SPEC.md`](docs/CONTAINER_SPEC.md), "Layout"). The engine, the second checker and the app refuse every other file, and no single changed byte makes them disagree. So one file cannot show two contents | `test_layout.py` |
+| 12 | A promise is checked before anything is written: "the same file", and "the same pixels or samples". A manifest whose promises contradict each other is refused | `test_what_is_kept.py`: what the container says |
+| 13 | `sign` puts no signature on a container whose seal does not hold | `test_what_is_kept.py`: hardening |
 
 The app was also driven in a real browser by hand ([`ISSUES.md`](ISSUES.md), A8).
 
 ## Which version gets fixes
 
-`main` and the website: app 1.1.1 and engine 0.5.2. **Release v1.1.0 and its Android app file do not have the fixes of 25 December 2026** ([`ISSUES.md`](ISSUES.md), A4 and P2). Until there is a new release, use the app on the website and the code on `main`.
+`main` and the website: app 1.1.2 and engine 0.5.3. **Release v1.1.0 and its Android app file do not have the fixes of 25 December 2026** ([`ISSUES.md`](ISSUES.md), A4 and P2). Until there is a new release, use the app on the website and the code on `main`.
 
 ## Open points that are known
 
-They are listed in [`ISSUES.md`](ISSUES.md) under "Security": the unsigned update list (S1), framing by another website (S2), two ways of reading the ZIP wrapper (S3), an old signing password in the history (S4), GitHub settings that only the author can switch on (S5), and no outside review (S9).
+They are listed in [`ISSUES.md`](ISSUES.md) under "Security": the unsigned update list (S1), framing by another website (S2), an old signing password in the history (S4), GitHub settings that only the author can switch on (S5), and no outside review (S9). The two ways of reading the ZIP wrapper (S3) are closed since engine 0.5.3 and app 1.1.2: a container has one layout.
 
 ## Secrets
 

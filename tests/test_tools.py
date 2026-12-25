@@ -289,5 +289,44 @@ class TestThePdfs(unittest.TestCase):
                                  "run the script again")
 
 
+class TestTheRerunTool(unittest.TestCase):
+    def test_a_saved_run_is_never_replaced(self):
+        """A saved run is a dated record. Asked to write where one already
+        lies, the tool stops before it runs anything and changes nothing."""
+        import datetime, re
+        version = re.search(r'^VERSION = "([^"-]+)', (ROOT / "kp26shrink.py").read_text(), re.M).group(1)
+        with tempfile.TemporaryDirectory() as td:
+            copy = Path(td)
+            (copy / "tools").mkdir()
+            (copy / "benchmark").mkdir()
+            shutil.copy(ROOT / "tools" / "rerun_benchmark.py", copy / "tools")
+            shutil.copy(ROOT / "kp26shrink.py", copy)
+            shutil.copy(ROOT / "benchmark" / "RESULTS.json", copy / "benchmark")
+            now = datetime.datetime.now(datetime.timezone.utc)
+            days = {now.date().isoformat(),      # and tomorrow's, should midnight fall in between
+                    (now + datetime.timedelta(minutes=10)).date().isoformat()}
+            records = [copy / "benchmark" / f"RERUN_{day}_engine-{version}.json" for day in days]
+            for record in records:
+                record.write_text("an earlier record\n")
+            before = sorted(f.name for f in (copy / "benchmark").iterdir())
+            done = subprocess.run([sys.executable, str(copy / "tools" / "rerun_benchmark.py"), "--write"],
+                                  capture_output=True, text=True, timeout=120)
+            self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+            self.assertIn("is already there", done.stderr)
+            self.assertIn("not replaced", done.stderr)
+            self.assertEqual(done.stdout, "")            # nothing was run
+            for record in records:
+                self.assertEqual(record.read_text(), "an earlier record\n")
+            self.assertEqual(sorted(f.name for f in (copy / "benchmark").iterdir()), before)
+
+    def test_the_earlier_record_keeps_its_name_and_its_engine(self):
+        """The run of 25 December was made with engine 0.5.2 and stays as it
+        was written; a run with a later engine gets a name of its own."""
+        earlier = json.loads((ROOT / "benchmark" / "RERUN_2026-12-25.json").read_text())
+        self.assertEqual(earlier["environment"]["engine"], "0.5.2-intelligent")
+        tool = (ROOT / "tools" / "rerun_benchmark.py").read_text()
+        self.assertIn('f"RERUN_{today}_engine-{engine.VERSION.split(\'-\')[0]}.json"', tool)
+
+
 if __name__ == "__main__":
     unittest.main()

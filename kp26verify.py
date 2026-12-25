@@ -8,10 +8,12 @@
 """
 kp26verify — independent verifier for .kp26 containers.
 
-Deliberately shares NO code with kp26shrink.py: canonical JSON, Merkle
-root, hash checks and hostile-archive defences are re-implemented here
-from docs/CONTAINER_SPEC.md, so a bug in the packer cannot make the
-verifier agree incorrectly.
+Deliberately shares NO code with kp26shrink.py: the layout of the file,
+canonical JSON, Merkle root, hash checks and hostile-archive defences are
+re-implemented here from docs/CONTAINER_SPEC.md, so a bug in the packer
+cannot make the verifier agree incorrectly. It does not use a ZIP library
+either: the layout is checked byte by byte, from the end of the file
+towards its start (kp26shrink.py walks it from the start).
 
 Usage:
   kp26verify.py archive.kp26 [--json] [--max-extracted-mb N]
@@ -19,12 +21,12 @@ Usage:
 
 Exit code 0 = verified, 1 = refused (reason printed / in JSON report).
 """
-import argparse, hashlib, json, re, subprocess, sys, tempfile, zipfile
+import argparse, binascii, hashlib, json, re, subprocess, sys, tempfile
 from pathlib import Path
 
 MAX_ENTRIES = 10_000
 MAX_EXTRACTED = 4 * 1024**3
-MAX_RATIO = 10_000  # decompression-bomb guard: extracted/container
+MAX_CONTAINER = 4 * 1024**3     # a container is smaller than this
 
 def sha(b):
     return hashlib.sha256(b).hexdigest()
@@ -92,28 +94,114 @@ def name_checks(m):
                          f"{item['generated_filename']!r}")
     return items
 
-def hostile_checks(z, container_size, max_entries, max_extracted):
-    infos = z.infolist()
-    if len(infos) > max_entries:
-        raise Refuse(f"too many entries: {len(infos)} > {max_entries}")
-    names = [i.filename for i in infos]
-    if len(set(names)) != len(names):
-        raise Refuse("duplicate entry names")
-    total = 0
-    for i in infos:
-        name = i.filename
-        if name.startswith("/") or name.startswith("\\") or ".." in Path(name).parts:
-            raise Refuse(f"path traversal entry: {name!r}")
-        mode = (i.external_attr >> 16) & 0o170000
-        if mode == 0o120000:
+ENTRY_NAME_RULE = re.compile(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*\Z")
+
+def number(data, at, width):
+    return int.from_bytes(data[at:at + width], "little")
+
+def entry_name_of(raw):
+    """An entry name as text, or a refusal: plain ASCII letters, digits,
+    '.', '_' and '-', in parts joined by '/', no part being '.' or '..'."""
+    try:
+        name = raw.decode("ascii")
+    except UnicodeDecodeError:
+        raise Refuse("an entry name has characters outside plain ASCII")
+    pieces = name.split("/")
+    if name[:1] in ("/", "\\") or "\\" in name or ".." in pieces:
+        raise Refuse(f"path traversal entry: {name!r}")
+    if not 0 < len(name) <= 255 or not ENTRY_NAME_RULE.match(name) or "." in pieces:
+        raise Refuse(f"entry name is not allowed: {name!r}")
+    return name
+
+def layout(f, size, max_entries, max_extracted):
+    """Check the one layout a container may have (docs/CONTAINER_SPEC.md,
+    "Layout") and return {name: (where its bytes start, how many, CRC-32)}
+    in file order. The file is read from its END: the 22-byte end record,
+    then the list it points to, then every entry the list names. A file is
+    refused unless the entries lie one after another from the first byte,
+    each stored as it is, the list repeats exactly what each entry says about
+    itself, and nothing stands before, between or after these parts. One file
+    can then never show two different contents to two readers."""
+    if size >= MAX_CONTAINER:
+        raise Refuse("the file is 4 GiB or larger; a container is smaller")
+    if size < 22:
+        raise Refuse("not a .kp26 container")
+    f.seek(size - 22)
+    end = f.read(22)
+    if end[:4] != b"PK\x05\x06":
+        f.seek(0)
+        if f.read(4) != b"PK\x03\x04":
+            raise Refuse("not a .kp26 container")
+        raise Refuse("the file does not end with the end record of a container")
+    if number(end, 4, 2) or number(end, 6, 2) or number(end, 20, 2):
+        raise Refuse("the end record uses a ZIP feature a container does not have")
+    count = number(end, 10, 2)
+    list_size, list_at = number(end, 12, 4), number(end, 16, 4)
+    if number(end, 8, 2) != count or list_at + list_size + 22 != size:
+        raise Refuse("the end record does not describe this file")
+    if count == 0:
+        raise Refuse("not a .kp26 container: it has no entries")
+    if count > max_entries:
+        raise Refuse(f"too many entries: {count} > {max_entries}")
+    # A name has at most 255 bytes, so the list has a largest size. That is
+    # asked before the list is read: a file cannot have gigabytes loaded by
+    # calling them its list.
+    if list_size > count * (46 + 255):
+        raise Refuse("the list of entries is longer than its entries can make it")
+    f.seek(list_at)
+    listing = f.read(list_size)
+    entries, records, at, next_entry, total = {}, [], 0, 0, 0
+    for _ in range(count):
+        rec = listing[at:at + 46]
+        if len(rec) != 46 or rec[:4] != b"PK\x01\x02":
+            raise Refuse("the list of entries is shorter than the end record says")
+        name_len = number(rec, 28, 2)
+        raw = listing[at + 46:at + 46 + name_len]
+        if len(raw) != name_len:
+            raise Refuse("the list of entries is cut short")
+        name = entry_name_of(raw)
+        packed, full = number(rec, 20, 4), number(rec, 24, 4)
+        if number(rec, 10, 2) != 0 or packed != full:
+            raise Refuse(f"entry is compressed; entries are stored as they are: {name!r}")
+        if number(rec, 8, 2) or number(rec, 30, 2) or number(rec, 32, 2) \
+                or number(rec, 34, 2):
+            raise Refuse(f"entry uses a ZIP feature a container does not have: {name!r}")
+        if (number(rec, 38, 4) >> 16) & 0o170000 == 0o120000:
             raise Refuse(f"symlink entry: {name!r}")
-        total += i.file_size
+        if name in entries:
+            raise Refuse(f"duplicate entry names: {name!r}")
+        if number(rec, 42, 4) != next_entry:
+            raise Refuse("the entries do not lie one after another from the first byte")
+        total += full
         if total > max_extracted:
             raise Refuse(f"extracted size exceeds limit {max_extracted}")
-    if container_size and total / container_size > MAX_RATIO:
-        raise Refuse(f"decompression ratio {total / container_size:.0f}x "
-                     f"exceeds {MAX_RATIO}x (possible bomb)")
-    return names
+        entries[name] = (next_entry + 30 + name_len, full, number(rec, 16, 4))
+        records.append((next_entry, rec[6:30], raw))
+        next_entry += 30 + name_len + full
+        at += 46 + name_len
+    if at != len(listing):
+        raise Refuse("the list of entries holds more than the end record counts")
+    if next_entry != list_at:
+        raise Refuse("something stands between the last entry and the list of entries")
+    for where, said, raw in records:
+        f.seek(where)
+        head = f.read(30 + len(raw))
+        # The 24 bytes from "version needed" to "length of the name" come in
+        # the same order in front of an entry and in the list.
+        if len(head) != 30 + len(raw) or head[:4] != b"PK\x03\x04" \
+                or head[4:28] != said or head[28:30] != b"\0\0" or head[30:] != raw:
+            raise Refuse("the list of entries says something else about "
+                         f"{raw.decode('ascii')!r} than the entry itself")
+    return entries
+
+def entry(f, entries, name):
+    """The bytes of one entry, checked against the CRC-32 it carries."""
+    start, size, crc = entries[name]
+    f.seek(start)
+    data = f.read(size)
+    if len(data) != size or binascii.crc32(data) != crc:
+        raise Refuse(f"entry does not match its CRC-32: {name!r}")
+    return data
 
 def verify_signature(manifest_bytes, signature, pubkey_path):
     """Ed25519 via OpenSSL. signature = dict from signature.json."""
@@ -136,13 +224,14 @@ def verify(container, max_entries=MAX_ENTRIES, max_extracted=MAX_EXTRACTED,
     container = Path(container)
     report = {"container": str(container), "ok": False, "checks": []}
     try:
-        with zipfile.ZipFile(container) as z:
-            names = hostile_checks(z, container.stat().st_size,
-                                   max_entries, max_extracted)
+        with open(container, "rb") as f:
+            entries = layout(f, container.stat().st_size, max_entries, max_extracted)
+            names = list(entries)
+            report["checks"].append("container layout")
             report["checks"].append("hostile-archive defences")
             if "manifest.json" not in names:
                 raise Refuse("no manifest.json")
-            mbytes = z.read("manifest.json")
+            mbytes = entry(f, entries, "manifest.json")
             try:
                 m = json.loads(mbytes)
             except Exception as e:
@@ -156,8 +245,8 @@ def verify(container, max_entries=MAX_ENTRIES, max_extracted=MAX_EXTRACTED,
             items = name_checks(m)
             report["checks"].append("plain names")
             if "integrity.json" in names:
-                integ = json.loads(z.read("integrity.json"))
-                actual = {n: sha(z.read(n)) for n in names
+                integ = json.loads(entry(f, entries, "integrity.json"))
+                actual = {n: sha(entry(f, entries, n)) for n in names
                           if n != "integrity.json" and n != "signature.json"}
                 # signature.json is added after integrity; exclude it
                 recorded = {k: v for k, v in integ["entry_hashes"].items()}
@@ -178,7 +267,7 @@ def verify(container, max_entries=MAX_ENTRIES, max_extracted=MAX_EXTRACTED,
                     f"payload.{item['payload_ext']}"
                 if payload_name not in names:
                     raise Refuse(f"missing payload {payload_name}")
-                payload = z.read(payload_name)
+                payload = entry(f, entries, payload_name)
                 if sha(payload) != item.get("payload_sha256"):
                     raise Refuse(f"payload seal broken: {payload_name}")
                 if item.get("kind") == "recipe":
@@ -195,7 +284,7 @@ def verify(container, max_entries=MAX_ENTRIES, max_extracted=MAX_EXTRACTED,
                                      f"name: {recipe['filename']!r}")
             report["checks"].append("payload seals")
             if "signature.json" in names:
-                sig = json.loads(z.read("signature.json"))
+                sig = json.loads(entry(f, entries, "signature.json"))
                 report["signed"] = True
                 report["signer_key_id"] = sig.get("key_id")
                 if pubkey:
@@ -210,7 +299,7 @@ def verify(container, max_entries=MAX_ENTRIES, max_extracted=MAX_EXTRACTED,
         report["ok"] = True
     except Refuse as e:
         report["refusal"] = str(e)
-    except (zipfile.BadZipFile, KeyError, OSError) as e:
+    except (KeyError, OSError) as e:
         report["refusal"] = f"unreadable container: {e}"
     except Exception as e:
         # Anything else a hostile file can provoke (wrong types, broken JSON

@@ -2,7 +2,7 @@
 
 *KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab (independent) · ORCID [0009-0008-5261-043X](https://orcid.org/0009-0008-5261-043X)*
 
-A `.kp26` file is an ordinary ZIP archive. Its entries are stored without ZIP compression, so the bytes inside are exactly the bytes that were sealed. You can look into one with any ZIP tool. Nothing in it is secret or hidden.
+A `.kp26` file is an ordinary ZIP archive. Its entries are stored without ZIP compression, so the bytes inside are exactly the bytes that were sealed. You can look into one with any ZIP tool. Nothing in it is secret or hidden. It has one fixed layout, and a tool refuses a file that departs from it ([below](#one-layout)).
 
 ## What is inside
 
@@ -27,9 +27,25 @@ The manifest is written as **canonical JSON**: keys in sorted order, no extra sp
 2. `entry_hashes`: the SHA-256 of every entry, by name.
 3. `merkle_root`: one value over all entries. Each entry gives a leaf, the SHA-256 of its name, a zero byte and its hash. Leaves are hashed in pairs up to one root. An odd leaf is paired with itself.
 
-Change one byte of the manifest or of a payload, and at least one of the three no longer matches. Then the tools refuse the container. They do not try to repair it, and they do not open it "a little". The seal covers the entries and their names. It does not cover the ZIP wrapper around them, such as the dates a ZIP tool writes.
+Change one byte of the manifest or of a payload, and at least one of the three no longer matches. Then the tools refuse the container. They do not try to repair it, and they do not open it "a little". The seal covers the entries and their names. The ZIP wrapper around them is not part of the seal. It has to follow one fixed layout instead ([below](#one-layout)).
 
 **A seal proves sameness, not origin.** It shows that the contents are the ones their maker wrote. It does not show who the maker was, and it does not show that what the manifest says is true. That is why the tools check the promises again when they rebuild a file ([security model](Security-Model)).
+
+## One layout
+
+A ZIP archive can be read in two ways: from its front, entry after entry, or from its back, through the list at its end. Until 25 Dec 2026 the app read a container the first way, and the Python tools the second. A file could be built so that the two saw two different containers, each with a correct seal ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), S3).
+
+Since engine 0.5.3 and app 1.1.2 a container has one layout, and every program checks it before it believes anything else in the file:
+
+- The entries stand one after the other from the first byte. Each is stored as it is.
+- Then comes the list, with exactly those entries in the same order. It says the same about each entry as the entry says itself.
+- Then comes the short end record, and with it the file ends.
+- No compression, no comment, no extra field. Nothing before, between or after these parts.
+- At most 10,000 entries. Names are plain ASCII letters, digits, `.`, `_` and `-`. The file is smaller than 4 GiB.
+
+The engine and the app walk a file from its first byte. The second checker starts from its end. For the same file they must come to the same answer. The tests build the file with two contents and more than fifty other departures from the layout, change every single byte of a small container, and ask all three each time.
+
+**What this costs.** A container that another ZIP program has written again, with compression or a comment, is no container any more, even when its contents are untouched. And a container with an entry of 2 GiB or more from engine 0.5.2 or older is refused: pack that file again. Everything else the tools and the app have written still opens.
 
 ## Three programs check it
 
@@ -41,13 +57,14 @@ Change one byte of the manifest or of a payload, and at least one of the three n
 
 All three refuse:
 
-- an entry name that tries to leave the folder (`..` or a path), and two entries with one name
-- more than 10,000 entries, or contents more than 10,000 times the size of the container
+- a file that does not have the one layout of a container
+- an entry name that tries to leave the folder (`..` or a path), two entries with one name, and an entry that is a link
+- more than 10,000 entries, or a file of 4 GiB or more
 - a manifest that is damaged or not canonical
 - a missing payload, or any hash or Merkle root that does not match
 - a name inside the manifest that is not one plain file name
 
-The two Python tools also refuse links and more than 4 GiB of contents. `kp26verify.py` and the app also refuse a format they do not know. `kp26verify.py` also refuses a signature that does not fit the public key it was given. The app opens containers of one file. For a container of several files it points to the Python tool.
+`kp26verify.py` and the app also refuse a format they do not know. `kp26verify.py` also refuses a signature that does not fit the public key it was given. The app opens containers of one file. For a container of several files it points to the Python tool.
 
 ## Signing
 
@@ -57,7 +74,7 @@ python3 kp26shrink.py sign archive.kp26 --key my.key --pub my.pub
 python3 kp26verify.py archive.kp26 --pubkey my.pub  # refuses if the signature does not fit
 ```
 
-Signing uses Ed25519 through OpenSSL. Limits: keys cannot be replaced or withdrawn inside the format, and there is no trusted time stamp. The app does not check signatures.
+Signing uses Ed25519 through OpenSSL. `sign` checks the seal first and refuses a container that does not verify. Limits: keys cannot be replaced or withdrawn inside the format, and there is no trusted time stamp. The app does not check signatures.
 
 ## Look for yourself
 

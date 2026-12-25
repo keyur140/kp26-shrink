@@ -9,11 +9,12 @@
 
   python3 tools/rerun_benchmark.py            run, compare, print
   python3 tools/rerun_benchmark.py --write    also save the comparison as
-                                              benchmark/RERUN_<today>.json
+                                              benchmark/RERUN_<today>_engine-<version>.json
 
 benchmark.py writes its results next to itself. So it is run here in a
 temporary copy, and nothing in the repository changes unless --write is given
-(and then only the one new file).
+(and then only the one new file). A saved run is a dated record: --write
+never replaces a file that is already there.
 
 Two questions are answered, each with numbers that this tool measures:
 
@@ -21,12 +22,15 @@ Two questions are answered, each with numbers that this tool measures:
      beside the same row of the new run: same test file, same strategy, same
      stored size? Rows that use ffmpeg or a picture library can differ from
      machine to machine, because another version of a codec writes other bytes.
-  2. Would a plain compressor have been smaller? In small mode the engine
-     tries picture, sound and video codecs on such files, but no byte
-     compressor. This tool tries zstd, xz, LZMA, bzip2, gzip and Brotli on
-     every test file, so the engine's choice can be judged against a real
-     baseline: on the picture, sound and video files, and on the three
-     held-out files of experiment_adaptive.py against zstd-19.
+  2. Would a plain compressor have been smaller? Up to engine 0.5.2, small
+     mode tried picture, sound and video codecs on such files, but no byte
+     compressor (benchmark/RERUN_2026-12-25.json shows what that cost). Since
+     0.5.3 the engine tries the byte compressors on every file, so its choice
+     can no longer be larger than the smallest of them. This tool does not
+     take that on trust: it runs zstd, xz, LZMA, bzip2, gzip and Brotli on
+     every test file itself and sets the engine's choice beside them, on the
+     picture, sound and video files, and on the three held-out files of
+     experiment_adaptive.py against zstd-19.
 
 Needs what the benchmark needs: numpy, Pillow, brotli, ffmpeg, zstd, xz.
 """
@@ -99,7 +103,9 @@ def gives_back(engine, row):
     """What a person gets back from the strategy the engine chose."""
     if engine.is_byte_strategy(row["strategy"]):
         return "the same file"
-    if row["exact"]:
+    # Since 0.5.3 "exact" is said only of the same file, and a lossless
+    # picture or sound is marked with a field of its own.
+    if row.get("canonical_exact") or (row.get("canonical_exact") is None and row["exact"]):
         return "the same pixels or samples in a new file"
     return "a lossy copy"
 
@@ -134,16 +140,21 @@ def plain_compressors(corpus, new, engine):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--write", action="store_true",
-                    help="save the comparison as benchmark/RERUN_<today>.json")
+                    help="save the comparison as "
+                         "benchmark/RERUN_<today>_engine-<version>.json")
     a = ap.parse_args()
     sys.path.insert(0, str(ROOT))
     import kp26shrink as engine
     saved = json.loads(SAVED.read_text())
+    today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    out = ROOT / "benchmark" / f"RERUN_{today}_engine-{engine.VERSION.split('-')[0]}.json"
+    if a.write and out.exists():
+        sys.exit(f"{out.relative_to(ROOT)} is already there. A saved run is a dated "
+                 "record and is not replaced; move it away first if it is yours to redo.")
     with tempfile.TemporaryDirectory() as td:
         new, corpus = rerun(Path(td))
         rows = compare(saved, new)
         plain = plain_compressors(corpus, new, engine)
-    today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     media = [p for p in plain if p["media"]]
     held = [p for p in plain if p["split"] == "held-out"]
     summary = {"rows": len(rows),
@@ -192,7 +203,6 @@ def main():
           f"{summary['held_out_files_where_the_engine_beats_zstd19']} of "
           f"{summary['held_out_files']}")
     if a.write:
-        out = ROOT / "benchmark" / f"RERUN_{today}.json"
         out.write_text(json.dumps(report, indent=2) + "\n")
         print(f"\nwrote {out.relative_to(ROOT)}")
 

@@ -221,7 +221,7 @@ class TestManifestNames(Sandbox):
             with self.subTest(ext=ext):
                 # "json/.." is already stopped one step earlier, as a path
                 # traversal entry of the archive itself.
-                self.assert_both_refuse(c, "payload_ext", "path traversal")
+                self.assert_both_refuse(c, "payload_ext", "path traversal", "entry name", "outside plain ASCII")
 
     def test_hostile_generated_filename_refused_by_both(self):
         c = self.box / "gen.kp26"

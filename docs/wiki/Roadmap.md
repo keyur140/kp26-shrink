@@ -14,6 +14,17 @@ This page lists what exists, what comes next, and what is only an idea. Nothing 
 | Store 0.6 and 0.7 | `kp26store.py`: cutting files into chunks by content, storing each chunk once, snapshots, getting one file back, repair of one lost chunk per group, a health check |
 | App 1.1.0 | KP26 Shrink OS in the browser and as an Android app. Release v1.1.0 on 24 Dec 2026 |
 | 25 Dec 2026 | Safety fixes (app 1.1.1, engine 0.5.1), the update system where the person decides, Exact mode made truly exact (engine 0.5.2), every page checked against the code |
+| 25 Dec 2026 | Five open points fixed (engine 0.5.3, app 1.1.2): one layout for a container, every sound channel and transparency kept, one meaning of "exact", plain compressors tried on every file, and profiles that do what their names say |
+
+## Next in the app
+
+The author asked for this on 25 Dec 2026 ([decisions](https://github.com/keyur140/kp26-shrink/blob/main/DECISIONS.md), 19). It is in work, and it is not in app 1.1.2.
+
+- Open any `.kp26` file in the app and get its file back: unpackers for zstd, xz, bzip2 and Brotli inside the app, with no outside library.
+- Open a container of several files.
+- Pair a smaller copy with its Exact original, and a check "is this the original?".
+- Check signatures in the app.
+- Say in plain words that Smart and Max keep no original, and ask before "Shrink again" replaces an Exact item ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A14).
 
 ## Next: what the registered test needs
 
@@ -29,9 +40,10 @@ The KP26 Method adds one more: the run must refuse to start when the freeze is b
 
 Open points in the engine that should be settled before that run, because they change its numbers ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md)):
 
-- Try plain compressors on pictures, sound and video too (E4).
-- Keep both sound channels and transparency in `small` and `tiny` mode, or write into the container that they were dropped (E2, E3).
 - One definition of "worst part" for every kind of file (B8).
+- Measure the sound of a video, or leave it as it is: declared in the container and not measured (E21).
+
+Settled on 25 Dec 2026 with engine 0.5.3: plain compressors are tried on pictures, sound and video too (E4), and `small` and `tiny` mode keep every sound channel and transparency and say what "exact" means (E2, E3).
 
 ## After that
 

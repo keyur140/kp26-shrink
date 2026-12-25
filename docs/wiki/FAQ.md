@@ -19,16 +19,19 @@ An ordinary ZIP archive with a few entries: the contract (`manifest.json`), the 
 **Can I look inside without this tool?**
 Yes. Any ZIP tool lists and extracts the entries. Getting your original file back is easy when it was stored as it is, or with gzip. For other strategies you need the matching tool, for example zstd.
 
+**I saved a container again with a ZIP tool. Why is it refused now?**
+A container has one fixed layout. A ZIP tool may write the same contents in another layout: compressed, with a comment, or with extra fields. Then the file is no container any more, and the tools refuse it since engine 0.5.3 and app 1.1.2. Look inside as much as you like, but keep the `.kp26` file itself as it is. [Why](Container-Format#one-layout).
+
 **Does it cost anything?**
 No. The code is free under the AGPL-3.0 licence. Another licence can be bought for uses that the AGPL does not allow ([notice](https://github.com/keyur140/kp26-shrink/blob/main/NOTICE.md)).
 
 ## The promises
 
 **Do I get exactly my file back?**
-Only in **Exact** mode. Then the returned file has the same SHA-256 as the original, and if it does not, nothing is written.
+Only **Exact** mode promises it. Then the returned file has the same SHA-256 as the original, and if it does not, nothing is written. The other modes of the Python tool sometimes keep the file itself too, when nothing smaller passes the check. The container then says so.
 
 **What do Smart and Max do?**
-They make a smaller version that looks or sounds close to the original. It is **not** the same file, and the container says so. In the Python tool these modes are called `small` and `tiny`. [The limits](Preservation-Contracts#level-2-perceptual).
+They make a smaller version that looks or sounds close to the original. It is **not** the same file, and the container says so. The original is not kept beside it. In the Python tool these modes are called `small` and `tiny`. [The limits](Preservation-Contracts#level-2-perceptual).
 
 **What does "30 dB" mean?**
 It is a measure of how close the smaller version is to the original. More is better. The tool accepts a result in `small` mode only at 30 dB or more on average, and 24 dB or more in the worst part. A number is not the same as "looks good to you": look at the result before you delete an original.
@@ -40,7 +43,7 @@ Some data cannot be shrunk: random bytes, noise, and in Exact mode files that ar
 No. This was tried. Repeated shrinking stops at a floor: after that, another pass only adds wrapping. And a hash cannot stand in for the file: in a test with a 2-byte hash, 200,000 small files gave 137,450 collisions. A hash is an address, not a container.
 
 **Does Smart mode keep stereo sound and transparent pictures?**
-The app keeps sound as the same file in every mode. The Python tool in `small` and `tiny` mode mixes sound down to one channel and drops transparency, and the container does not say so yet. This is a known open issue. Use Exact mode when these matter.
+Yes, since engine 0.5.3 and app 1.1.2. The app keeps sound as the same file in every mode, and a smaller picture keeps its transparency. The Python tool in `small` and `tiny` mode keeps every sound channel and the transparency of a picture, and measures them. What a smaller version still does not carry, such as tags, is listed in its container. Until engine 0.5.2 the Python tool mixed sound down to one channel and dropped transparency.
 
 ## The app
 
@@ -68,7 +71,7 @@ Check its seal: "Verify all seals" in the app, or `python3 kp26verify.py file.kp
 No. Anyone can seal anything. Only a signature, checked with the maker's public key, says who made it. [More](Security-Model).
 
 **Is it safe to open a `.kp26` file from a stranger?**
-In the live app and with the Python files from `main`: the tools treat everything inside as untrusted, and two faults of this kind were fixed on 25 Dec 2026. With the Android app and the Python files of release v1.1.0: no, those do not have the fixes.
+In the live app and with the Python files from `main`: the tools treat everything inside as untrusted, and three faults of this kind were fixed on 25 Dec 2026. With the Android app and the Python files of release v1.1.0: no, those do not have the fixes.
 
 **Has anyone outside the lab checked this?**
 No. Not the results, and not the security. That is the most important open point.
@@ -79,7 +82,7 @@ No. Not the results, and not the security. That is the most important open point
 Only exploratory ones, from small tests. The registered test has not been run. [Evidence](Benchmarks-and-Evidence).
 
 **Is it better than zstd or a ZIP tool?**
-That has not been shown. On three made-up test files with zstd really run, zstd was smaller on two of them.
+That has not been shown. On three made-up test files with zstd really run, zstd was smaller on two of them (engine 0.5.2). Since engine 0.5.3 the tool tries zstd itself on every file and keeps the smallest result that passes its check, so it cannot come out larger than zstd. That is how it is built. It is not a test result.
 
 **What happened to "adaptive wins 3 of 3"?**
 It did not hold up. For two of the three files the baseline had never been compressed at all. [The full story](Benchmarks-and-Evidence#adaptive-beats-fixed-a-claim-that-did-not-hold).
@@ -96,7 +99,7 @@ KEYUR SHAILESHKUMAR PATEL, as an independent project under the name KP26 Researc
 The author's own way of working, so that research can be checked and not only trusted. [The method](https://github.com/keyur140/kp26-method). [How this project scores](KP26-checklist).
 
 **Why are there two version numbers?**
-The Python engine counts 0.5.x. The app and the releases count 1.1.x. Release v1.1.0 holds engine 0.5.0. On `main` today the app is 1.1.1 and the engine 0.5.2.
+The Python engine counts 0.5.x. The app and the releases count 1.1.x. Release v1.1.0 holds engine 0.5.0. On `main` today the app is 1.1.2 and the engine 0.5.3.
 
 **How do I cite it?**
 Use the "Cite this repository" button on GitHub, or [CITATION.cff](https://github.com/keyur140/kp26-shrink/blob/main/CITATION.cff). The archived release has the DOI [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748).

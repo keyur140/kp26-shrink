@@ -82,6 +82,8 @@ def main():
                 "quality_db": m["quality_db"],
                 "segment_min_db": m.get("segment_min_db"),
                 "exact": m["exact_reconstruction"],
+                "canonical_exact": m.get("canonical_exact"),
+                "fallback_to_exact": m.get("fallback_to_exact"),
                 "verify_ok": verify["ok"],
                 "wall_seconds": round(time.monotonic() - t0, 2),
                 "candidates": m.get("all_candidates", []),

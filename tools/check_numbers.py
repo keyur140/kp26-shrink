@@ -240,22 +240,11 @@ def add_settings(known, root):
                         (small - tolerance, "FLOORS['small'] - SEGMENT_TOLERANCE_DB"),
                         (tiny - tolerance, "FLOORS['tiny'] - SEGMENT_TOLERANCE_DB")):
         known.add("db", value, f"kp26shrink.py: {what}", Known.SETTING)
-    engine = (root / "kp26shrink.py").read_text(encoding="utf-8")
-    m = re.search(r"cap\(c\) >= best_q - (\d+)\b", engine)
-    if not m:
+    within = getattr(kp26shrink, "BALANCED_WITHIN_DB", None)
+    if within is None:
         raise SystemExit("setting not found in kp26shrink.py: the tolerance "
-                         "of the 'balanced' profile")
-    within = int(m.group(1))
-    known.add("db", within, "kp26shrink.py: 'balanced' profile", Known.SETTING)
-    m = re.search(r'cap = lambda c: min\(c\["quality_db"\] or (\d+), (\d+)\)', engine)
-    if not m or m.group(1) != m.group(2):
-        raise SystemExit("setting not found in kp26shrink.py: what a lossless "
-                         "way counts as in the 'balanced' profile")
-    top = int(m.group(1))
-    known.add("db", top, "kp26shrink.py: 'balanced' profile, a lossless way counts as",
-              Known.SETTING)
-    known.add("db", top - within, "kp26shrink.py: 'balanced' profile, the lowest "
-              "quality that can still win beside a lossless way", Known.SETTING)
+                         "of the 'balanced' profile (BALANCED_WITHIN_DB)")
+    known.add("db", within, "kp26shrink.py: BALANCED_WITHIN_DB", Known.SETTING)
     gib = 1024 ** 3
     for value, what in ((kp26shrink.MAX_UNPACKED_BYTES, "kp26shrink.py: MAX_UNPACKED_BYTES"),
                         (kp26verify.MAX_EXTRACTED, "kp26verify.py: MAX_EXTRACTED")):
