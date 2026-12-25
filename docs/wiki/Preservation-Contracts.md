@@ -33,6 +33,23 @@ This holds for every kind of file from engine 0.5.2 (25 Dec 2026). Before that, 
 
 ## Level 2: Perceptual
 
+### Three things can come back
+
+`small` and `tiny` mode promise a smaller version that stays close to the original. They may keep more than they promise. The container always says which of three things it holds:
+
+| What comes back | The container says | When |
+|---|---|---|
+| A smaller version of the original | `exact_reconstruction: false`, `canonical_exact: false`, and the measured quality | A lossy way passed the check and was the smallest |
+| The same pixels or samples, in a new file | `exact_reconstruction: false`, `canonical_exact: true` | A lossless picture or sound format was the smallest |
+| The original file, byte for byte | `exact_reconstruction: true` | A plain compressor, or the file as it is, was the smallest |
+
+- `exact_reconstruction: true` always means the file itself. Until engine 0.5.2 it was also written for the second row ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), E3).
+- When a picture, a sound or a video ends without loss because no lossy way passed the check, the container says `fallback_to_exact: true`. This is never silent.
+- What a stored copy does not carry is listed in the container under `reductions`, in plain sentences: tags, a turn that was applied to the pixels, a frame rate that was set, sound that was encoded again.
+- `unpack` checks the promise before it writes anything, and says in words which of the three came back.
+
+The fields in full: [the specification](https://github.com/keyur140/kp26-shrink/blob/main/docs/CONTAINER_SPEC.md#what-comes-back).
+
 ### The limits of the Python tool
 
 | | `small` | `tiny` |
@@ -41,8 +58,11 @@ This holds for every kind of file from engine 0.5.2 (25 Dec 2026). Before that, 
 | Worst part, at least | 24 dB | 18 dB |
 | Sound and picture of a video may drift apart by at most | 150 ms | 150 ms |
 | Picture size of a video | must stay the same | must stay the same |
+| Sound channels | every channel must be kept | every channel must be kept |
 
-Quality is measured against the original, in decibels (dB): PSNR for pictures and video, SNR for sound. More is better. "Worst part" stops an average from hiding damage in one place. For a picture it is the worst of 16 tiles (a 4 by 4 grid). For sound and for video it is the worst second.
+Quality is measured against the original, in decibels (dB): PSNR for pictures and video, SNR for sound. More is better. "Worst part" stops an average from hiding damage in one place. For a picture it is the worst of 16 tiles (a 4 by 4 grid). For sound and for video it is the worst second. For sound with several channels it is the worst second of the worst channel.
+
+A picture is measured the way it is shown: turned as its orientation tag says, and with its transparency. The colours are compared the way they are seen, the transparency is compared as well, and the lower of the two numbers counts.
 
 What the tool tries:
 
@@ -51,35 +71,49 @@ What the tool tries:
 | Picture | WebP lossless, PNG, WebP quality 80, JPEG quality 85 | WebP lossless, PNG, WebP quality 55, JPEG quality 60 |
 | Sound | FLAC, Opus 48 kbit/s, MP3 64 kbit/s | FLAC, Opus 16 kbit/s, MP3 64 kbit/s |
 | Video | HEVC (CRF 28), AV1 (CRF 35), H.264 (CRF 23) | HEVC (CRF 34), AV1 (CRF 48), H.264 (CRF 32) |
-| Any other file | the same lossless compressors as in exact mode | the same |
+| Every file, of any kind | zstd, xz, LZMA, bzip2, gzip, Brotli, and "store as it is" | the same |
 
-"Store as it is" is always in the list too. Each video encoder gets at most 240 seconds for one file. One that takes longer is written down as failed. The smallest candidate that passes wins. That is the profile `smallest`, and it is the default. Three other profiles can be asked for with `--profile`:
+A picture, a sound and a video get both: the ways of their kind and the plain compressors. So a shrink mode can never end larger than exact mode would. Until engine 0.5.2 the plain compressors were not tried on them ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), E4).
 
-| Profile | The rule in the code | What it picked when it was tried (25 Dec 2026) |
+A way that cannot hold what a file has is not tried, and the container says why:
+
+- JPEG, for a picture with transparency.
+- Every picture format, for a moving picture, for more than 8 bits a channel, and for a colour mode such as CMYK.
+- FLAC, for sound that is not 16-bit. Opus and MP3 are still tried. They are measured against the 16-bit form, and the container says so.
+- Every re-encode, for a file with several sound tracks, with subtitles, with several video tracks, or with HDR video.
+
+The file itself is then kept by a plain compressor. Whether a file is a sound or a video is decided by what it holds, not by its name.
+
+Each video encoder gets at most 240 seconds for one file. One that takes longer is written down as failed. The smallest candidate that passes wins, and of two candidates of the same size the one that keeps more. That is the profile `smallest`, and it is the default. Three other profiles can be asked for with `--profile`:
+
+| Profile | The rule in the code | What it picked when it was tried (25 Dec 2026, engine 0.5.3) |
 |---|---|---|
-| `quality` | The best quality. A lossless way comes before any lossy one | The smallest lossless way. For a JPEG photo that was the file as it is |
-| `balanced` | The smallest within 3 dB of the best quality. A lossless way counts as 60 dB | Also the smallest lossless way. "Store as it is" is always in the list, so a lossy way can only win from 57 dB up |
-| `fast` | The shortest encoding time | The same as `smallest` for pictures and sound, because a time is only measured for video |
+| `quality` | Keep the most: the file itself comes before the same pixels or samples, and those come before any lossy way. Among equals, the smallest | For a photo stored as PNG: the file as it is, because no plain compressor made it smaller |
+| `balanced` | Of the lossy ways, the smallest within 3 dB of the best of them. A way that loses nothing is taken instead when it is no larger | For the same photo: WebP quality 80, the same as `smallest` |
+| `fast` | The quickest way that makes the file smaller. For a picture, a sound or a video the ways of their kind come first, and the plain compressors only when none of those is smaller | For the same photo: JPEG quality 85. For a large text file: gzip |
 
-So `balanced` does not balance yet: with it, and with `quality`, a file comes back the same or as the same pixels or samples, and is often not smaller at all ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), E13).
+The choice of `fast` depends on how quick a machine is, so it can differ from one machine to the next. The choice of `smallest` does not. Until engine 0.5.2 `balanced` picked the same as `quality`, and `fast` kept most files as they are ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), E13 and E20).
 
-Every candidate goes into the manifest with its size, its quality, its worst part and its time, also the ones that failed.
+The limits `--max-seconds` and `--min-quality` are hard: a candidate that does not meet them is never chosen. A candidate that loses nothing meets every quality that is asked for, and keeping the file as it is takes no time. So with a limit that nothing else meets, the file is kept as it is.
+
+Every candidate goes into the manifest with its size, its quality, its worst part and its time. That includes the ones that failed, and the ones that were not tried, with the reason.
 
 ### The limits of the app
 
-- **Picture.** It is scaled so that the longer side is at most 1920 pixels (Smart) or 1280 pixels (Max), and saved as WebP. Its PSNR is measured against the original at the new size. It must reach 30 dB (Smart) or 24 dB (Max). If no try reaches it, the picture is kept exact, and the container says so.
+- **Picture.** It is scaled so that the longer side is at most 1920 pixels (Smart) or 1280 pixels (Max), and saved as WebP. Its quality is measured against the original at the new size, with its transparency. It must reach 30 dB (Smart) or 24 dB (Max). If no try reaches it, the picture is kept exact, and the container says so. A moving picture is always kept exact.
 - **Video.** It is recorded again, smaller, by the browser, or by the phone's own encoder in the Android app. The result is declared as perceptual. **Its quality is not measured in the app**: the container says `quality_db: null` and `quality_measured: false`. The app never claims a measured quality for video.
 - **Sound and other files** are always kept exact in the app.
+- Since app 1.1.2 a copy made by Smart or Max lists what it does not carry, like the Python tool does: tags, the picture's own colour profile, a smaller size, and for a video what became of its sound.
 
-### Known limits at level 2 in the Python tool
+### Known limits at level 2
 
-These are listed as open in the [known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md) (E2, E3). They do not apply to exact mode, and not to the app.
+These are listed in the [known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md). They do not apply to exact mode.
 
-- Sound is mixed down to **one channel** before it is encoded and measured. A stereo file comes back mono.
-- Pictures are read as 8-bit RGB. **Transparency is dropped**, and so are tags such as EXIF.
-- The container does not list these reductions yet.
-- When a lossless picture or sound format wins in `small` or `tiny` mode, the container says `exact_reconstruction: true`. There this means only: the decoded pixels or samples are the same. The file itself is written anew.
-- Byte compressors are not tried on pictures, sound and video in these modes. For very regular files they can be smaller than a codec, and lossless ([measured example](Benchmarks-and-Evidence#is-the-tools-choice-the-smallest)).
+- **A smaller version is not the original, and the original is not kept beside it.** Keep the original yourself, or use exact mode, when the file itself matters.
+- **The sound of a video is not measured** in the Python tool. It is encoded again with a lossy codec, and only its channels and its timing are checked (E21).
+- **Tags are not carried** by a picture, a sound or a video that is encoded again: camera data, date, place, cover pictures. The container says so.
+- **"Worst second" for sound has two rough edges.** A second in which the original is silent is left out, and a short piece at the end of a file counts as a whole second. A quiet end piece can fail a sound that passes everywhere else. Then the file is kept without loss (B8).
+- **A video that the app records again** keeps at most two sound channels, and the recorded file states no length. Seen in Chromium. The container says so (A13).
 
 ## Level 3: Regenerative
 

@@ -530,6 +530,399 @@ return out;'''
                 self.assertEqual(back.read_bytes(), data)
 
 
+class TestWhatTheAppKeepsAndSays(unittest.TestCase):
+    """App 1.1.2: an animation is not shrunk to one frame, transparency
+    counts in the quality number, a fall back to exact is written into the
+    container, and the fields of engine 0.5.3 are understood."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.dir = Path(self.td.name)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def test_an_animation_is_recognised_from_its_bytes(self):
+        import numpy as np
+        from PIL import Image
+        frames = [Image.fromarray(np.full((16, 16, 3), v, np.uint8)) for v in (0, 120, 250)]
+        expect = {}
+        for ext in ("gif", "png", "webp"):
+            moving, still = self.dir / f"moving.{ext}", self.dir / f"still.{ext}"
+            frames[0].save(moving, save_all=True, append_images=frames[1:], duration=80, loop=0)
+            frames[1].save(still)
+            expect[str(moving)], expect[str(still)] = True, False
+            # the first half of an animation: whatever the answer, it must come
+            cut = self.dir / f"cut.{ext}"
+            cut.write_bytes(moving.read_bytes()[:moving.stat().st_size // 2])
+            expect[str(cut)] = None
+        # a still WebP in the long form (it has a colour profile): no animation mark
+        long_form = self.dir / "profiled.webp"
+        frames[1].save(long_form, lossless=True, icc_profile=bytes(range(256)))
+        self.assertEqual(long_form.read_bytes()[12:16], b"VP8X")
+        expect[str(long_form)] = False
+        for name, brand, moving in (("seq.avif", b"avis", True), ("one.avif", b"avif", False)):
+            f = self.dir / name
+            f.write_bytes(b"\x00\x00\x00\x1cftyp" + brand + b"\x00" * 20)
+            expect[str(f)] = moving
+        for name, data in (("empty.gif", b""), ("header.gif", b"GIF89a"),
+                           ("blocks.gif", b"GIF89a" + b"\x01\x00\x01\x00\x00\x00\x00" + b"\x21\xff" * 500),
+                           ("words.png", b"\x89PNG\r\n\x1a\n" + b"\xff" * 40),
+                           ("text.txt", b"not a picture at all")):
+            f = self.dir / name
+            f.write_bytes(data)
+            expect[str(f)] = False
+        got = in_app(self, r"""const fs=require("fs"),out={};
+for(const f of input.files)out[f]=isAnimated(new Uint8Array(fs.readFileSync(f)));
+return out;""", {"files": list(expect)})
+        for f, moving in expect.items():
+            with self.subTest(file=Path(f).name):
+                self.assertIsInstance(got[f], bool)
+                if moving is not None:
+                    self.assertEqual(got[f], moving)
+
+    def test_the_quality_number_sees_transparency_as_the_engine_does(self):
+        import numpy as np
+        rng = np.random.default_rng(26)
+        a = rng.integers(0, 256, (24, 24, 4), dtype=np.uint8)
+        a[..., 3] = np.linspace(0, 255, 24).astype(np.uint8)[None, :]
+        a[:6, :, 3] = 0
+        solid = a.copy(); solid[..., 3] = 255                       # transparency lost
+        hidden = a.copy(); hidden[:6, :, :3] = 255 - hidden[:6, :, :3]  # only unseen colour differs
+        rough = a.copy(); rough[..., :3] = (rough[..., :3] // 16) * 16     # colour coarser
+        opaque = a.copy(); opaque[..., 3] = 255
+        opaque_rough = rough.copy(); opaque_rough[..., 3] = 255
+        pairs = {"same": (a, a), "solid": (a, solid), "hidden": (a, hidden),
+                 "rough": (a, rough), "opaque": (opaque, opaque_rough)}
+        got = in_app(self, r"""const out={};
+for(const[name,[a,b]]of Object.entries(input))
+  out[name]=pixelQualityDb(Uint8ClampedArray.from(a),Uint8ClampedArray.from(b));
+return out;""", {k: [x.flatten().tolist(), y.flatten().tolist()] for k, (x, y) in pairs.items()})
+        self.assertEqual(got["same"], 99)
+        self.assertEqual(got["hidden"], 99)
+        self.assertLess(got["solid"], 24)           # below the floor of Max
+        for name in ("solid", "rough"):             # the engine measures the same number
+            self.assertAlmostEqual(got[name], ks.picture_quality(*pairs[name])[0], places=2)
+        # a picture without transparency: the plain PSNR over R, G and B, as before
+        plain = round(ks.psnr(opaque[..., :3], opaque_rough[..., :3]), 2)
+        self.assertAlmostEqual(got["opaque"], plain, places=2)
+
+    def test_the_fields_of_engine_0_5_3_are_understood(self):
+        form = {"kind": "pixels", "mode": "RGB", "width": 4, "height": 4, "bits": 8}
+        media = dict(kind="image", strategy="webp-lossless", payload_ext="webp",
+                     exact_reconstruction=False)
+        good = {
+            "lossless picture": dict(media, canonical_exact=True, canonical_form=form,
+                                     reductions=["tags are not carried"], fallback_to_exact=False),
+            "lossy picture": dict(media, strategy="webp-q80", canonical_exact=False,
+                                  canonical_form=form, reductions=[]),
+            "the file itself": dict(fallback_to_exact=True),
+            "an older container": dict(media, exact_reconstruction=True),
+            "nothing new in it": {},
+        }
+        bad = {
+            "exact beside a re-encoded payload": dict(media, exact_reconstruction=True,
+                                                      canonical_form=form),
+            "same pixels without a form": dict(media, canonical_exact=True),
+            "a form on the file itself": dict(canonical_form=form),
+            "a form on packed bytes": dict(strategy="zstd-19", exact_reconstruction=False,
+                                           canonical_form=form),
+            "form is a list": dict(media, canonical_form=[1]),
+            "canonical_exact is text": dict(media, canonical_exact="yes", canonical_form=form),
+            "fallback is a number": dict(fallback_to_exact=1),
+            "reductions is text": dict(media, reductions="tags"),
+            "reductions holds a number": dict(media, reductions=["tags", 5]),
+            "reductions holds markup that is too long": dict(media, reductions=[MARK * 20]),
+            "too many reductions": dict(media, reductions=["x"] * 65),
+        }
+        cases = {name: base_manifest(b"x", **extra) for name, extra in {**good, **bad}.items()}
+        got = in_app(self, r"""const out={};
+for(const[name,m]of Object.entries(input)){
+  try{checkManifest(m);const v=viewOf({manifest:m,container:new Blob([])});
+      out[name]={ok:true,exact:v.exact,sameContent:v.sameContent}}
+  catch(e){out[name]={ok:false,why:e.message}}
+}
+return out;""", cases)
+        for name in good:
+            with self.subTest(accepted=name):
+                self.assertTrue(got[name]["ok"], got[name])
+        for name in bad:
+            with self.subTest(refused=name):
+                self.assertFalse(got[name]["ok"], got[name])
+                self.assertTrue(got[name]["why"].startswith("manifest refused: "))
+        self.assertEqual((got["lossless picture"]["exact"], got["lossless picture"]["sameContent"]),
+                         (False, True))
+        self.assertEqual((got["lossy picture"]["exact"], got["lossy picture"]["sameContent"]),
+                         (False, False))
+        self.assertEqual((got["the file itself"]["exact"], got["the file itself"]["sameContent"]),
+                         (True, False))
+
+    def test_pictures_and_sound_from_engine_0_5_3_open_in_the_app(self):
+        import numpy as np
+        from PIL import Image
+        flat = np.zeros((64, 64, 3), np.uint8)
+        flat[:32] = (200, 30, 30); flat[32:, :32] = (20, 90, 200); flat[32:, 32:] = (250, 250, 250)
+        Image.fromarray(flat).save(self.dir / "flat.png")
+        rng = np.random.default_rng(26)
+        x = np.linspace(0, 255, 320)[None, :].repeat(240, 0)
+        y = np.linspace(0, 255, 240)[:, None].repeat(320, 1)
+        photo = (np.stack([x, y, 255 - x], -1) + rng.normal(0, 4, (240, 320, 3)))
+        Image.fromarray(photo.round().clip(0, 255).astype(np.uint8)).save(self.dir / "photo.png")
+        Image.fromarray(rng.integers(0, 256, (48, 48, 3), dtype=np.uint8)).save(self.dir / "noise.png")
+        expect = {"flat.png": ("webp-lossless", False, True, "flat.webp"),
+                  "photo.png": ("webp-q80", False, False, "photo.webp"),
+                  "noise.png": (None, True, None, "noise.png")}
+        manifests = {}
+        for name in expect:
+            manifests[name] = ks.pack(self.dir / name, "small", self.dir / (name + ".kp26"))
+        files = [str(self.dir / (name + ".kp26")) for name in expect]
+        got = in_app(self, OPEN_ALL.replace(
+            "name:o.manifest.original_name};",
+            "name:o.manifest.original_name,view:viewOf({manifest:o.manifest,container:new Blob([])})};"),
+            {"files": files, "restore": True})
+        for name, (strategy, exact, same_content, back_name) in expect.items():
+            with self.subTest(file=name):
+                m, g = manifests[name], got[str(self.dir / (name + ".kp26"))]
+                self.assertTrue(g["opened"] and g["ok"], g)
+                self.assertIn("full", g["level"])
+                if strategy:
+                    self.assertEqual(m["strategy"], strategy)
+                self.assertEqual(g["view"]["exact"], exact)
+                self.assertIsNone(g["view"]["refused"])
+                if exact:           # noise: small mode fell back to the file itself
+                    self.assertIs(m["fallback_to_exact"], True)
+                    if "restored" in g:
+                        self.assertTrue(g["exact"])
+                    else:           # packed in a way the app cannot undo yet
+                        self.assertIn("kp26shrink.py unpack", g["restoreError"])
+                else:               # the stored, re-encoded picture is handed out as it is
+                    self.assertEqual(g["view"]["sameContent"], same_content)
+                    self.assertEqual(g["restoredName"], back_name)
+                    self.assertFalse(g["exact"])
+                    import base64
+                    self.assertEqual(ks.sha_bytes(base64.b64decode(g["restored"])),
+                                     m["payload_sha256"])
+
+    def test_a_fall_back_to_exact_is_written_into_the_container(self):
+        import numpy as np
+        from PIL import Image
+        frames = [Image.fromarray(np.full((16, 16, 3), v, np.uint8)) for v in (0, 120, 250)]
+        frames[0].save(self.dir / "moving.gif", save_all=True, append_images=frames[1:],
+                       duration=80, loop=0)
+        (self.dir / "notes.txt").write_text("words that pack well\n" * 300)
+        body = r"""
+const fs=require("fs"),path=require("path"),out={};
+for(const[mode,name,type]of input.jobs){
+  packMode=mode;
+  const data=fs.readFileSync(path.join(input.dir,name));
+  const{manifest,container}=await packFile(new File([data],name,{type}));
+  const box=path.join(input.dir,mode+"-"+name+".kp26");
+  fs.writeFileSync(box,Buffer.from(await container.arrayBuffer()));
+  const opened=await openKp26(container);
+  out[mode+" "+name]={box,ok:opened.verification.ok,exact:manifest.exact_reconstruction,
+    fell:manifest.fallback_to_exact,has:"fallback_to_exact" in manifest,
+    reductions:"reductions" in manifest,decision:manifest.decision};
+}
+return out;"""
+        jobs = [["smart", "moving.gif", "image/gif"], ["max", "moving.gif", "image/gif"],
+                ["exact", "moving.gif", "image/gif"], ["smart", "notes.txt", "text/plain"],
+                ["exact", "notes.txt", "text/plain"]]
+        got = in_app(self, body, {"dir": str(self.dir), "jobs": jobs})
+        for mode in ("smart", "max"):
+            g = got[mode + " moving.gif"]
+            self.assertTrue(g["ok"] and g["exact"], g)
+            self.assertIs(g["fell"], True)          # asked to shrink, kept exact
+            self.assertIn("fallback reason: the picture is an animation", g["decision"])
+            self.assertFalse(g["reductions"])       # nothing is missing from an exact copy
+        g = got["smart notes.txt"]
+        self.assertIs(g["fell"], False)             # there is no lossy way for a text
+        self.assertIn("no lossy way for this kind of file", g["decision"])
+        for name in ("exact moving.gif", "exact notes.txt"):
+            self.assertFalse(got[name]["has"], got[name])    # exact was asked for
+            self.assertNotIn("fallback", got[name]["decision"])
+        for key, g in got.items():                  # and the engine gives each file back
+            with self.subTest(container=key):
+                name = key.split(" ", 1)[1]
+                self.assertTrue(kv.verify(g["box"])["ok"])
+                m, out, same_file = ks.unpack(g["box"], self.dir / ("back-" + key.replace(" ", "-")))
+                self.assertIs(same_file, True)
+                self.assertEqual(out.read_bytes(), (self.dir / name).read_bytes())
+
+
+    def test_a_colour_profile_of_its_own_is_seen_in_the_bytes(self):
+        import numpy as np
+        from PIL import Image, ImageCms
+        icc = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        im = Image.fromarray(np.random.default_rng(26).integers(0, 256, (24, 24, 3), dtype=np.uint8))
+        tags = Image.Exif()
+        tags[0x010F] = "a camera"
+        expect = {}
+        for ext, how in (("jpg", {}), ("png", {}), ("webp", {"lossless": True})):
+            has, plain = self.dir / f"profile.{ext}", self.dir / f"plain.{ext}"
+            im.save(has, icc_profile=icc, exif=tags, **how)
+            im.save(plain, exif=tags, **how)
+            for f, there in ((has, True), (plain, False)):
+                with Image.open(f) as opened:      # Pillow reads the same answer
+                    self.assertEqual(bool(opened.info.get("icc_profile")), there)
+                expect[str(f)] = there
+            cut = self.dir / f"cut.{ext}"
+            cut.write_bytes(has.read_bytes()[:20])
+            expect[str(cut)] = "any"
+        still = self.dir / "still.gif"
+        im.save(still)
+        expect[str(still)] = False
+        for name, data in (("words.txt", b"not a picture at all"), ("empty.bin", b""),
+                           ("one.avif", b"\x00\x00\x00\x1cftypavif" + b"\x00" * 20),
+                           ("short.jpg", b"\xff\xd8\xff"), ("odd.jpg", b"\xff\xd8\x00\x00\x00\x00"),
+                           ("fill.jpg", b"\xff\xd8" + b"\xff" * 5000),
+                           ("long.png", b"\x89PNG\r\n\x1a\n\xff\xff\xff\xffzzzz" + b"\x00" * 40)):
+            f = self.dir / name
+            f.write_bytes(data)
+            expect[str(f)] = None
+        got = in_app(self, r"""const fs=require("fs"),out={};
+for(const f of input.files)out[f]=ownColourProfile(new Uint8Array(fs.readFileSync(f)));
+return out;""", {"files": list(expect)})
+        for f, there in expect.items():
+            with self.subTest(file=Path(f).name):
+                if there == "any":
+                    self.assertIn(got[f], (True, False, None))
+                else:
+                    self.assertIs(got[f], there)
+
+    def test_a_recorded_video_is_read_for_what_it_keeps(self):
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not available")
+        picture = ["-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10:duration=1"]
+        tone = ["-f", "lavfi", "-i", "sine=frequency=440:duration=1"]
+
+        def record(name, sound, piped=False):
+            """A small WebM. Written into a pipe, ffmpeg cannot go back to note
+            the length, which is how a browser's recorder writes too."""
+            args = ["ffmpeg", "-y", "-v", "error"] + picture
+            if sound:
+                spread = "|".join(f"c{i}=c0" for i in range(sound))
+                layout = {1: "mono", 2: "stereo", 6: "5.1"}[sound]
+                args += tone + ["-filter_complex", f"[1:a]pan={layout}|{spread}[a]",
+                                "-map", "0:v", "-map", "[a]", "-c:a", "libopus", "-mapping_family",
+                                "1" if sound > 2 else "0"]
+            args += ["-c:v", "libvpx", "-b:v", "200k", "-f", "webm"]
+            out = self.dir / name
+            if piped:
+                out.write_bytes(subprocess.run(args + ["pipe:1"], capture_output=True, check=True).stdout)
+            else:
+                subprocess.run(args + [str(out)], capture_output=True, check=True)
+            return out
+
+        expect = {}
+        for sound in (0, 1, 2, 6):
+            expect[str(record(f"file{sound}.webm", sound))] = {"channels": sound, "length": True}
+            expect[str(record(f"pipe{sound}.webm", sound, piped=True))] = {"channels": sound, "length": False}
+        for f, want in expect.items():           # ffprobe reads the same from each file
+            said = json.loads(subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,channels:format=duration",
+                 "-of", "json", f], capture_output=True, text=True, check=True).stdout)
+            sound = [x["channels"] for x in said["streams"] if x["codec_type"] == "audio"]
+            self.assertEqual(sound[0] if sound else 0, want["channels"])
+            self.assertEqual("duration" in said["format"], want["length"])
+        whole = Path(next(iter(expect)).replace("file0", "file6")).read_bytes()
+        other = self.dir / "not-webm.mp4"
+        subprocess.run(["ffmpeg", "-y", "-v", "error"] + picture + ["-c:v", "libx264", str(other)],
+                       capture_output=True, check=True)
+        expect[str(other)] = {"channels": None, "length": None}
+        got = in_app(self, r"""const fs=require("fs"),out={files:{},cuts:0,turned:0};
+for(const f of input.files)out.files[f]=webmFacts(new Uint8Array(fs.readFileSync(f)));
+// a file cut anywhere in its headers, and one with any byte of them turned:
+// an answer comes each time, and it never names more than is there
+const whole=new Uint8Array(fs.readFileSync(input.whole));
+const fine=x=>(x.channels===null||[0,1,6].includes(x.channels)||Number.isInteger(x.channels))&&
+  [null,true,false].includes(x.length);
+for(let cut=0;cut<Math.min(whole.length,700);cut++){
+  const part=webmFacts(whole.subarray(0,cut));
+  if(!fine(part)||(part.channels!==null&&![0,1,6].includes(part.channels)))throw new Error("cut at "+cut);
+  out.cuts++;}
+for(let at=0;at<Math.min(whole.length,700);at++){
+  const copy=whole.slice();copy[at]^=0xFF;
+  if(!fine(webmFacts(copy)))throw new Error("turned at "+at);
+  out.turned++;}
+// sizes that claim the whole world, and bytes that are not a file at all
+const wild=new Uint8Array(4096).fill(0xFF);wild.set([0x1A,0x45,0xDF,0xA3]);
+out.wild=webmFacts(wild);
+out.empty=webmFacts(new Uint8Array(0));
+return out;""", {"files": list(expect), "whole": str(self.dir / "file6.webm")})
+        for f, want in expect.items():
+            with self.subTest(file=Path(f).name):
+                self.assertEqual(got["files"][f], want)
+        self.assertEqual((got["cuts"], got["turned"]), (700, 700))
+        self.assertEqual(got["wild"], {"channels": None, "length": None})
+        self.assertEqual(got["empty"], {"channels": None, "length": None})
+        self.assertGreater(len(whole), 700)
+
+    def test_a_recorded_video_says_what_became_of_its_sound(self):
+        cases = {
+            "cannot": dict(canHandOver=False, soundTracks=0, soundChannels=None, facts={"channels": 0, "length": False}),
+            "none": dict(canHandOver=True, soundTracks=0, soundChannels=None, facts={"channels": 0, "length": False}),
+            "unwritten": dict(canHandOver=True, soundTracks=1, soundChannels=2, facts={"channels": 0, "length": False}),
+            "kept": dict(canHandOver=True, soundTracks=1, soundChannels=2, facts={"channels": 2, "length": False}),
+            "mixed": dict(canHandOver=True, soundTracks=1, soundChannels=6, facts={"channels": 2, "length": False}),
+            "to one": dict(canHandOver=True, soundTracks=1, soundChannels=2, facts={"channels": 1, "length": True}),
+            "unread": dict(canHandOver=True, soundTracks=1, soundChannels=6, facts={"channels": None, "length": None}),
+            "unknown": dict(canHandOver=True, soundTracks=1, soundChannels=None, facts={"channels": 2, "length": True}),
+        }
+        size = dict(width=640, height=360, originalWidth=1920, originalHeight=1080)
+        got = in_app(self, r"""const out={};
+for(const[name,v]of Object.entries(input.cases)){
+  const list=recordedVideoReductions(Object.assign({},input.size,v));
+  const m=Object.assign({},input.manifest,{reductions:list});
+  let refused=null;try{checkManifest(m)}catch(e){refused=e.message}
+  out[name]={list,refused};}
+return out;""", {"cases": cases, "size": size,
+                 "manifest": base_manifest(b"x" * 10, exact_reconstruction=False, quality_db=None)})
+        sound = {name: [line for line in v["list"] if "sound" in line] for name, v in got.items()}
+        for name, v in got.items():
+            with self.subTest(case=name):
+                self.assertIsNone(v["refused"])       # the app accepts what it writes
+                self.assertEqual(len(sound[name]), 1)
+                self.assertIn("640 x 360 pixels (the original is 1920 x 1080)", " ".join(v["list"]))
+        self.assertIn("cannot pass the sound of a video on", sound["cannot"][0])
+        self.assertIn("found no sound track in the video", sound["none"][0])
+        self.assertIn("the recorder wrote no sound track", sound["unwritten"][0])
+        plain = "the sound is recorded again with a lossy codec"
+        self.assertEqual(sound["kept"][0], plain)
+        self.assertEqual(sound["unknown"][0], plain)
+        self.assertEqual(sound["mixed"][0], plain + ", as 2 channels where the original has 6: the channels are mixed down")
+        self.assertEqual(sound["to one"][0], plain + ", as 1 channel where the original has 2: the channels are mixed down")
+        self.assertIn("could not read how many the recording keeps", sound["unread"][0])
+        states_no_length = {name: any("does not state how long it is" in line for line in v["list"])
+                            for name, v in got.items()}
+        self.assertTrue(states_no_length["kept"])
+        self.assertFalse(states_no_length["to one"])
+        self.assertFalse(states_no_length["unread"])
+
+    def test_what_went_wrong_is_said_when_a_run_of_files_ends(self):
+        got = in_app(self, r"""return input.map(a=>addSummary(...a));""", [
+            [3, [], [], False],
+            [4, [], ["Could not hold two.kp26: this file is not laid out as a .kp26 container"], False],
+            [1, ["moving.gif was kept exact: the picture is an animation"], [], False],
+            [0, [], ["Duplicate skipped (same SHA-256): a.jpg", "SEAL BROKEN: b.kp26 refused (x)"], False],
+            [2, ["a.png was kept exact: r1", "b.png was kept exact: r2"], [], True],
+            [0, [], [], False],
+        ])
+        self.assertEqual(got[0], "3 item(s) sealed into your library ✓")
+        self.assertEqual(got[1], "4 item(s) sealed into your library ✓ · Could not hold two.kp26: "
+                                 "this file is not laid out as a .kp26 container")
+        self.assertEqual(got[2], "1 item(s) sealed into your library ✓ · moving.gif was kept exact: "
+                                 "the picture is an animation")
+        self.assertEqual(got[3], "2 files were not added; the first: Duplicate skipped (same SHA-256): a.jpg")
+        self.assertEqual(got[4], "2 item(s) sealed into your library ✓ · 2 pictures were kept exact; "
+                                 "the first: a.png was kept exact: r1 · Cancelled: the files after that were not added")
+        self.assertEqual(got[5], "")
+        # and the screen code says it once, at the end, where nothing covers it
+        screen = app_js()[len(app_logic()):]
+        run = screen[screen.index("async function addFiles("):screen.index("async function saveItem(")]
+        self.assertEqual(run.count("toast("), 1)
+        self.assertIn("addSummary(added,keptExact,notAdded,cancelled)", run)
+
+
 class TestAppLimits(unittest.TestCase):
     """Sizes and promises a container declares are checked, not believed."""
 
@@ -574,8 +967,8 @@ class TestAppLimits(unittest.TestCase):
         self.assertLess(got["ms"], 20000, "refusing must not mean unpacking everything first")
 
     def test_a_zip_entry_cannot_outgrow_what_its_header_declares(self):
-        # A deflated entry whose header says 20 bytes but which inflates to
-        # megabytes; and the plain structural tricks.
+        # A deflated entry whose header says 20 bytes but which would inflate
+        # to megabytes; and the plain structural tricks.
         import struct, zlib
         data = bytes(8 * 1024 * 1024)
         comp = zlib.compressobj(9, zlib.DEFLATED, -15)
@@ -616,7 +1009,10 @@ class TestAppLimits(unittest.TestCase):
         for name, f in zip(cases, files):
             with self.subTest(case=name):
                 self.assertFalse(got[f]["opened"], got[f])
-        self.assertIn("expands beyond its declared size", got[files[0]]["error"])
+        # Since app 1.1.2 no entry of a container may be compressed inside the
+        # ZIP at all (docs/CONTAINER_SPEC.md, "Layout"), so the entry that lies
+        # about its size is refused before a single byte of it is inflated.
+        self.assertIn("is compressed; entries are stored as they are", got[files[0]]["error"])
 
 
 class TestAppUpdates(unittest.TestCase):

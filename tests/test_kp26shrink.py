@@ -63,10 +63,15 @@ class TestGateLogic(unittest.TestCase):
         orig = ks.video_candidates
         ks.video_candidates = lambda src, m, tmp: [c]
         try:
-            _, cands = ks.evaluate("x.mp4", mode)
+            with tempfile.TemporaryDirectory() as td:
+                # Since 0.5.3 the ways of keeping the file itself are tried
+                # on a video too, so evaluate needs a file that it can read.
+                src = Path(td) / "x.mp4"
+                src.write_bytes(b"stands for a video in this test")
+                _, cands = ks.evaluate(src, mode)
         finally:
             ks.video_candidates = orig
-        return cands[0]["passes_gate"]
+        return next(k for k in cands if k["strategy"] == "t")["passes_gate"]
 
     def test_good_candidate_passes(self):
         self.assertTrue(self.gate(self.cand()))

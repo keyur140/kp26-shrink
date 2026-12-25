@@ -40,7 +40,7 @@ The shrinking itself is done by well-known tools such as zstd, Brotli, WebP, Opu
 |---|---|
 | ✅ 24 Dec 2026 | The plan for the real test (benchmark v2) was registered on OSF: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3) |
 | ✅ 24 Dec 2026 | Release [v1.1.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.1.0): the Python tools, the app, and an Android app file. Archived on Zenodo: [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) |
-| ✅ 25 Dec 2026 | A check of the whole repository. Safety fixes and corrections on `main` and on the website: app 1.1.1, engine 0.5.2. Not yet a release ([what changed](CHANGELOG.md)) |
+| ✅ 25 Dec 2026 | A check of the whole repository. Safety fixes, corrections, and five of the open points fixed, on `main` and on the website: app 1.1.2, engine 0.5.3. Not yet a release ([what changed](CHANGELOG.md)) |
 | ⏳ Next | Build benchmark v2 as it was registered, and run it once |
 | ⏳ Wanted | Someone outside the lab repeats a test ([how](https://github.com/keyur140/kp26-shrink/wiki/Check-it-yourself)) |
 
@@ -76,7 +76,8 @@ flowchart TB
 | **Regenerative** | `--mode regenerative` | not in the app | The file, made again from a recipe | The file is made again when you unpack. Its SHA-256 must equal the one that was sealed when it was packed |
 
 - The file stored as it is always counts as one of the ways. So the stored data never gets bigger than the file.
-- **The app works differently in two points.** It also makes a large photo smaller in pixels, and measures the quality at the new size: at least 30 dB in Smart, 24 dB in Max. And it does **not** measure the quality of a video that it made smaller. The container says so. Sound and all other files are always kept exact in the app.
+- `small` and `tiny` mode also try the plain compressors. When one of them is smaller than every lossy way, or when no lossy way passes the check, the file is kept without loss, and the container says so. What a smaller version does not carry (tags, for one) is listed in its container.
+- **The app works differently in two points.** It also makes a large photo smaller in pixels, and measures the quality at the new size: at least 30 dB in Smart, 24 dB in Max. And it does **not** measure the quality of a video that it made smaller. The container says so. Sound, moving pictures and all other files are always kept exact in the app.
 - A fourth level, "the same meaning", is named in the specification as research only. It is not offered and not claimed.
 
 More: [Preservation contracts](https://github.com/keyur140/kp26-shrink/wiki/Preservation-Contracts) · [Container format](https://github.com/keyur140/kp26-shrink/wiki/Container-Format) · [The app](https://github.com/keyur140/kp26-shrink/wiki/Shrink-OS-App) · [Security model](https://github.com/keyur140/kp26-shrink/wiki/Security-Model)
@@ -110,18 +111,22 @@ How to read it:
 
 - **The big ratios come from files that are almost pure repetition**: one line written 2,000 times, or a file that a rule can make again. No photo and no recording behaves like that.
 - **Noise and random bytes stay at ×1.0.** Nothing can shrink them. The tool stores them as they are and says so.
-- **"The same pixels, new file" is not the same file.** In `small` mode the tool may pick a lossless picture format. Only Exact gives the file itself back.
-- **The tool's choice is not always the smallest.** In `small` and `tiny` mode it tries no plain compressor on pictures, sound and video. On 3 of the 8 media test files a plain compressor is smaller, and gives the same file back ([numbers](https://github.com/keyur140/kp26-shrink/wiki/Benchmarks-and-Evidence#is-the-tools-choice-the-smallest)).
+- **"The same pixels, new file" is not the same file.** In `small` mode the tool may pick a lossless picture format. Only `exact` promises the file itself.
+- **Three rows come out differently with the engine of today (0.5.3).** The table is the saved run of 24 Dec 2026. Until engine 0.5.2 the tool tried no plain compressor on pictures, sound and video. Now it does, and for both tones and for the gradient a plain compressor is smaller and gives the same file back: 1,110, 4,372 and 231 bytes ([numbers](https://github.com/keyur140/kp26-shrink/wiki/Benchmarks-and-Evidence#is-the-tools-choice-the-smallest)).
 
 Saved results: [`benchmark/RESULTS.md`](benchmark/RESULTS.md) and [`benchmark/RESULTS.json`](benchmark/RESULTS.json), with every candidate that failed.
 
 ### The same benchmark on a second machine (25 Dec 2026)
 
-14 of 14 rows chose the same way of storing. 8 of 14 rows gave exactly the same size. The others depend on the version of a codec. This run was done inside the lab, so it is not an independent check ([`benchmark/RERUN_2026-12-25.json`](benchmark/RERUN_2026-12-25.json)).
+With engine 0.5.2: 14 of 14 rows chose the same way of storing, and 8 of 14 rows gave exactly the same size. The others depend on the version of a codec ([`benchmark/RERUN_2026-12-25.json`](benchmark/RERUN_2026-12-25.json)).
+
+With engine 0.5.3 on the same machine: 11 of 14 rows chose the same way of storing, and again 8 of 14 gave the same size. The three rows with another choice are both tones and the gradient ([`benchmark/RERUN_2026-12-25_engine-0.5.3.json`](benchmark/RERUN_2026-12-25_engine-0.5.3.json)).
+
+Both runs were done inside the lab, so they are not an independent check.
 
 ### A claim that did not hold
 
-Until 25 Dec 2026 this page said that choosing per file ("adaptive") beat a fixed zstd baseline on 3 of 3 held-out files. That comparison was not like-for-like: for the sound and the picture, zstd had never been run, and the tool's result there was not the same file. With zstd really run on the same three files:
+Until 25 Dec 2026 this page said that choosing per file ("adaptive") beat a fixed zstd baseline on 3 of 3 held-out files. That comparison was not like-for-like: for the sound and the picture, zstd had never been run, and the tool's result there was not the same file. With zstd really run on the same three files (engine 0.5.2):
 
 | Held-out file | The tool's choice | zstd-19 | Smaller |
 |---|---|---|---|
@@ -130,7 +135,9 @@ Until 25 Dec 2026 this page said that choosing per file ("adaptive") beat a fixe
 | `img-gradient.png` | 1,536 bytes (WebP lossless, the same pixels in a new file) | 249 bytes (the same file) | zstd |
 | **Total** | 42,349 bytes | 18,254 bytes | zstd |
 
-So this experiment does not show that adaptive selection beats a fixed compressor. Whether it does is what the registered test is for.
+So this experiment does not show that adaptive selection beats a fixed compressor.
+
+With engine 0.5.3 the tool's choice is smaller than zstd-19 on all three files: 16,004 bytes against 18,254 in total. **That is no finding either.** zstd-19 is now one of the candidates for every file, so the tool cannot come out larger than it. Whether choosing per file beats the best single compressor on real files is what the registered test is for.
 
 ### One real video and one phone (written records)
 
@@ -158,7 +165,7 @@ On your computer (Python 3.10 or newer, with `ffmpeg`, `zstd` and `xz`; the full
 git clone https://github.com/keyur140/kp26-shrink && cd kp26-shrink
 python3 tools/sums.py --check                  # every file has the SHA-256 that is listed
 pip install -r requirements.txt
-python3 -m unittest discover -s tests          # 132 tests
+python3 -m unittest discover -s tests          # 193 tests
 python3 tools/check_numbers.py                 # every number on this page comes from a saved result
 python3 kp26shrink.py pack photo.jpg --mode exact -o photo.kp26
 python3 kp26verify.py photo.kp26               # a second program, which shares no code with the first
@@ -191,7 +198,7 @@ python3 kp26verify.py archive.kp26 --pubkey key.pem    # the second checker, als
 | [`kp26store.py`](kp26store.py) | An experiment: a store that cuts files into chunks, keeps each chunk once, and can rebuild one lost chunk per group |
 | [`benchmark.py`](benchmark.py), [`tools/`](tools) | The benchmark, and the checkers of this repository |
 
-The Python engine and the app are numbered separately: engine 0.5.2 and app 1.1.1 on `main`. A release carries the number of the app.
+The Python engine and the app are numbered separately: engine 0.5.3 and app 1.1.2 on `main`. A release carries the number of the app.
 
 ## Find your way
 
@@ -212,7 +219,8 @@ The Python engine and the app are numbered separately: engine 0.5.2 and app 1.1.
 - **No confirmatory result exists.** The registered test is not built. Every number here is exploratory.
 - **Nobody outside the lab has repeated a test or reviewed the security.**
 - **Real photos and videos shrink far less than the made-up files.** In the tests so far they only got smaller with loss.
-- **In `small` and `tiny` mode the Python tool mixes sound down to one channel and drops transparency**, and does not say so in the container yet. Use `exact` when that matters.
+- **A smaller version is not the original, and the original is not kept beside it.** That holds for `small` and `tiny` mode and for Smart and Max in the app. What a smaller version does not carry is listed in its container. Use `exact` when the file itself matters.
+- **The sound of a video is not measured.** In `small` and `tiny` mode it is encoded again with a lossy codec. Only its channels and its timing are checked.
 - **The Android app file of v1.1.0 is behind.** Until there is a new release, open only `.kp26` files you made yourself in it, or use the app in the browser.
 - **The app's update list is not signed.** It catches a damaged upload, not someone who controls the website.
 

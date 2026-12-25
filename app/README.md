@@ -67,24 +67,32 @@ every piece of text is added as text. Every field of a manifest that the
 app shows is checked first (text must be text, sizes whole numbers,
 hashes 64 hex digits, names plain file names). The page carries a
 content security policy that allows no inline script and no inline
-style, and lets the page talk to its own address only. See
-`docs/CONTAINER_SPEC.md` for the rules a container must keep.
+style, and lets the page talk to its own address only. A container must
+have the one layout of `docs/CONTAINER_SPEC.md`: the app walks a file
+from its first byte and refuses anything else, as the two Python tools
+do. See that page for the rules a container must keep.
 
 ## Scope
 
-Honest scope v1.1.1: image shrink is WebP with a measured PSNR gate
-(Smart >=30 dB, Max >=24 dB vs original at output dimensions; failing
-candidates rejected, held exact declared). Video shrink (native
+Honest scope v1.1.2: image shrink is WebP with a measured PSNR gate
+(Smart >=30 dB, Max >=24 dB vs original at output dimensions,
+transparency counted; failing candidates rejected, held exact
+declared). A moving picture is always held exact. Video shrink (native
 MediaCodec on Android, browser recode otherwise) is perceptual and
-declared, but video PSNR is not measured in-app (quality_db null).
+declared, but video PSNR is not measured in-app (quality_db null). A
+shrunk copy lists what it does not carry (`reductions`), and a shrink
+that ended exact is recorded (`fallback_to_exact`). Smart and Max keep
+no original.
 Files/audio gzip exact; Download restores original bytes + name,
 SHA-256 checked, and never past the size the manifest declares.
-Open/verify-all recomputes all entry hashes and the Merkle root. The
+Open/verify-all checks the layout of the container and recomputes all
+entry hashes and the Merkle root. The
 app restores `stored-raw` and `gzip` payloads itself; for containers
 packed another way by the Python engine (zstd, xz, brotli, lossless
 picture and sound formats, recipes) it shows and verifies them, and
 points to `kp26shrink.py unpack` for the file. A bundle of several files
 is unpacked with the Python engine. "Shrink again" works from the
 stored copy: when that copy is not the original, the new quality figure
-is measured against the copy, and the container says so. Full codec
-candidate search stays in the Python engine.
+is measured against the copy, and the container says so. It replaces
+the item in the library and does not ask first (`ISSUES.md`, A14). Full
+codec candidate search stays in the Python engine.

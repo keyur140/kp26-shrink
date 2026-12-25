@@ -1,19 +1,19 @@
 {
   "app": "KP26 Shrink OS",
   "licence": "AGPL-3.0-only",
-  "app_version": "1.1.1",
-  "version": "1.1.1+6d056e997d8b",
+  "app_version": "1.1.2",
+  "version": "1.1.2+0937909154ce",
   "built": "2026-12-25",
   "notes": [
-    "Safety: nothing inside a .kp26 file can run as script any more, and every name and number in a file is checked before it is shown.",
-    "Files made by the Python tool now open in the app.",
-    "Messages are visible again, so you can see when a file is refused and why.",
-    "You choose when to update: About, Check for updates."
+    "A container now has one exact layout. A file built to show one content to one program and another content to the next is refused.",
+    "An animated picture is kept whole instead of being shrunk to its first frame, and transparency now counts in the quality check.",
+    "A shrunk copy lists what it does not carry, and the app says what comes back: the original file, the same pixels in a new file, or a smaller version.",
+    "Files made by the Python tool 0.5.3 open in the app."
   ],
-  "digest": "6d056e997d8b41c00b91698e973780294578276099deed735f76f4cbd933228e",
+  "digest": "0937909154cea819ea1d081f54e67894d9a299c0cacc80f9516f903931986099",
   "files": {
     "index.html": "4f9abe42d9b8c83f7ff61c598bd0bd153b5528334f9b7fcf5d496e35491e334d",
-    "app.js": "04b5e4651a6d3f0979416381434bb5b12422123f0293b744c8ef003714316641",
+    "app.js": "e8022ce4af80f061f3436e176f584725c2f2892711acd35388ff05f0d58393e2",
     "app.css": "2cf6b0a8b22dfbaa0c4a5283387356521930691c328bd65a705e8a000aebb6ab",
     "manifest.webmanifest": "08d847f67eaac46272c0914536c3bb3e56b1a391b023b959e047899e9188c21f",
     "icon.svg": "50a96458b0fc104bd7cc15b777464f3e2edc4696caedbcbd9e995474ac9f2f61",

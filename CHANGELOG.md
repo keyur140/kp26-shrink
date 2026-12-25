@@ -1,3 +1,196 @@
+## Five open points fixed (2026-12-25, engine v0.5.3-intelligent, app v1.1.2)
+
+On `main`. Not a GitHub release and not a tag: v1.1.0 stays the archived
+release until the author makes a new one. The website serves app 1.1.2
+from this change on. The author said yes to five of the open points on
+2026-12-25 (`DECISIONS.md`, 18): fixes and hardening, and nothing else.
+The plan registered on OSF is not touched. No code is frozen there yet,
+so these are changes before the code freeze (`DEVIATIONS.md`, N4 to N9).
+Fixing the five turned up more faults of the same kinds. Each of them
+was reproduced on engine 0.5.2 or app 1.1.1, or read in their code, and
+each has a test now.
+
+**What is different for you**
+- A container has one fixed layout. A file that another ZIP program has
+  written again (compressed, with a comment or with extra fields) is
+  refused, and so is a container with an entry of 2 GiB or more from
+  engine 0.5.2 or older. Everything else the tools and the app have
+  written still verifies.
+- `exact_reconstruction: true` now always means: the same file, byte
+  for byte. "The same pixels or samples in a new file" has a field of
+  its own.
+- In `small` and `tiny` mode some files come out differently: a sound
+  keeps all its channels, a picture its transparency, its turn and its
+  colour profile, and a plain compressor wins where it is smaller.
+- `--profile balanced`, `--profile quality` and `--profile fast` choose
+  by new rules. The default profile keeps its rule.
+- Unpack with engine 0.5.3 or newer. An older engine still opens a new
+  container, and still mixes sound down and drops transparency on the
+  way back.
+
+**One layout for a container (S3, O4)**
+- The entries stand one after the other from the first byte, each
+  stored as it is. Then comes the list with exactly those entries in
+  the same order, then the 22-byte end record, and the file ends.
+  No compression, no comment, no extra field, no data descriptor, no
+  ZIP64, nothing before, between or after the parts. A container is
+  smaller than 4 GiB and has at most 10,000 entries with plain ASCII
+  names (`docs/CONTAINER_SPEC.md`, "Layout").
+- The engine and the app walk a file from its first byte, the second
+  checker (`kp26verify.py`) from its end record. All three refuse the
+  hand-built file that showed two different contents, each with a
+  correct seal. The engine no longer uses Python's `zipfile` to read or
+  write a container.
+- What a file holds beyond its parts is never loaded: a file of almost
+  4 GiB with a long tail is refused with little memory.
+
+**What small and tiny mode keep (E2, E15, E16, E17, O1)**
+- Sound keeps every channel. The quality is measured on every channel,
+  and the worst second of the worst channel must pass.
+- A picture keeps its transparency, and transparency counts in the
+  quality number. A photo that carries an orientation tag is stored the
+  way it is shown: before, it came back lying on its side. The colour
+  profile goes into the stored copy.
+- What an encoding cannot hold is not encoded again: an animated
+  picture (before: only its first frame was stored), a picture with
+  more than 8 bits a channel or in CMYK, a file with several sound
+  tracks or with subtitles, HDR video. The candidate is recorded as
+  "not tried" with the reason, and the file itself is kept by a plain
+  compressor.
+- What a file holds decides whether it is a sound or a video. An Ogg
+  file with a film in it was taken for a sound, and only its sound was
+  stored. A file with sound only in an MP4 wrapper was taken for a
+  video and kept as it is without a word.
+- A video that carries a rotation no longer stops the tool with a
+  traceback.
+- Whatever a stored copy does not carry is listed in the container
+  under `reductions`, in plain sentences: tags, a turn that was applied,
+  a frame rate that was set, sound that was encoded again.
+
+**What "exact" means (E3, O2)**
+- `exact_reconstruction` is `true` only when the payload is the file
+  itself. A picture, sound or video payload says `canonical_form` (the
+  form in which pixels or samples are compared) and `canonical_exact`
+  (`true` for a lossless encoding).
+- `fallback_to_exact` is written in `small` and `tiny` mode. It is
+  `true` when a picture, a sound or a video was kept without loss
+  because no lossy candidate passed. The registered plan counts a
+  silent fallback as a defect. It is not silent any more.
+- `unpack` checks a promise before it writes anything, and says which
+  of three things came back: the original file, the same pixels or
+  samples in a new file, or a smaller version. It refuses a manifest
+  whose fields contradict each other, a picture of another size and a
+  sound with another number of channels than the manifest says.
+- Containers from engine 0.5.2 or older are read the way they were
+  written. The format name stays `kp26shrink/2`.
+
+**Plain compressors compete everywhere (E4, E18, O3)**
+- zstd, xz, LZMA, bzip2, gzip, Brotli and "store as it is" are
+  candidates for every file in every mode. In `small` and `tiny` mode a
+  result can no longer be larger than exact mode would give.
+- Every FLAC candidate carried 8,192 empty bytes that ffmpeg reserves
+  for tags. They are gone.
+- Of two candidates of the same size, the one that keeps more of the
+  original wins.
+
+**Profiles and limits (E13, E20, O9)**
+- `balanced` compares the lossy candidates with each other and takes
+  the smallest within 3 dB of the best of them. A candidate that loses
+  nothing is taken instead when it is no larger. Before, it chose the
+  same as `quality`.
+- `quality` keeps the most: the file itself.
+- `fast` takes the quickest candidate that makes the file smaller.
+  Before, it took the shortest time alone, and keeping a file as it is
+  takes no time.
+- Every candidate records the time it took. `--max-seconds`,
+  `--min-quality` and `--hardware` now hold for every file of a folder,
+  and `--max-seconds 0` is a limit of zero seconds, not "no limit".
+
+**The command line (E14, E19)**
+- `sign` verifies a container first and refuses one whose seal is
+  broken. Before, it signed it.
+- One line instead of a traceback: `inspect` on a broken container,
+  `try --mode regenerative`, a command that needs numpy or Pillow when
+  the package is not installed.
+- A file that is named like a picture, a sound or a video and cannot be
+  read as one is kept as it is, with the reason in the container.
+  Before, it stopped the tool.
+- When the Python package Brotli is not installed, the container lists
+  Brotli as a candidate that was not tried. Before, it was left out
+  without a word.
+
+**App 1.1.2**
+- The app checks the same layout as the Python tools and refuses the
+  file with two contents.
+- Smart and Max keep a moving picture exact. Before, they stored its
+  first frame as a smaller version of the file (A9).
+- The quality check of a picture counts transparency (A10).
+- A copy made by Smart or Max lists what it does not carry: tags, the
+  picture's own colour profile, a smaller size, and for a video what
+  became of the sound. When Smart or Max kept a file exact, the
+  container says that a shrink was asked for (A11).
+- The detail view has three new rows: "What comes back", "Not carried"
+  and "Shrink". A card that holds the same pixels or samples in a new
+  file says "same content, new file".
+- One message at the end of a run of files says what was added, what
+  was kept exact and why, and what was not added and why. Before, a
+  refusal was covered by the message for the next file (A12).
+- Containers from engine 0.5.3 open with the right rows.
+- Tried in Chromium on 2026-12-25: pictures, an animation, videos with
+  one, two and six sound channels, hostile files, and the step from the
+  live app 1.1.1 to 1.1.2 with a library that 1.1.1 had made. These
+  checks were run by hand with a script. They are not part of the
+  automatic tests, and no other browser was tried (A8).
+
+**Benchmark**
+- Benchmark v1 was run again with engine 0.5.3 on the machine of the
+  0.5.2 run and saved as its own file
+  (`benchmark/RERUN_2026-12-25_engine-0.5.3.json`): 11 of 14 rows chose
+  the same strategy as the saved results of 24 December, 8 of 14 gave
+  the same size. The three rows with another choice are both tones and
+  the gradient: a plain compressor now keeps them without loss, at
+  1,110, 4,372 and 231 bytes.
+- On the 8 media files a plain compressor is smaller than the tool's
+  choice on 0 of 8 (engine 0.5.2: 3 of 8). On the three held-out files
+  the tool's choice is smaller than zstd-19 on 3 of 3, with 16,004
+  bytes against 18,254. Neither is a finding: zstd-19 and the other
+  plain compressors are among the candidates now, so the tool cannot
+  come out larger than one of them.
+- `tools/rerun_benchmark.py --write` names a run by its date and its
+  engine, and refuses to replace a saved run. The saved results of
+  24 December and the run of engine 0.5.2 are unchanged.
+
+**Found and written down, not changed**
+- The sound of a video is encoded again and its quality is not measured
+  (E21). Whether to measure it is the author's decision (O10).
+- "Worst second" for sound: a silent second is left out, and a short
+  end piece counts as a whole second (B8, O7).
+- A video that the app records again in the browser: sound with more
+  than two channels is mixed down to two, and the recorded file states
+  no length. The container says so since app 1.1.2 (A13).
+- "Shrink again (Max)" replaces an Exact item in the library and does
+  not ask first (A14). A question before that step is planned for the
+  next version of the app.
+
+**Tests**
+- 193 tests (before: 132). New: `tests/test_layout.py` (8 tests: every
+  writer is accepted by all three checkers, the file with two contents
+  and more than fifty other departures from the layout are refused by
+  all three, and no single changed byte makes them disagree) and
+  `tests/test_what_is_kept.py` (42 tests: pictures, sound, video, what
+  the container says, plain compressors, profiles, hardening). 9 new
+  tests of the app and 2 of the tools.
+- None of the 42 tests of `tests/test_what_is_kept.py` passes on engine
+  0.5.2.
+
+**Pages**
+- `docs/CONTAINER_SPEC.md`: the layout, and a new section "What comes
+  back". `ISSUES.md`: E2, E3, E4, E13 and S3 are fixed, with ten more
+  fixed rows (E15 to E20, A9 to A12), two new limits (E21, A13) and one
+  new open row (A14). `DECISIONS.md`: the author's yes, the choices
+  inside this change (21 to 32), and a new open point (O10).
+  `DEVIATIONS.md`: N4 to N9. README and wiki brought in line.
+
 ## Pages and the standard (2026-12-25, engine v0.5.2-intelligent; app stays v1.1.1)
 
 On `main`. Not a GitHub release: v1.1.0 stays the archived release until

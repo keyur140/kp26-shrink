@@ -1,0 +1,608 @@
+{
+  "what": "Benchmark v1 run again on another machine, set beside the saved benchmark/RESULTS.json. Exploratory: it tests no hypothesis.",
+  "made_by": "tools/rerun_benchmark.py",
+  "date": "2026-12-25",
+  "environment": {
+    "python": "3.13.18",
+    "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+    "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+    "zstd": "*** Zstandard CLI (64-bit) v1.5.6, by Yann Collet ***",
+    "xz": "xz (XZ Utils) 5.4.5",
+    "brotli": "1.2.1",
+    "Pillow": "13.0.0",
+    "numpy": "2.5.5",
+    "engine": "0.5.3-intelligent",
+    "benchmark_py_sha256": "55f2145b61cf5ad18d6c639b69902d2043a634159630465a9acb6ef91107e388",
+    "kp26shrink_py_sha256": "73f46db5582ebeede5f1fc85ce0e994a272315f2e14d6947c39b2cac90a240a9"
+  },
+  "summary": {
+    "rows": 14,
+    "same_test_file": 8,
+    "same_strategy": 11,
+    "same_stored_bytes": 8,
+    "media_files": 8,
+    "media_files_where_a_plain_compressor_is_smaller": 0,
+    "held_out_files": 3,
+    "held_out_files_where_the_engine_beats_zstd19": 3,
+    "held_out_engine_total_bytes": 16004,
+    "held_out_zstd19_total_bytes": 18254
+  },
+  "rows": [
+    {
+      "file": "aud-chirp.wav",
+      "split": "dev",
+      "saved": {
+        "original_bytes": 352878,
+        "payload_bytes": 33628,
+        "strategy": "opus-48k",
+        "quality_db": 36.89,
+        "segment_min_db": 36.56,
+        "verify_ok": true
+      },
+      "rerun": {
+        "original_bytes": 352878,
+        "payload_bytes": 1110,
+        "strategy": "brotli-11",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "same_test_file": false,
+      "same_strategy": false,
+      "same_stored_bytes": false
+    },
+    {
+      "file": "aud-noise.wav",
+      "split": "dev",
+      "saved": {
+        "original_bytes": 384078,
+        "payload_bytes": 384078,
+        "strategy": "stored-raw",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "rerun": {
+        "original_bytes": 384078,
+        "payload_bytes": 384078,
+        "strategy": "stored-raw",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "same_test_file": false,
+      "same_strategy": true,
+      "same_stored_bytes": true
+    },
+    {
+      "file": "aud-sine.wav",
+      "split": "held-out",
+      "saved": {
+        "original_bytes": 352878,
+        "payload_bytes": 29102,
+        "strategy": "opus-48k",
+        "quality_db": 43.01,
+        "segment_min_db": 41.72,
+        "verify_ok": true
+      },
+      "rerun": {
+        "original_bytes": 352878,
+        "payload_bytes": 4372,
+        "strategy": "xz-9",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "same_test_file": false,
+      "same_strategy": false,
+      "same_stored_bytes": false
+    },
+    {
+      "file": "bin-random.bin",
+      "split": "dev",
+      "saved": {
+        "original_bytes": 200000,
+        "payload_bytes": 200000,
+        "strategy": "stored-raw",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "rerun": {
+        "original_bytes": 200000,
+        "payload_bytes": 200000,
+        "strategy": "stored-raw",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "same_test_file": true,
+      "same_strategy": true,
+      "same_stored_bytes": true
+    },
+    {
+      "file": "code-sample.py",
+      "split": "dev",
+      "saved": {
+        "original_bytes": 18231,
+        "payload_bytes": 2054,
+        "strategy": "brotli-11",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "rerun": {
+        "original_bytes": 20061,
+        "payload_bytes": 2303,
+        "strategy": "brotli-11",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "same_test_file": false,
+      "same_strategy": true,
+      "same_stored_bytes": false
+    },
+    {
+      "file": "data-records.json",
+      "split": "held-out",
+      "saved": {
+        "original_bytes": 73576,
+        "payload_bytes": 11401,
+        "strategy": "brotli-11",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "rerun": {
+        "original_bytes": 73576,
+        "payload_bytes": 11401,
+        "strategy": "brotli-11",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "same_test_file": true,
+      "same_strategy": true,
+      "same_stored_bytes": true
+    },
+    {
+      "file": "doc-text.txt",
+      "split": "dev",
+      "saved": {
+        "original_bytes": 86000,
+        "payload_bytes": 55,
+        "strategy": "brotli-11",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "rerun": {
+        "original_bytes": 86000,
+        "payload_bytes": 55,
+        "strategy": "brotli-11",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "same_test_file": true,
+      "same_strategy": true,
+      "same_stored_bytes": true
+    },
+    {
+      "file": "img-flat.png",
+      "split": "dev",
+      "saved": {
+        "original_bytes": 1998,
+        "payload_bytes": 110,
+        "strategy": "webp-lossless",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "rerun": {
+        "original_bytes": 1998,
+        "payload_bytes": 110,
+        "strategy": "webp-lossless",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "same_test_file": true,
+      "same_strategy": true,
+      "same_stored_bytes": true
+    },
+    {
+      "file": "img-gradient.png",
+      "split": "held-out",
+      "saved": {
+        "original_bytes": 2043,
+        "payload_bytes": 1542,
+        "strategy": "webp-lossless",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "rerun": {
+        "original_bytes": 2043,
+        "payload_bytes": 231,
+        "strategy": "brotli-11",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "same_test_file": true,
+      "same_strategy": false,
+      "same_stored_bytes": false
+    },
+    {
+      "file": "img-noisy.jpg",
+      "split": "dev",
+      "saved": {
+        "original_bytes": 159846,
+        "payload_bytes": 92354,
+        "strategy": "webp-q80",
+        "quality_db": 33.19,
+        "segment_min_db": 32.51,
+        "verify_ok": true
+      },
+      "rerun": {
+        "original_bytes": 159846,
+        "payload_bytes": 92354,
+        "strategy": "webp-q80",
+        "quality_db": 33.19,
+        "segment_min_db": 32.51,
+        "verify_ok": true
+      },
+      "same_test_file": true,
+      "same_strategy": true,
+      "same_stored_bytes": true
+    },
+    {
+      "file": "recipe-gradient.recipe.json",
+      "split": "dev",
+      "saved": {
+        "original_bytes": 8869,
+        "payload_bytes": 57,
+        "strategy": "recipe:gradient-image",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "rerun": {
+        "original_bytes": 8869,
+        "payload_bytes": 57,
+        "strategy": "recipe:gradient-image",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "same_test_file": true,
+      "same_strategy": true,
+      "same_stored_bytes": true
+    },
+    {
+      "file": "recipe-records.recipe.json",
+      "split": "held-out",
+      "saved": {
+        "original_bytes": 826640,
+        "payload_bytes": 52,
+        "strategy": "recipe:json-records",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "rerun": {
+        "original_bytes": 826640,
+        "payload_bytes": 52,
+        "strategy": "recipe:json-records",
+        "quality_db": null,
+        "segment_min_db": null,
+        "verify_ok": true
+      },
+      "same_test_file": true,
+      "same_strategy": true,
+      "same_stored_bytes": true
+    },
+    {
+      "file": "vid-mandel.mp4",
+      "split": "dev",
+      "saved": {
+        "original_bytes": 432328,
+        "payload_bytes": 186353,
+        "strategy": "hevc-crf28+aac",
+        "quality_db": 33.51,
+        "segment_min_db": 32.76,
+        "verify_ok": true
+      },
+      "rerun": {
+        "original_bytes": 432679,
+        "payload_bytes": 189013,
+        "strategy": "hevc-crf28+aac",
+        "quality_db": 33.51,
+        "segment_min_db": 32.76,
+        "verify_ok": true
+      },
+      "same_test_file": false,
+      "same_strategy": true,
+      "same_stored_bytes": false
+    },
+    {
+      "file": "vid-testsrc.mp4",
+      "split": "dev",
+      "saved": {
+        "original_bytes": 226778,
+        "payload_bytes": 157443,
+        "strategy": "hevc-crf28+aac",
+        "quality_db": 37.87,
+        "segment_min_db": 37.96,
+        "verify_ok": true
+      },
+      "rerun": {
+        "original_bytes": 227129,
+        "payload_bytes": 160103,
+        "strategy": "hevc-crf28+aac",
+        "quality_db": 37.87,
+        "segment_min_db": 37.96,
+        "verify_ok": true
+      },
+      "same_test_file": false,
+      "same_strategy": true,
+      "same_stored_bytes": false
+    }
+  ],
+  "plain_compressors": [
+    {
+      "file": "aud-chirp.wav",
+      "split": "dev",
+      "media": true,
+      "original_bytes": 352878,
+      "engine_strategy": "brotli-11",
+      "engine_bytes": 1110,
+      "engine_gives_back": "the same file",
+      "plain_bytes": {
+        "zstd-19": 1201,
+        "xz-9": 1324,
+        "lzma-9": 1324,
+        "bz2-9": 3168,
+        "gzip-9": 3019,
+        "brotli-11": 1110
+      },
+      "smallest_plain": "brotli-11",
+      "smallest_plain_bytes": 1110,
+      "plain_is_smaller": false,
+      "zstd19_is_smaller": false
+    },
+    {
+      "file": "aud-noise.wav",
+      "split": "dev",
+      "media": true,
+      "original_bytes": 384078,
+      "engine_strategy": "stored-raw",
+      "engine_bytes": 384078,
+      "engine_gives_back": "the same file",
+      "plain_bytes": {
+        "zstd-19": 384097,
+        "xz-9": 384156,
+        "lzma-9": 384156,
+        "bz2-9": 386254,
+        "gzip-9": 384216,
+        "brotli-11": 384083
+      },
+      "smallest_plain": "brotli-11",
+      "smallest_plain_bytes": 384083,
+      "plain_is_smaller": false,
+      "zstd19_is_smaller": false
+    },
+    {
+      "file": "aud-sine.wav",
+      "split": "held-out",
+      "media": true,
+      "original_bytes": 352878,
+      "engine_strategy": "xz-9",
+      "engine_bytes": 4372,
+      "engine_gives_back": "the same file",
+      "plain_bytes": {
+        "zstd-19": 5566,
+        "xz-9": 4372,
+        "lzma-9": 4372,
+        "bz2-9": 12889,
+        "gzip-9": 8349,
+        "brotli-11": 4893
+      },
+      "smallest_plain": "xz-9",
+      "smallest_plain_bytes": 4372,
+      "plain_is_smaller": false,
+      "zstd19_is_smaller": false
+    },
+    {
+      "file": "bin-random.bin",
+      "split": "dev",
+      "media": false,
+      "original_bytes": 200000,
+      "engine_strategy": "stored-raw",
+      "engine_bytes": 200000,
+      "engine_gives_back": "the same file",
+      "plain_bytes": {
+        "zstd-19": 200016,
+        "xz-9": 200072,
+        "lzma-9": 200072,
+        "bz2-9": 201286,
+        "gzip-9": 200083,
+        "brotli-11": 200005
+      },
+      "smallest_plain": "brotli-11",
+      "smallest_plain_bytes": 200005,
+      "plain_is_smaller": false,
+      "zstd19_is_smaller": false
+    },
+    {
+      "file": "code-sample.py",
+      "split": "dev",
+      "media": false,
+      "original_bytes": 20061,
+      "engine_strategy": "brotli-11",
+      "engine_bytes": 2303,
+      "engine_gives_back": "the same file",
+      "plain_bytes": {
+        "zstd-19": 2620,
+        "xz-9": 2732,
+        "lzma-9": 2732,
+        "bz2-9": 3597,
+        "gzip-9": 2789,
+        "brotli-11": 2303
+      },
+      "smallest_plain": "brotli-11",
+      "smallest_plain_bytes": 2303,
+      "plain_is_smaller": false,
+      "zstd19_is_smaller": false
+    },
+    {
+      "file": "data-records.json",
+      "split": "held-out",
+      "media": false,
+      "original_bytes": 73576,
+      "engine_strategy": "brotli-11",
+      "engine_bytes": 11401,
+      "engine_gives_back": "the same file",
+      "plain_bytes": {
+        "zstd-19": 12439,
+        "xz-9": 12660,
+        "lzma-9": 12660,
+        "bz2-9": 15573,
+        "gzip-9": 18879,
+        "brotli-11": 11401
+      },
+      "smallest_plain": "brotli-11",
+      "smallest_plain_bytes": 11401,
+      "plain_is_smaller": false,
+      "zstd19_is_smaller": false
+    },
+    {
+      "file": "doc-text.txt",
+      "split": "dev",
+      "media": false,
+      "original_bytes": 86000,
+      "engine_strategy": "brotli-11",
+      "engine_bytes": 55,
+      "engine_gives_back": "the same file",
+      "plain_bytes": {
+        "zstd-19": 66,
+        "xz-9": 188,
+        "lzma-9": 188,
+        "bz2-9": 183,
+        "gzip-9": 331,
+        "brotli-11": 55
+      },
+      "smallest_plain": "brotli-11",
+      "smallest_plain_bytes": 55,
+      "plain_is_smaller": false,
+      "zstd19_is_smaller": false
+    },
+    {
+      "file": "img-flat.png",
+      "split": "dev",
+      "media": true,
+      "original_bytes": 1998,
+      "engine_strategy": "webp-lossless",
+      "engine_bytes": 110,
+      "engine_gives_back": "the same pixels or samples in a new file",
+      "plain_bytes": {
+        "zstd-19": 238,
+        "xz-9": 296,
+        "lzma-9": 296,
+        "bz2-9": 372,
+        "gzip-9": 244,
+        "brotli-11": 260
+      },
+      "smallest_plain": "zstd-19",
+      "smallest_plain_bytes": 238,
+      "plain_is_smaller": false,
+      "zstd19_is_smaller": false
+    },
+    {
+      "file": "img-gradient.png",
+      "split": "held-out",
+      "media": true,
+      "original_bytes": 2043,
+      "engine_strategy": "brotli-11",
+      "engine_bytes": 231,
+      "engine_gives_back": "the same file",
+      "plain_bytes": {
+        "zstd-19": 249,
+        "xz-9": 300,
+        "lzma-9": 300,
+        "bz2-9": 393,
+        "gzip-9": 265,
+        "brotli-11": 231
+      },
+      "smallest_plain": "brotli-11",
+      "smallest_plain_bytes": 231,
+      "plain_is_smaller": false,
+      "zstd19_is_smaller": false
+    },
+    {
+      "file": "img-noisy.jpg",
+      "split": "dev",
+      "media": true,
+      "original_bytes": 159846,
+      "engine_strategy": "webp-q80",
+      "engine_bytes": 92354,
+      "engine_gives_back": "a lossy copy",
+      "plain_bytes": {
+        "zstd-19": 159862,
+        "xz-9": 159912,
+        "lzma-9": 159912,
+        "bz2-9": 158800,
+        "gzip-9": 159638,
+        "brotli-11": 159851
+      },
+      "smallest_plain": "bz2-9",
+      "smallest_plain_bytes": 158800,
+      "plain_is_smaller": false,
+      "zstd19_is_smaller": false
+    },
+    {
+      "file": "vid-mandel.mp4",
+      "split": "dev",
+      "media": true,
+      "original_bytes": 432679,
+      "engine_strategy": "hevc-crf28+aac",
+      "engine_bytes": 189013,
+      "engine_gives_back": "a lossy copy",
+      "plain_bytes": {
+        "zstd-19": 429161,
+        "xz-9": 428720,
+        "lzma-9": 428720,
+        "bz2-9": 431936,
+        "gzip-9": 429435,
+        "brotli-11": 428312
+      },
+      "smallest_plain": "brotli-11",
+      "smallest_plain_bytes": 428312,
+      "plain_is_smaller": false,
+      "zstd19_is_smaller": false
+    },
+    {
+      "file": "vid-testsrc.mp4",
+      "split": "dev",
+      "media": true,
+      "original_bytes": 227129,
+      "engine_strategy": "hevc-crf28+aac",
+      "engine_bytes": 160103,
+      "engine_gives_back": "a lossy copy",
+      "plain_bytes": {
+        "zstd-19": 223309,
+        "xz-9": 223480,
+        "lzma-9": 223480,
+        "bz2-9": 225200,
+        "gzip-9": 223976,
+        "brotli-11": 222436
+      },
+      "smallest_plain": "brotli-11",
+      "smallest_plain_bytes": 222436,
+      "plain_is_smaller": false,
+      "zstd19_is_smaller": false
+    }
+  ]
+}

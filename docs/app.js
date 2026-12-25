@@ -9,12 +9,12 @@
    content security policy that allows scripts and styles from these files
    only, so there is no script and no style inside index.html itself. */
 "use strict";
-const APP_VERSION="1.1.1";
+const APP_VERSION="1.1.2";
 /* ---------- tiny ZIP (stored) writer/reader + CRC32 ---------- */
-const CRC_TABLE=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;
-for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
-function crc32(bytes){let c=0xFFFFFFFF;for(const b of bytes)
-c=CRC_TABLE[(c^b)&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+const CRC_TABLE=(()=>{const t=new Int32Array(256);for(let n=0;n<256;n++){let c=n;
+for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c}return t})();
+function crc32(bytes){let c=-1;for(let i=0;i<bytes.length;i++)
+c=CRC_TABLE[(c^bytes[i])&0xFF]^(c>>>8);return (c^-1)>>>0}
 function zipStore(entries){ // entries: [{name, data:Uint8Array}]
   const enc=new TextEncoder(),parts=[],central=[];let offset=0;
   for(const e of entries){
@@ -40,7 +40,7 @@ function zipStore(entries){ // entries: [{name, data:Uint8Array}]
   return new Blob([...parts,...central,new Uint8Array(end.buffer)],
                   {type:"application/octet-stream"});
 }
-const MAX_ENTRIES=10000,MAX_RATIO=10000;   // same limits as kp26verify.py
+const MAX_ENTRIES=10000;   // same limit as the Python tools
 async function inflateCapped(bytes,format,limit){
   // Decompress, but stop as soon as the output passes `limit` bytes, so a
   // few hostile kilobytes cannot fill the memory of the device.
@@ -66,32 +66,78 @@ async function inflateCapped(bytes,format,limit){
   for(const c of chunks){out.set(c,at);at+=c.length}
   return out;
 }
+/* A .kp26 file is a ZIP archive, and a ZIP archive can be read from its
+   front (entry after entry) or from its back (the list at the end). A file
+   can be built so that the two ways find different entries. A container
+   therefore has ONE layout (docs/CONTAINER_SPEC.md, "Layout"):
+
+     entry, entry, ...   from the first byte, each stored as it is
+     the list            exactly those entries, in the same order
+     the end record      22 bytes, and the file ends with it
+
+   and nothing before, between or after these parts. zipRead checks all of it
+   before anything in the file is believed, so this app and the Python tools
+   can never be shown two different contents by one file. */
+const ENTRY_NAME=/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/;
 async function zipRead(blob){
+  if(blob.size>=4*1024**3)throw new Error("this file is 4 GiB or larger; a container is smaller");
   const buf=new Uint8Array(await blob.arrayBuffer());
-  const dv=new DataView(buf.buffer),dec=new TextDecoder();
+  const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
+  const no=why=>{throw new Error("not laid out as a .kp26 container: "+why)};
   const out=Object.create(null);  // no inherited names: "__proto__" is just a name
-  let i=0,count=0,declared=0;
-  while(i+30<=buf.length&&dv.getUint32(i,true)===0x04034b50){
-    const method=dv.getUint16(i+8,true),size=dv.getUint32(i+18,true);
-    const fullSize=dv.getUint32(i+22,true);
+  const found=[];let i=0;
+  while(i+4<=buf.length&&dv.getUint32(i,true)===0x04034b50){
+    if(i+30>buf.length)throw new Error("truncated container");
+    if(found.length>=MAX_ENTRIES)throw new Error("hostile archive: too many entries");
+    const flags=dv.getUint16(i+6,true),method=dv.getUint16(i+8,true);
+    const crc=dv.getUint32(i+14,true),packed=dv.getUint32(i+18,true);
+    const size=dv.getUint32(i+22,true);
     const nameLen=dv.getUint16(i+26,true),extraLen=dv.getUint16(i+28,true);
-    const name=dec.decode(buf.slice(i+30,i+30+nameLen));
-    const start=i+30+nameLen+extraLen;
-    if(start+size>buf.length)throw new Error("truncated container");
-    if(++count>MAX_ENTRIES)throw new Error("hostile archive: too many entries");
-    if(name.includes("..")||name.startsWith("/"))
+    const start=i+30+nameLen;
+    if(start>buf.length)throw new Error("truncated container");
+    let name="";
+    for(let k=i+30;k<start;k++){
+      if(buf[k]<32||buf[k]>126)no("an entry name has characters outside plain ASCII");
+      name+=String.fromCharCode(buf[k]);
+    }
+    const parts=name.split("/");
+    if(name.startsWith("/")||name.includes("\\")||parts.includes(".."))
       throw new Error("hostile archive: path traversal "+name);
+    if(!name||name.length>255||!ENTRY_NAME.test(name)||parts.includes("."))
+      no("the entry name "+JSON.stringify(name)+" is not allowed");
+    if(method!==0||packed!==size)
+      no("entry "+name+" is compressed; entries are stored as they are");
+    if(flags!==0||extraLen!==0)
+      no("entry "+name+" uses a ZIP feature a container does not have");
     if(name in out)throw new Error("hostile archive: duplicate entry "+name);
-    let data=buf.slice(start,start+size);
-    if(method===8){ // deflate: inflate no further than the entry declares
-      declared+=fullSize;
-      if(declared>MAX_RATIO*Math.max(1,buf.length))
-        throw new Error("hostile archive: decompression ratio too high (possible bomb)");
-      data=await inflateCapped(data,"deflate-raw",fullSize);
-    }else if(method!==0)throw new Error("unsupported zip method "+method);
-    out[name]=data;i=start+size;
+    if(start+size>buf.length)throw new Error("truncated container");
+    const data=buf.slice(start,start+size);
+    if(crc32(data)!==crc)no("entry "+name+" does not match its CRC-32");
+    out[name]=data;found.push({name,at:i,nameLen});
+    i=start+size;
   }
-  if(!count)throw new Error("not a .kp26 container");
+  if(!found.length)throw new Error("not a .kp26 container");
+  const listAt=i;
+  for(const e of found){
+    if(i+46+e.nameLen>buf.length||dv.getUint32(i,true)!==0x02014b50)
+      no("the list of entries does not follow the last entry, or is shorter than the entries themselves");
+    // The 24 bytes from "version needed" to "length of the name" come in the
+    // same order in front of an entry (from byte 4) and in the list (from 6).
+    let same=dv.getUint16(i+30,true)===0&&dv.getUint16(i+32,true)===0&&
+      dv.getUint16(i+34,true)===0&&dv.getUint32(i+42,true)===e.at;
+    for(let k=0;k<24&&same;k++)same=buf[i+6+k]===buf[e.at+4+k];
+    for(let k=0;k<e.nameLen&&same;k++)same=buf[i+46+k]===buf[e.at+30+k];
+    if(!same)no("the list of entries says something else about "+e.name+" than the entry itself");
+    if(((dv.getUint32(i+38,true)>>>16)&0o170000)===0o120000)
+      throw new Error("hostile archive: symlink entry "+e.name);
+    i+=46+e.nameLen;
+  }
+  if(i+22!==buf.length||dv.getUint32(i,true)!==0x06054b50)
+    no("the end record does not follow the list of entries, or something follows it");
+  if(dv.getUint16(i+4,true)!==0||dv.getUint16(i+6,true)!==0||dv.getUint16(i+20,true)!==0||
+     dv.getUint16(i+8,true)!==found.length||dv.getUint16(i+10,true)!==found.length||
+     dv.getUint32(i+12,true)!==i-listAt||dv.getUint32(i+16,true)!==listAt)
+    no("the end record does not describe this file");
   return out;
 }
 async function sha256hex(bytes){
@@ -158,6 +204,9 @@ function plainName(name){
   if(/[\/\\]/.test(name)||chars[1]===":")return false;
   return !/[\u0000-\u001f\u007f]/.test(name);
 }
+// Strategies whose payload is the original file itself, stored or packed as
+// bytes: the same list as BYTE_STRATEGIES in kp26shrink.py.
+const BYTE_STRATEGY=/^(?:stored-raw|zstd-19|xz-9|lzma-9|bz2-9|brotli-11|gzip.*)$/;
 function checkManifest(m){
   // Returns the manifest when every field the app reads has the right
   // type. Throws "manifest refused: ..." otherwise.
@@ -182,6 +231,23 @@ function checkManifest(m){
   for(const k of ["original_sha256","payload_sha256"])
     if(typeof m[k]!=="string"||!SHA_RULE.test(m[k]))no(k+" must be 64 hex digits");
   if(typeof m.exact_reconstruction!=="boolean")no("exact_reconstruction must be true or false");
+  // Since engine 0.5.3: "exact" is said only of the same file. A picture,
+  // sound or video that was encoded again says so with canonical_form, and
+  // canonical_exact tells whether its pixels or samples are still the same.
+  for(const k of ["canonical_exact","fallback_to_exact"])
+    if(!absent(m[k])&&typeof m[k]!=="boolean")no(k+" must be true or false");
+  if(!absent(m.canonical_form)){
+    if(!isObject(m.canonical_form))no("canonical_form must be an object");
+    if(m.exact_reconstruction===true)
+      no("it promises the original file itself, but its payload was encoded again");
+  }
+  if(m.canonical_exact===true&&absent(m.canonical_form))
+    no("canonical_exact needs canonical_form");
+  if(BYTE_STRATEGY.test(typeof m.strategy==="string"?m.strategy:"")&&!absent(m.canonical_form))
+    no("canonical_form describes a payload that was encoded again; this payload is the file itself");
+  if(!absent(m.reductions)&&!(Array.isArray(m.reductions)&&m.reductions.length<=64&&
+      m.reductions.every(r=>typeof r==="string"&&r.length<=400)))
+    no("reductions must be a short list of short texts");
   if(!absent(m.quality_measured)&&typeof m.quality_measured!=="boolean")
     no("quality_measured must be true or false");
   for(const k of ["shrink_ratio","quality_db","quality_floor_db","segment_min_db"])
@@ -218,6 +284,8 @@ function viewOf(item){
     ratio:typeof m.shrink_ratio==="number"&&Number.isFinite(m.shrink_ratio)&&m.shrink_ratio>=0
       ?m.shrink_ratio:(pay?+(orig/pay).toFixed(2):0),
     exact:m.exact_reconstruction===true,
+    // the same pixels or samples as the original, in a file that is a new one
+    sameContent:m.exact_reconstruction!==true&&m.canonical_exact===true,
     sha:typeof m.original_sha256==="string"?m.original_sha256:"",
     payloadSha:typeof m.payload_sha256==="string"?m.payload_sha256:"",
     thumb:typeof it.thumb==="string"&&it.thumb.length<2000000&&
@@ -253,9 +321,176 @@ function kindOf(name,type){
   return"file";
 }
 let lastShrinkError="";
+function isAnimated(b){
+  // True for a GIF with more than one picture, an animated PNG, an animated
+  // WebP and an AVIF sequence. The app shrinks a picture by drawing it once,
+  // so of an animation it would keep the first frame only.
+  const n=b.length,is=(at,word)=>{for(let i=0;i<word.length;i++)
+    if(b[at+i]!==word.charCodeAt(i))return false;return true};
+  if(n>=13&&(is(0,"GIF87a")||is(0,"GIF89a"))){
+    let at=13,pictures=0;                    // header and screen description
+    if(b[10]&0x80)at+=3*(1<<((b[10]&7)+1)); // colours for the whole file
+    const skipBlocks=()=>{while(at<n&&b[at]!==0)at+=b[at]+1;at++};
+    while(at<n){
+      if(b[at]===0x21){at+=2;skipBlocks()}  // an extension
+      else if(b[at]===0x2C){                // a picture
+        if(++pictures>1)return true;
+        if(at+10>n)return false;
+        const packed=b[at+9];at+=10;
+        if(packed&0x80)at+=3*(1<<((packed&7)+1));
+        at++;skipBlocks();
+      }else return false;                   // the end mark, or not a GIF block
+    }
+    return false;
+  }
+  if(n>=8&&b[0]===0x89&&is(1,"PNG")){
+    for(let at=8;at+8<=n;){                 // chunks: length, name, data, check
+      if(is(at+4,"acTL"))return true;       // the mark of an animated PNG
+      if(is(at+4,"IDAT"))return false;      // it stands before the picture data
+      at+=12+(((b[at]<<24)|(b[at+1]<<16)|(b[at+2]<<8)|b[at+3])>>>0);
+    }
+    return false;
+  }
+  if(n>=21&&is(0,"RIFF")&&is(8,"WEBP")&&is(12,"VP8X"))return (b[20]&0x02)!==0;
+  if(n>=12&&is(4,"ftyp")&&is(8,"avis"))return true;
+  return false;
+}
+function ownColourProfile(b){
+  // Does the picture carry a colour profile of its own? true or false for a
+  // JPEG, PNG, WebP or GIF picture, null where the app cannot tell. A browser
+  // draws a picture into sRGB before the shrunk copy is written: a profile is
+  // applied to the colours and then left behind, which the copy declares.
+  const n=b.length,is=(at,word)=>{for(let i=0;i<word.length;i++)
+    if(b[at+i]!==word.charCodeAt(i))return false;return true};
+  if(n>=4&&b[0]===0xFF&&b[1]===0xD8){        // JPEG: the parts before the picture data
+    for(let at=2;at+4<=n;){
+      if(b[at]!==0xFF)return null;
+      const mark=b[at+1];
+      if(mark===0xFF){at++;continue}         // a fill byte
+      if(mark===0xDA||mark===0xD9)return false;
+      if(mark===0x01||(mark>=0xD0&&mark<=0xD7)){at+=2;continue}
+      const len=(b[at+2]<<8)|b[at+3];
+      if(len<2)return null;
+      if(mark===0xE2&&is(at+4,"ICC_PROFILE\0"))return true;
+      at+=2+len;
+    }
+    return null;
+  }
+  if(n>=8&&b[0]===0x89&&is(1,"PNG")){
+    for(let at=8;at+8<=n;){
+      if(is(at+4,"iCCP")||is(at+4,"cICP"))return true;
+      if(is(at+4,"IDAT"))return false;
+      at+=12+(((b[at]<<24)|(b[at+1]<<16)|(b[at+2]<<8)|b[at+3])>>>0);
+    }
+    return null;
+  }
+  if(n>=16&&is(0,"RIFF")&&is(8,"WEBP"))
+    return is(12,"VP8X")?(n>=21?(b[20]&0x20)!==0:null):false;
+  if(n>=6&&(is(0,"GIF87a")||is(0,"GIF89a")))return false;
+  return null;
+}
+function webmFacts(b){
+  // What a WebM or Matroska file says in its headers: the number of channels
+  // of its first sound track (0 when it has none) and whether it states its
+  // own length. The app reads this from a video it has just recorded, to say
+  // exactly what the recording keeps; nothing else depends on it. A file that
+  // cannot be read this way gives nulls.
+  const facts={channels:null,length:null},n=Math.min(b.length,8<<20);
+  const number=(at,keepMark)=>{              // a number of 1 to 8 bytes: [value, bytes, "size not known"]
+    if(at>=n||!b[at])return null;
+    let len=1;while(!(b[at]&(0x80>>(len-1))))len++;
+    if(at+len>n)return null;
+    const rest=0xFF>>len;
+    let value=keepMark?b[at]:b[at]&rest,open=(b[at]&rest)===rest;
+    for(let i=1;i<len;i++){value=value*256+b[at+i];if(b[at+i]!==0xFF)open=false}
+    return[value,len,open];
+  };
+  const SEGMENT=0x18538067,INFO=0x1549A966,LENGTH=0x4489,TRACKS=0x1654AE6B,
+    TRACK=0xAE,SOUND=0xE1,CHANNELS=0x9F,CLUSTER=0x1F43B675;
+  let steps=0,soundTracks=0,sawTracks=false,done=false;
+  const walk=(at,end,inside)=>{
+    while(at<end&&!done&&++steps<20000){
+      const id=number(at,true);if(!id||id[1]>4){done=true;return}
+      const size=number(at+id[1],false);if(!size){done=true;return}
+      at+=id[1]+size[1];
+      const stop=size[2]?end:Math.min(end,at+size[0]);
+      const what=id[0];
+      if(inside===SEGMENT&&what===CLUSTER){done=true;return}   // the headers are over
+      if((inside===0&&what===SEGMENT)||(inside===SEGMENT&&(what===INFO||what===TRACKS))||
+         (inside===TRACKS&&what===TRACK)||(inside===TRACK&&what===SOUND)){
+        if(what===INFO&&facts.length===null)facts.length=false;
+        if(what===TRACKS)sawTracks=true;
+        if(what===SOUND&&++soundTracks===1)facts.channels=1;   // one channel unless it says more
+        walk(at,stop,what);
+      }else if(size[2]){done=true;return}                      // no size: it cannot be stepped over
+      else if(inside===INFO&&what===LENGTH)facts.length=true;
+      else if(inside===SOUND&&what===CHANNELS&&soundTracks===1&&stop-at>=1&&stop-at<=4){
+        let count=0;for(let i=at;i<stop;i++)count=count*256+b[i];
+        facts.channels=count;
+      }
+      at=stop;
+    }
+  };
+  if(n>=4&&b[0]===0x1A&&b[1]===0x45&&b[2]===0xDF&&b[3]===0xA3)walk(0,n,0);
+  if(sawTracks&&!soundTracks)facts.channels=0;
+  return facts;
+}
+function recordedVideoReductions(v){
+  // What a video that the browser played and recorded again does not carry,
+  // in plain sentences. `v.facts` is what the recorded file itself says.
+  const list=["the video is played and recorded again; its quality is not measured in the app",
+    "the picture is "+v.width+" x "+v.height+" pixels (the original is "+v.originalWidth+" x "+
+    v.originalHeight+"), at up to 30 frames a second"];
+  const kept=v.facts?v.facts.channels:null,had=v.soundChannels||null;
+  if(!v.canHandOver)
+    list.push("sound is not carried: this browser cannot pass the sound of a video on to the app");
+  else if(!v.soundTracks)
+    list.push("no sound is recorded: this browser found no sound track in the video");
+  else if(kept===0)
+    list.push("sound is not carried: the recorder wrote no sound track");
+  else if(kept&&had&&kept<had)
+    list.push("the sound is recorded again with a lossy codec, as "+kept+" channel"+(kept===1?"":"s")+
+      " where the original has "+had+": the channels are mixed down");
+  else if(!kept&&had>2)
+    list.push("the sound is recorded again with a lossy codec; the original has "+had+
+      " channels, and the app could not read how many the recording keeps");
+  else list.push("the sound is recorded again with a lossy codec");
+  if(v.facts&&v.facts.length===false)
+    list.push("the recorded file does not state how long it is: a player may show no length for it");
+  list.push("other tracks and tags are not carried");
+  return list;
+}
+function addSummary(added,keptExact,notAdded,cancelled){
+  // One message for a whole run of files: how many went in, and in words
+  // what was kept exact against the asked mode and what did not go in.
+  const said=[];
+  if(added)said.push(added+" item(s) sealed into your library ✓");
+  const tell=(list,many)=>{if(list.length===1)said.push(list[0]);
+    else if(list.length>1)said.push(list.length+" "+many+"; the first: "+list[0])};
+  tell(keptExact,"pictures were kept exact");
+  tell(notAdded,"files were not added");
+  if(cancelled)said.push("Cancelled: the files after that were not added");
+  return said.join(" · ");
+}
+function pixelQualityDb(a,b){
+  // a and b: the RGBA bytes of two pictures of the same size. Colour is
+  // compared the way it is seen (each pixel weighted by how solid it is),
+  // and the transparency itself is compared too. The lower number counts,
+  // so a picture cannot pass on its colours when its transparency is gone.
+  // For a picture without transparency this is the plain PSNR over R, G and
+  // B, as before 1.1.2. 99 stands for "no difference".
+  let colour=0,clear=0;const n=a.length/4;
+  for(let i=0;i<a.length;i+=4){
+    const wa=a[i+3]/255,wb=b[i+3]/255;
+    for(let ch=0;ch<3;ch++){const d=a[i+ch]*wa-b[i+ch]*wb;colour+=d*d}
+    const d=a[i+3]-b[i+3];clear+=d*d;
+  }
+  const db=mse=>mse===0?99:10*Math.log10(255*255/mse);
+  return +Math.min(db(colour/Math.max(1,3*n)),db(clear/Math.max(1,n))).toFixed(2);
+}
 async function imagePsnrDb(originalBmp, candidateBlob, width, height){
-  // PSNR of candidate vs original, both drawn at the SAME dimensions
-  // (candidate output size), RGB channels. Returns dB (99 = identical
+  // Quality of the candidate against the original, both drawn at the SAME
+  // dimensions (the candidate's output size). Returns dB (99 = identical
   // pixels at this size) or null if it cannot be measured.
   try{
     const candBmp=await createImageBitmap(candidateBlob);
@@ -264,24 +499,20 @@ async function imagePsnrDb(originalBmp, candidateBlob, width, height){
     const ca=mk(),cb=mk();
     ca.getContext("2d").drawImage(originalBmp,0,0,width,height);
     cb.getContext("2d").drawImage(candBmp,0,0,width,height);
-    const a=ca.getContext("2d").getImageData(0,0,width,height).data;
-    const b=cb.getContext("2d").getImageData(0,0,width,height).data;
-    let se=0,n=0;
-    for(let i=0;i<a.length;i+=4){
-      for(let ch=0;ch<3;ch++){const d=a[i+ch]-b[i+ch];se+=d*d;n++;}
-    }
-    const mse=se/Math.max(1,n);
-    if(mse===0)return 99;
-    return +(10*Math.log10(255*255/mse)).toFixed(2);
+    return pixelQualityDb(ca.getContext("2d").getImageData(0,0,width,height).data,
+                          cb.getContext("2d").getImageData(0,0,width,height).data);
   }catch(e){return null;}
 }
-async function shrinkImage(file){
+async function shrinkImage(file,bytes){
   // Quality gate: Smart >= 30 dB, Max >= 24 dB measured PSNR vs the
   // original at output dimensions. Candidates failing the gate are
   // rejected (recorded in the decision), never silently accepted;
   // if none pass, return null and the file is held exact, declared.
   const floorDb=packMode==="max"?24:30;
   try{
+    if(isAnimated(bytes)){
+      lastShrinkError="the picture is an animation; a shrunk copy would keep only its first frame";
+      return null;}
     const bmp=await createImageBitmap(file);
     const maxEdge=packMode==="max"?1280:1920;
     const scale=Math.min(1,maxEdge/Math.max(bmp.width,bmp.height));
@@ -290,24 +521,41 @@ async function shrinkImage(file){
     canvas.height=Math.max(1,Math.round(bmp.height*scale));
     canvas.getContext("2d").drawImage(bmp,0,0,canvas.width,canvas.height);
     const qualities=packMode==="max"?[0.68,0.5,0.38]:[0.82,0.68];
-    let best=null;const trials=[];
+    let best=null,written=0,reached=0;const trials=[];
     for(const q of qualities){
       const blob=await new Promise(r=>canvas.toBlob(r,"image/webp",q));
-      if(!blob)continue;
+      // A browser that cannot write WebP hands back a PNG instead. That is
+      // not the candidate that was asked for, and it is not stored as one.
+      if(!blob||blob.type!=="image/webp")continue;
+      written++;
       const psnr=await imagePsnrDb(bmp,blob,canvas.width,canvas.height);
       trials.push({q,bytes:blob.size,psnr_db:psnr});
       const passes=psnr!==null&&psnr>=floorDb;
+      if(passes)reached++;
       if(passes&&blob.size<file.size&&(!best||blob.size<best.blob.size))
         best={blob,q,psnr};
     }
+    // What the shrunk copy does not carry. Tags are lost with every picture
+    // that a browser draws and writes again; the profile and the size depend
+    // on the picture.
+    const reductions=["tags such as camera data, date and place are not carried"];
+    const profile=ownColourProfile(bytes);
+    if(profile!==false)reductions.push((profile
+      ?"the picture's own colour profile is not carried"
+      :"a colour profile of the picture's own, if it has one, is not carried")+
+      ": the colours are converted to sRGB, the standard colour space of the web, and colours that sRGB cannot hold are lost");
+    if(canvas.width!==bmp.width||canvas.height!==bmp.height)
+      reductions.push("the picture is made smaller: "+canvas.width+" x "+canvas.height+
+        " pixels instead of "+bmp.width+" x "+bmp.height);
     if(best)return{data:new Uint8Array(await best.blob.arrayBuffer()),ext:"webp",
       strategy:"webp-q"+Math.round(best.q*100)+"-trial"+qualities.length+" ("+packMode+")",
       exact:false,quality_db:best.psnr,quality_floor_db:floorDb,
-      quality_measured:true,quality_trials:trials,
+      quality_measured:true,quality_trials:trials,reductions,
       output_width:canvas.width,output_height:canvas.height};
-    lastShrinkError="image quality gate: no WebP candidate reached "+floorDb+
-      " dB PSNR (trials: "+trials.map(x=>"q"+x.q+"="+(x.psnr_db===null?"unmeasured":x.psnr_db+"dB")).join(", ")+
-      "); held exact, declared";
+    lastShrinkError=!written?"this browser cannot write WebP pictures"
+      :reached?"no WebP candidate that reached "+floorDb+" dB was smaller than the file itself"
+      :"image quality gate: no WebP candidate reached "+floorDb+
+      " dB PSNR (trials: "+trials.map(x=>"q"+x.q+"="+(x.psnr_db===null?"unmeasured":x.psnr_db+"dB")).join(", ")+")";
   }catch(e){lastShrinkError="image shrink failed: "+e.message;}
   return null;
 }
@@ -359,7 +607,10 @@ async function shrinkVideoNative(file){
         }
         bridge.cleanupShrink(id);
         return{data:out,ext:"mp4",
-          strategy:"native-mediacodec-avc-"+ratio+"pct (720p max)",exact:false,quality_db:null,quality_measured:false,quality_note:"video PSNR not measured in-app; perceptual transcode declared, not quality-gated"};
+          strategy:"native-mediacodec-avc-"+ratio+"pct (720p max)",exact:false,quality_db:null,quality_measured:false,quality_note:"video PSNR not measured in-app; perceptual transcode declared, not quality-gated",
+          reductions:["the video is encoded again; its quality is not measured in the app",
+            "the longer side of the picture is at most 1,280 pixels",
+            "one video track and one sound track are kept, the sound as it is; other tracks and tags are not carried"]};
       }
       toast("Video already small — trying max shrink…");
     }
@@ -384,8 +635,17 @@ async function shrinkVideo(file){
         canvas.height=Math.round(video.videoHeight*scale/2)*2;
         const ctx=canvas.getContext('2d');
         const stream=canvas.captureStream(30);
+        // The sound comes from the playing video. A browser that cannot hand
+        // it over records the picture alone, and the copy says so.
+        let soundTracks=0,firstSound=null,canHandOver=false;
         try{const vs=video.captureStream?video.captureStream():null;
-          if(vs)vs.getAudioTracks().forEach(t=>stream.addTrack(t));}catch(e){}
+          if(vs){canHandOver=true;vs.getAudioTracks().forEach(t=>{stream.addTrack(t);
+            if(!soundTracks++)firstSound=t})}}catch(e){}
+        // How many channels the sound of the original has: the browser knows
+        // it only once the video plays, so it is asked on the way and at the end.
+        let soundChannels=null;
+        const askChannels=()=>{try{const c=firstSound&&firstSound.getSettings().channelCount;
+          if(c>0&&(soundChannels===null||c>soundChannels))soundChannels=c}catch(e){}};
         if(!window.MediaRecorder){lastShrinkError="this browser cannot record video (no MediaRecorder)";resolve(null);return;}
         const candidates=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'];
         const mime=candidates.find(c=>MediaRecorder.isTypeSupported(c));
@@ -396,14 +656,20 @@ async function shrinkVideo(file){
           videoBitsPerSecond:targetBps,audioBitsPerSecond:96000});
         const chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
         rec.onstop=async()=>{
+          askChannels();
           URL.revokeObjectURL(url);
           const blob=new Blob(chunks,{type:'video/webm'});
-          if(blob.size>0&&blob.size<file.size)
-            resolve({data:new Uint8Array(await blob.arrayBuffer()),ext:mime.includes('mp4')?'mp4':'webm',
-              strategy:'browser-recode-'+Math.round(targetBps/1000)+'kbps',exact:false,quality_db:null,quality_measured:false,quality_note:'video PSNR not measured in-app; perceptual recode declared, not quality-gated'});
-          else{lastShrinkError=blob.size>0?"the browser's re-encode was not smaller than the original":"the browser's re-encode produced nothing";resolve(null);}
+          if(blob.size>0&&blob.size<file.size){
+            const data=new Uint8Array(await blob.arrayBuffer());
+            resolve({data,ext:mime.includes('mp4')?'mp4':'webm',
+              strategy:'browser-recode-'+Math.round(targetBps/1000)+'kbps',exact:false,quality_db:null,quality_measured:false,quality_note:'video PSNR not measured in-app; perceptual recode declared, not quality-gated',
+              reductions:recordedVideoReductions({width:canvas.width,height:canvas.height,
+                originalWidth:video.videoWidth,originalHeight:video.videoHeight,
+                soundTracks,soundChannels,canHandOver,facts:webmFacts(data)})});
+          }else{lastShrinkError=blob.size>0?"the browser's re-encode was not smaller than the original":"the browser's re-encode produced nothing";resolve(null);}
         };
         const draw=()=>{if(video.ended||video.paused){if(rec.state!=='inactive')rec.stop();return;}
+          if(soundChannels===null)askChannels();
           ctx.drawImage(video,0,0,canvas.width,canvas.height);
           progress(Math.min(99,Math.round(video.currentTime/video.duration*100)),
             'Shrinking video '+Math.round(video.currentTime)+'s / '+
@@ -514,12 +780,13 @@ async function packFile(file){
   if(!plainName(file.name))
     throw new Error("its name has characters a container cannot hold (a control character, / or \\, or a drive-style start such as C:). Rename the file and add it again");
   const original=new Uint8Array(await file.arrayBuffer());
+  lastShrinkError="";               // the reason belongs to this file only
   const kind=kindOf(file.name,file.type||"");
   const typed=/\.([A-Za-z0-9]{1,16})$/.exec(file.name);
   let payload=original,ext=typed?typed[1].toLowerCase():"bin",
       strategy="stored-raw",exact=true,mode="exact",quality={};
   if(packMode!=="exact"&&kind==="image"){
-    const shrunk=await shrinkImage(file);
+    const shrunk=await shrinkImage(file,original);
     if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
                exact=false;mode=packMode;quality=shrunk;}
     else if(lastShrinkError)toast("Held exact: "+lastShrinkError);
@@ -552,6 +819,11 @@ async function packFile(file){
     quality_note:quality.quality_note||(exact?"exact reconstruction; quality gate not applicable":
       "perceptual; see quality_db / quality_measured"),
     quality_trials:quality.quality_trials||null,
+    // In plain words, what the shrunk copy does not carry of the original.
+    ...(exact?{}:{reductions:quality.reductions||[]}),
+    // Smart or Max was asked for and the file is kept exact after all. That
+    // is written down here and in the decision, never only shown and gone.
+    ...(packMode==="exact"?{}:{fallback_to_exact:exact&&(kind==="image"||kind==="video")}),
     shrink_ratio:+(original.length/Math.max(1,payload.length)).toFixed(2),
     contract:{level:exact?"Level 1 — EXACT":"Level 2 — PERCEPTUAL",
       guarantee:exact?"bit-identical reconstruction; original SHA-256 must match"
@@ -559,8 +831,10 @@ async function packFile(file){
           ?"perceptual; measured PSNR "+quality.quality_db+" dB >= "+quality.quality_floor_db+" dB floor at output dimensions; hashes recorded"
           :"perceptual, declared; quality NOT measured in-app (quality_db null, never claimed); hashes of original and payload recorded")},
     decision:strategy+" selected in KP26 Shrink OS; seal verified on open."
-      +((packMode!=="exact"&&kind==="video"&&exact)
-        ?" Shrink attempted, fallback reason: "+(lastShrinkError||"already at max / not smaller")+".":""),
+      +(packMode==="exact"||!exact?""
+        :kind==="image"||kind==="video"
+        ?" Shrink attempted, fallback reason: "+(lastShrinkError||"already at max / not smaller")+"."
+        :" The app has no lossy way for this kind of file: it is kept exact in every mode."),
     tool_version:"kp26-shrink-os/"+APP_VERSION,created_at:new Date().toISOString(),
   };
   return{manifest,container:await sealContainer(manifest,payload),payload};
@@ -719,7 +993,7 @@ async function refresh(){
           el("span",{class:"badge gold"},"×"+v.ratio),el("br"),
           fmtBytes(v.orig)+" → "+fmtBytes(v.pay),el("br"),
           v.refused?el("span",{class:"bad"},"refused ✗"):
-            (v.exact?"exact ✓":"perceptual · sealed ✓"))));
+            (v.exact?"exact ✓":v.sameContent?"same content, new file ✓":"perceptual · sealed ✓"))));
     const open=()=>{
       if(selectMode){selected.has(id)?selected.delete(id):selected.add(id);refresh();}
       else showDetail(v);};
@@ -733,30 +1007,36 @@ function sameAsStored(manifest){
   return views.some(v=>v.sha===manifest.original_sha256&&v.payloadSha===manifest.payload_sha256);
 }
 async function addFiles(fileList){
-  let added=0;cancelFlag=false;
+  let added=0,cancelled=false;cancelFlag=false;
+  // What did not go as asked is said once more when all files are through:
+  // a message shown on the way is covered by the next one before it is read.
+  const notAdded=[],keptExact=[];
   for(const file of Array.from(fileList)){
-    if(cancelFlag){toast("Cancelled");break;}
+    if(cancelFlag){cancelled=true;break;}
     progress(5,"Sealing "+file.name+"…");
     try{
       if(file.name.toLowerCase().endsWith(".kp26")){
         const opened=await openKp26(file);
-        if(!opened.verification.ok){toast("SEAL BROKEN: "+file.name+" refused ("+opened.verification.failures.join("; ")+")");continue}
-        if(sameAsStored(opened.manifest)){toast("Already in your library: "+file.name);continue}
+        if(!opened.verification.ok){notAdded.push("SEAL BROKEN: "+file.name+" refused ("+opened.verification.failures.join("; ")+")");continue}
+        if(sameAsStored(opened.manifest)){notAdded.push("Already in your library: "+file.name);continue}
         await saveItem(opened.manifest,file,opened.payload);
       }else{
         const sha=await sha256hex(new Uint8Array(await file.arrayBuffer()));
-        if(views.some(v=>v.sha===sha)){toast("Duplicate skipped (same SHA-256): "+file.name);continue;}
+        if(views.some(v=>v.sha===sha)){notAdded.push("Duplicate skipped (same SHA-256): "+file.name);continue;}
         const{manifest,container}=await packFile(file);
         const opened=await openKp26(container);
         if(!opened.verification.ok)throw new Error("the new seal did not verify: "+opened.verification.failures.join("; "));
         await saveItem(manifest,container,opened.payload);
+        if(manifest.kind==="image"&&manifest.fallback_to_exact===true&&lastShrinkError)
+          keptExact.push(file.name+" was kept exact: "+lastShrinkError);
       }
       added++;
       views=(await dbAll()).map(viewOf);
-    }catch(e){toast("Could not hold "+file.name+": "+(e.name==="QuotaExceededError"?"phone storage quota — try Shrink mode":e.message))}
+    }catch(e){notAdded.push("Could not hold "+file.name+": "+(e.name==="QuotaExceededError"?"phone storage quota — try Shrink mode":e.message))}
   }
   progress(null);
-  if(added)toast(added+" item(s) sealed into your library ✓");
+  const said=addSummary(added,keptExact,notAdded,cancelled);
+  if(said)toast(said);
   refresh();
 }
 async function saveItem(manifest,container,payload){
@@ -826,7 +1106,9 @@ async function showDetail(v){
       (typeof m.quality_floor_db==="number"?" (floor "+m.quality_floor_db+" dB)":"")+
       (typeof m.segment_min_db==="number"?", worst part "+m.segment_min_db+" dB":"")+
       (m.provenance&&m.provenance.parent_strategy!=="stored-raw"?" — measured against the previous shrunk copy, not the original":"")
-    :(m.exact_reconstruction?"exact - no quality loss":"not measured in-app (declared, quality_db null)");
+    :(m.exact_reconstruction?"exact - no quality loss"
+      :v.sameContent?"lossless - the same pixels or samples"
+      :"not measured in-app (declared, quality_db null)");
   const row=(label,value,cls)=>el("tr",null,el("td",null,label),el("td",{class:cls||false},value));
   const dlPayload=button("Download file"),shareBtn=button("Share file","secondary"),
     againBtn=button("Shrink again (Max)","secondary"),copyShaBtn=button("Copy SHA-256","secondary");
@@ -839,7 +1121,11 @@ async function showDetail(v){
       row("Contract",m.contract&&typeof m.contract.level==="string"?m.contract.level:(m.mode||"")),
       row("Strategy",m.strategy||""),
       row("Size",fmtBytes(m.original_bytes)+" → "+fmtBytes(m.payload_bytes)+" (×"+v.ratio+")"),
-      row("Exact reconstruction",m.exact_reconstruction?"yes":"no — perceptual, declared"),
+      row("What comes back",v.exact?"the original file, byte for byte"
+        :v.sameContent?"the same pixels or samples as the original, in a new file"
+        :"a smaller version of the original — perceptual, declared"),
+      Array.isArray(m.reductions)&&m.reductions.length>0&&row("Not carried",m.reductions.join("; ")),
+      m.fallback_to_exact===true&&row("Shrink","asked for; the file was kept exact instead (the reason is in Decision)"),
       row("Quality",quality),
       row("Signed",opened.signed?"a signature file is present; the app does not check it (use kp26verify --pubkey)":"no — integrity only"),
       row("Original SHA-256",m.original_sha256,"hash"),
@@ -883,6 +1169,9 @@ async function showDetail(v){
         nm.original_name=m.original_name;nm.original_bytes=m.original_bytes;nm.original_sha256=m.original_sha256;
         nm.shrink_ratio=+(m.original_bytes/Math.max(1,nm.payload_bytes)).toFixed(2);
         if(!fromOriginal){
+          // what the earlier pass did not carry is still not there
+          if(Array.isArray(m.reductions))
+            nm.reductions=[...new Set([...m.reductions,...(nm.reductions||[])])].slice(0,64);
           nm.contract={level:"Level 2 — PERCEPTUAL",guarantee:"perceptual; shrunk again from an already shrunk copy, so its quality is measured against that copy, not against the original; hashes recorded"};
           nm.quality_note="quality_db compares this payload with the previous shrunk copy, not with the original";
         }
