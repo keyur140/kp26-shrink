@@ -64,7 +64,7 @@ const names=()=>run("dbAll().then(l=>l.map(viewOf).map(v=>v.fileName))");   // n
 function shared(file){
   adb("push",DIR+"/"+file,"/sdcard/Download/"+file);
   if(API>=29)sh(`content call --uri content://media --method scan_volume --arg external_primary`);
-  else sh(`am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/${file}`);
+  else sh(`am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/${encodeURIComponent(file).replace(/'/g,"%27")}"`);
   const find=()=>{const m=sh(`content query --uri content://media/external/file --projection _id:_data`).split("\n").find(l=>l.endsWith("/Download/"+file));
     return m&&/_id=(\d+)/.exec(m)[1]};
   return until("the phone to list "+file,find).then(id=>"content://media/external/file/"+id);

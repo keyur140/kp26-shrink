@@ -16,6 +16,7 @@ Engine 0.5.3 · app 1.2.1 · 207 automatic tests, on five versions of Python
 - **Smaller versions keep more.** The Python tool keeps every sound channel, transparency, the turn of a photo and its colour profile. What a copy does not carry is listed in its container.
 - **Safety fixes.** In v1.1.0 a hostile container could run script in the app, and one file could show two different contents. Both are closed.
 - **A new Android app** with all of this. Saving works on Android 8 and 9 too, large files go in pieces, and several files can be shared to it at once.
+- **Videos keep the whole picture on Android.** In the app of v1.1.0 a video larger than 1,280 pixels could show only its top left part after Smart or Max, depending on the phone. Look at such videos before you delete an original.
 - **The app in the browser updates only when you say so**, and checks every new file first.
 
 ## Good to know

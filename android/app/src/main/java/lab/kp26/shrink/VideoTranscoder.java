@@ -15,8 +15,8 @@ import java.io.File;
 import java.nio.ByteBuffer;
 
 /**
- * Native video transcoder: MediaExtractor -> MediaCodec decoder (Surface)
- * -> MediaCodec AVC encoder (720p max long edge 1280, ~35% of original
+ * Native video transcoder: MediaExtractor -> MediaCodec decoder
+ * -> FrameScaler (the whole picture at the new size) -> MediaCodec AVC encoder (720p max long edge 1280, ~35% of original
  * bitrate capped at 1.5 Mbps) -> MediaMuxer MP4. Audio track is copied
  * compressed (passthrough) in a second muxing pass. Rotation metadata is
  * preserved via the muxer orientation hint.
@@ -73,10 +73,14 @@ public class VideoTranscoder {
         encoder.configure(encFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
         android.view.Surface surface = encoder.createInputSurface();
         encoder.start();
+        // The turn of a video goes into the new file as a note, like in the
+        // original. The decoder must not turn the pictures as well.
+        if (rotation != 0) vFmt.setInteger(MediaFormat.KEY_ROTATION, 0);
+        FrameScaler scaler = new FrameScaler(surface, ow, oh);
 
         MediaCodec decoder = MediaCodec.createDecoderByType(
                 vFmt.getString(MediaFormat.KEY_MIME));
-        decoder.configure(vFmt, surface, null, 0);
+        decoder.configure(vFmt, scaler.input(), null, 0);
         decoder.start();
 
         MediaMuxer muxer = new MediaMuxer(out.getAbsolutePath(),
@@ -112,7 +116,10 @@ public class VideoTranscoder {
                     if (idx >= 0) {
                         boolean eos = (info.flags
                                 & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
-                        decoder.releaseOutputBuffer(idx, info.size > 0);
+                        boolean picture = info.size > 0;
+                        long time = info.presentationTimeUs;
+                        decoder.releaseOutputBuffer(idx, picture);
+                        if (picture) scaler.pass(time);
                         if (eos) {
                             decoderDone = true;
                             encoder.signalEndOfInputStream();
@@ -151,6 +158,7 @@ public class VideoTranscoder {
             decoder.release();
             try { encoder.stop(); } catch (Exception ignored) {}
             encoder.release();
+            scaler.release();
             surface.release();
             if (muxStarted) { try { muxer.stop(); } catch (Exception ignored) {} }
             muxer.release();

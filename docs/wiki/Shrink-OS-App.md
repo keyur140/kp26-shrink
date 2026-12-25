@@ -78,7 +78,7 @@ Release [v1.2.1](https://github.com/keyur140/kp26-shrink/releases/tag/v1.2.1) ha
 
 - **Open and share.** Open a `.kp26` from your file manager, or share one or several files to the app from another app.
 - **Save.** From Android 10 files go to Downloads/KP26. On Android 8 and 9 the app asks where.
-- **Video.** The phone's own encoder makes videos smaller.
+- **Video.** The phone's own encoder makes videos smaller. In the app of v1.1.0 a large video could show only its top left part afterwards, depending on the phone ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A18). Look at such videos before you delete an original.
 - **Coming from v1.1.0?** That app does not have the safety fixes of 25 Dec 2026. Install the new file over it. The library stays.
 
 It is tried on virtual phones with Android 9, 11, 14 and 16 ([the test](https://github.com/keyur140/kp26-shrink/blob/main/android/test_on_phone.mjs)). Version 1.2.1 has not been tried on a real phone yet.
