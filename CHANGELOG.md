@@ -11,6 +11,8 @@ The first release since v1.1.0. It holds everything in the sections of
   and it is not visible there before it is complete.
 - Files go to the phone and come from other apps in pieces: up to 512 MB
   from another app (before: 64 MB), and several can be shared at once (A17).
+- A file from another app goes to the window that is open. Before, each
+  one opened a second window on the same library.
 - Any file can be picked. A phone without an app to pick files with gets a
   message; before, the app could stop.
 - An address that points into the app's own storage is refused, and
