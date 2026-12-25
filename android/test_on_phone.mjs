@@ -181,6 +181,7 @@ async function main(){
   stop();start();await connect();
   ok("the library is there after a restart",(await names()).sort().join()===all);
   sh("screencap -p /sdcard/app.png");adb("pull","/sdcard/app.png",DIR+"/app.png");
+  console.log(sh("logcat -d | grep PROBE || true"));
   const crashed=sh("logcat -d -b crash").split("\n").filter(l=>l.includes(PKG));
   ok("the app never crashed",!crashed.length,crashed.slice(0,5));
   console.log(bad?bad+" FAILED":"ALL OK on Android API "+API);process.exit(bad?1:0);
