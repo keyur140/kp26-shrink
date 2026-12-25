@@ -78,7 +78,15 @@ def videos(folder):
         # ffmpeg turns both pictures upright before they are compared.
         said = ffmpeg("-i", small, "-i", first, "-lavfi",
                       f"[0:v]scale={size},fps=30[a];[1:v]scale={size},fps=30[b];[a][b]psnr", "-f", "null", "-")
+        print("     ", re.search(r"PSNR y:.*", said)[0], [
+            [s.get(k) for k in ("codec_type", "start_time", "nb_frames", "color_range", "color_space")]
+            for s in seen["streams"]])
         psnr = float(re.search(r"average:([\d.]+|inf)", said)[1])
+        for shift in (-1, 1):     # one picture early or late: only to explain a low number
+            moved = ffmpeg("-i", small, "-i", first, "-lavfi",
+                           f"[0:v]setpts=PTS+{shift}/30/TB,scale={size},fps=30[a];[1:v]scale={size},fps=30[b];"
+                           "[a][b]psnr", "-f", "null", "-")
+            print("      moved by", shift, re.search(r"PSNR y:.*", moved)[0])
         good = (kinds == ["audio", "video"] and abs(float(seen["format"]["duration"]) - 4) < 0.3
                 and small.stat().st_size < first.stat().st_size and psnr > 20)
         bad += not good

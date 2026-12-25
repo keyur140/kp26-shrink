@@ -40,14 +40,20 @@ function look(){
 }
 setTimeout(()=>{console.log("FAIL  not finished after 12 minutes");look();process.exit(1)},12*60000).unref();
 // ---- the page inside the app
-let ws,seq=0,waiting={};
+let ws,seq=0,waiting={},stopping=false;
+const stop=()=>{stopping=true;sh("am force-stop "+PKG)};
+process.exitCode=1;   // until the end says otherwise
 async function connect(){
+  stopping=false;
   const socket=await until("the app's page",()=>{const pid=sh("pidof "+PKG);
     return pid&&sh("cat /proc/net/unix").includes("webview_devtools_remote_"+pid)&&"webview_devtools_remote_"+pid});
   adb("forward","tcp:9333","localabstract:"+socket);
   const page=await until("the list of pages",async()=>(await(await fetch("http://127.0.0.1:9333/json")).json()).find(p=>p.url.includes("index.html")));
   ws=new WebSocket(page.webSocketDebuggerUrl.replace(/ws:\/\/[^/]*/,"ws://127.0.0.1:9333"));
   await new Promise((a,b)=>{ws.onopen=a;ws.onerror=b});
+  const mine=ws;
+  ws.onclose=()=>{if(ws!==mine||stopping)return;console.log("FAIL  the page of the app went away");look();
+    console.log(sh("logcat -d -b crash,main,system -t 600 | grep -iE 'kp26|chromium|crash|died|kill|lowmem|webview' | tail -60 || true"));process.exit(1)};
   ws.onmessage=m=>{const r=JSON.parse(m.data);if(waiting[r.id]){waiting[r.id](r);delete waiting[r.id]}};
   await until("the page to be ready",()=>run("typeof showDetail==='function'&&document.readyState==='complete'"));
 }
@@ -99,7 +105,7 @@ async function main(){
     await run(`(async()=>{setMode("exact");await addFiles([new File(["kept from the old app"],"old.txt",{type:"text/plain"})])})()`);
     await until("the old app to hold a file",async()=>(await run("dbAll().then(l=>l.length)"))===1);
   }
-  sh("am force-stop "+PKG);
+  stop();
   adb("install","-r",NEW);start();await connect();
   const info=JSON.parse(await run("KP26Android.bridgeInfo()"));
   ok("the app says its version",info.version===want.version&&await run("APP_VERSION")===want.version,info);
@@ -173,7 +179,7 @@ async function main(){
   }
   // 7. The library is still there after a restart, and nothing is left over.
   const all=(await names()).sort().join();
-  sh("am force-stop "+PKG);start();await connect();
+  stop();start();await connect();
   ok("the library is there after a restart",(await names()).sort().join()===all);
   sh("screencap -p /sdcard/app.png");adb("pull","/sdcard/app.png",DIR+"/app.png");
   const crashed=sh("logcat -d -b crash").split("\n").filter(l=>l.includes(PKG));
