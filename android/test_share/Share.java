@@ -11,16 +11,17 @@ import android.net.Uri;
 import android.os.Bundle;
 import java.util.ArrayList;
 
-/** For tests only: shares the pictures named in "uris" with KP26 Shrink OS. */
+/** For tests only: shares the pictures or videos named in "uris" with KP26 Shrink OS. */
 public class Share extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         ArrayList<Uri> uris = new ArrayList<>();
         for (String u : getIntent().getStringExtra("uris").split(",")) uris.add(Uri.parse(u));
-        Intent send = new Intent(Intent.ACTION_SEND_MULTIPLE);
+        Intent send = new Intent(uris.size() == 1 ? Intent.ACTION_SEND : Intent.ACTION_SEND_MULTIPLE);
         send.setClassName("lab.kp26.shrink", "lab.kp26.shrink.MainActivity");
-        send.setType("image/*");
-        send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        send.setType(getIntent().getStringExtra("type"));
+        if (uris.size() == 1) send.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+        else send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
         ClipData clip = ClipData.newRawUri("pictures", uris.get(0));
         for (Uri u : uris.subList(1, uris.size())) clip.addItem(new ClipData.Item(u));
         send.setClipData(clip);

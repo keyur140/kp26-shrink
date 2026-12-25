@@ -53,9 +53,9 @@ def make(folder):
         containers[f"{way}.kp26"] = {"name": name, "sha256": ks.sha_bytes(text)}
     if len(containers) < 7:
         raise SystemExit(f"only {sorted(containers)}: zstd or brotli is missing here")
-    (folder / "it's ünï.txt").write_text("shared by another app", encoding="utf-8")
     for n in (1, 2, 3):
         ffmpeg("-f", "lavfi", "-i", f"testsrc2=s={n}20x90", "-frames:v", 1, folder / f"picture{n}.png")
+    ffmpeg("-f", "lavfi", "-i", "testsrc2=s=200x200", "-frames:v", 1, folder / "it's ünï.png")
     flat = folder / "flat.mp4"
     ffmpeg("-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30:d=4", "-f", "lavfi", "-i", "sine=440:d=4",
            "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-b:v", "12M", "-c:a", "aac", flat)
