@@ -1,0 +1,39 @@
+# KP26 Shrink — KP26 Research Lab
+# Author: KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab (independent)
+# ORCID: https://orcid.org/0009-0008-5261-043X
+# License: AGPL-3.0-only, or commercial licence (see COMMERCIAL.md).
+#
+# CodeQL reads the Python tools, the app's JavaScript and the workflows, and reports security mistakes under
+# Security > Code scanning.
+name: codeql
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 4 * * 4"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write   # save the findings
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: "/language:${{ matrix.language }}"

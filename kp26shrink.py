@@ -26,7 +26,7 @@ from pathlib import Path
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tiff"}
 AUDIO_EXT = {".wav", ".flac", ".mp3", ".opus", ".ogg", ".m4a", ".aac"}
 VIDEO_EXT = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
-VERSION = "0.5.1-intelligent"  # multi-objective optimiser, hardware profiles
+VERSION = "0.5.2-intelligent"  # multi-objective optimiser, hardware profiles
 SEGMENT_TOLERANCE_DB = 6.0  # worst segment may sit this far below the floor
 MAX_AV_DRIFT_MS = 150.0
 MAX_UNPACKED_BYTES = 4 * 1024**3  # same ceiling as the hostile-archive checks
@@ -515,7 +515,7 @@ def pack_recipe(src, out_path):
         "reproducibility": {"class": "R1", "environment": environment_record(),
                             "generator": recipe["generator"],
                             "seed": recipe.get("seed")},
-        "shrink_ratio": round(len(generated) / len(payload), 2),
+        "shrink_ratio": shrink_ratio(len(generated), len(payload)),
         "decision": (f"regenerative: {len(payload)}-byte recipe regenerates "
                      f"{len(generated):,} bytes; output SHA-256 gate on unpack."),
         "all_candidates": [],
@@ -625,23 +625,20 @@ def video_candidates(src, mode, tmp):
         num, den = fps_probe.split("/")
         if int(den):
             fps = max(1, round(int(num) / int(den)))
-    # (name, video codec, video args, audio args, container ext) — audio kept
-    if mode == "exact":
-        specs = [("h264-lossless+flac", "libx264", ["-qp", "0", "-pix_fmt", "yuv420p"],
-                  ["-c:a", "flac"] if has_audio else ["-an"], "mkv")]
-    else:
-        crf_av1, crf_hevc, crf_h = (35, 28, 23) if mode == "small" else (48, 34, 32)
-        abr = "64k" if mode == "small" else "32k"
-        specs = [(f"hevc-crf{crf_hevc}+aac", "libx265",
-                  ["-crf", str(crf_hevc), "-preset", "faster", "-pix_fmt", "yuv420p",
-                   "-tag:v", "hvc1"],
-                  ["-c:a", "aac", "-b:a", "96k"] if has_audio else ["-an"], "mp4"),
-                 (f"av1-crf{crf_av1}+opus", "libsvtav1",
-                  ["-crf", str(crf_av1), "-preset", "8", "-pix_fmt", "yuv420p"],
-                  ["-c:a", "libopus", "-b:a", abr] if has_audio else ["-an"], "mkv"),
-                 (f"h264-crf{crf_h}+aac", "libx264",
-                  ["-crf", str(crf_h), "-preset", "veryfast", "-pix_fmt", "yuv420p"],
-                  ["-c:a", "aac", "-b:a", "96k"] if has_audio else ["-an"], "mp4")]
+    # (name, video codec, video args, audio args, container ext) — audio kept.
+    # Small and tiny mode only: exact mode never re-encodes (see evaluate).
+    crf_av1, crf_hevc, crf_h = (35, 28, 23) if mode == "small" else (48, 34, 32)
+    abr = "64k" if mode == "small" else "32k"
+    specs = [(f"hevc-crf{crf_hevc}+aac", "libx265",
+              ["-crf", str(crf_hevc), "-preset", "faster", "-pix_fmt", "yuv420p",
+               "-tag:v", "hvc1"],
+              ["-c:a", "aac", "-b:a", "96k"] if has_audio else ["-an"], "mp4"),
+             (f"av1-crf{crf_av1}+opus", "libsvtav1",
+              ["-crf", str(crf_av1), "-preset", "8", "-pix_fmt", "yuv420p"],
+              ["-c:a", "libopus", "-b:a", abr] if has_audio else ["-an"], "mkv"),
+             (f"h264-crf{crf_h}+aac", "libx264",
+              ["-crf", str(crf_h), "-preset", "veryfast", "-pix_fmt", "yuv420p"],
+              ["-c:a", "aac", "-b:a", "96k"] if has_audio else ["-an"], "mp4")]
     out = []
     for name, codec, extra, audio_args, ext in specs:
         enc = tmp / f"cand_{name.replace('+','_')}.{ext}"
@@ -694,7 +691,7 @@ def video_candidates(src, mode, tmp):
                   == (enc_d.get("width"), enc_d.get("height")),
                   "worst_frame_db": worst}
         out.append(dict(strategy=name, ext=ext, data=enc.read_bytes(),
-                        exact=(q is None and mode == "exact"),
+                        exact=False,    # a re-encoded video is never the same file
                         quality_db=q, segment_min_db=seg,
                         encode_seconds=encode_seconds, checks=checks,
                         canonical_sha=sha_file(src)))
@@ -704,7 +701,13 @@ def file_candidates(src, mode, tmp):
     import bz2, gzip, lzma
     data = Path(src).read_bytes(); out = []
     def add(name, ext, comp, secs):
-        out.append(dict(strategy=name, ext=ext, data=comp, exact=True,
+        # "Exact" is measured, not assumed: the payload is undone again
+        # here, and it must give back the very same bytes.
+        try:
+            exact = decompress_file(name, comp, len(data)) == data
+        except Exception:
+            exact = False
+        out.append(dict(strategy=name, ext=ext, data=comp, exact=exact,
                         quality_db=None, segment_min_db=None,
                         encode_seconds=round(secs, 3),
                         canonical_sha=sha_bytes(data)))
@@ -835,20 +838,35 @@ def select_best(cands, profile="smallest", max_seconds=None, min_quality=None):
 
 def evaluate(src, mode):
     kind = sniff_kind(src) if Path(src).exists() else kind_of(src)
+    # A photo, a sound or a video kept as it is keeps its own file type.
+    own_ext = Path(src).suffix.lstrip(".")
+    own_ext = own_ext if _SAFE_EXT.match(own_ext) else "bin"
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        fn = {"image": image_candidates, "audio": audio_candidates,
-              "video": video_candidates, "file": file_candidates}[kind]
-        cands = fn(src, mode, tmp)
-        # Never-grow guarantee: storing the original untouched is always a
-        # candidate, so the payload can never exceed the original size.
-        if kind != "file" and Path(src).exists():
-            data = Path(src).read_bytes()
-            cands.append(dict(strategy="stored-raw",
-                              ext=Path(src).suffix.lstrip(".") or "bin",
-                              data=data, exact=True, quality_db=None,
-                              segment_min_db=None, encode_seconds=0.0,
-                              checks={}, canonical_sha=sha_bytes(data)))
+        if mode == "exact":
+            # Exact means the file itself comes back, byte for byte, with
+            # the SHA-256 of the original. A picture, sound or video codec
+            # cannot promise that, not even a lossless one: it returns the
+            # same pixels or samples in a new file, and it drops what it
+            # does not carry (a second sound channel, transparency, tags).
+            # So in exact mode every file is treated as bytes.
+            cands = file_candidates(src, mode, tmp)
+            if kind != "file":
+                for c in cands:
+                    if c["strategy"] == "stored-raw":
+                        c["ext"] = own_ext
+        else:
+            fn = {"image": image_candidates, "audio": audio_candidates,
+                  "video": video_candidates, "file": file_candidates}[kind]
+            cands = fn(src, mode, tmp)
+            # Never-grow guarantee: storing the original untouched is always
+            # a candidate, so the payload can never exceed the original size.
+            if kind != "file" and Path(src).exists():
+                data = Path(src).read_bytes()
+                cands.append(dict(strategy="stored-raw", ext=own_ext,
+                                  data=data, exact=True, quality_db=None,
+                                  segment_min_db=None, encode_seconds=0.0,
+                                  checks={}, canonical_sha=sha_bytes(data)))
     floor = FLOORS[mode]
     for c in cands:
         c.setdefault("segment_min_db", None)
@@ -867,6 +885,11 @@ def evaluate(src, mode):
                      else floor - SEGMENT_TOLERANCE_DB,
                      "max_av_drift_ms": MAX_AV_DRIFT_MS}
     return kind, cands
+
+def shrink_ratio(original_bytes, payload_bytes):
+    """Original size divided by stored size, to two decimals. An empty file
+    is stored as nothing: that is a ratio of 1, not a division by zero."""
+    return round(original_bytes / payload_bytes, 2) if payload_bytes else 1.0
 
 def candidate_summary(cands):
     keys = ("strategy", "exact", "quality_db", "segment_min_db",
@@ -908,7 +931,7 @@ def pack_bundle(sources, mode, out_path, profile='smallest'):
             "payload_bytes": len(best["data"]),
             "payload_sha256": sha_bytes(best["data"]),
             "exact_reconstruction": best["exact"], "quality_db": best["quality_db"],
-            "shrink_ratio": round(f.stat().st_size / len(best["data"]), 2),
+            "shrink_ratio": shrink_ratio(f.stat().st_size, len(best["data"])),
             "profile": profile, "contract": preservation_contract(mode),
             "content_analysis": content_analysis(f, kind),
             "decision": decision_explanation(best, cands, f.stat().st_size, mode),
@@ -917,8 +940,8 @@ def pack_bundle(sources, mode, out_path, profile='smallest'):
     manifest = {"format": "kp26shrink-bundle/2", "mode": mode, "items": items,
                 "original_bytes": sum(i["original_bytes"] for i in items),
                 "payload_bytes": sum(i["payload_bytes"] for i in items)}
-    manifest["shrink_ratio"] = round(
-        manifest["original_bytes"] / manifest["payload_bytes"], 2)
+    manifest["shrink_ratio"] = shrink_ratio(manifest["original_bytes"],
+                                            manifest["payload_bytes"])
     return write_container(out_path, manifest, payloads)
 
 def pack(src, mode, out_path, profile='smallest', max_seconds=None, min_quality=None):
@@ -934,7 +957,7 @@ def pack(src, mode, out_path, profile='smallest', max_seconds=None, min_quality=
         "strategy": best["strategy"], "payload_ext": best["ext"],
         "payload_bytes": len(best["data"]), "payload_sha256": sha_bytes(best["data"]),
         "exact_reconstruction": best["exact"], "quality_db": best["quality_db"],
-        "shrink_ratio": round(src.stat().st_size / len(best["data"]), 2),
+        "shrink_ratio": shrink_ratio(src.stat().st_size, len(best["data"])),
         "segment_min_db": best.get("segment_min_db"),
         "encode_seconds": best.get("encode_seconds"),
         "checks": best.get("checks", {}),
@@ -1092,7 +1115,34 @@ def show_table(src, kind, cands):
         print(f"  {c['strategy']:24} {len(c['data']):>10,} bytes  "
               f"x{ratio:<8.2f} {q:10} {gate}")
 
+# Outside programs this tool starts. All of them are needed: the set of
+# candidates is fixed, so a missing one is an error and is never skipped.
+PROGRAMS = ("ffmpeg", "ffprobe", "zstd", "xz", "openssl")
+
 def main():
+    """The command line. A file that is not there, a file that is no
+    container, or an outside program that is missing or fails gives one
+    clear line and exit code 1, not a traceback."""
+    try:
+        _main()
+    except FileNotFoundError as e:
+        if e.filename in PROGRAMS and shutil.which(e.filename) is None:
+            sys.exit(f"kp26shrink: the program {e.filename} is needed for "
+                     "this and is not installed.")
+        sys.exit(f"kp26shrink: no such file: {shown(e.filename)}")
+    except zipfile.BadZipFile:
+        sys.exit("kp26shrink: this file is not a .kp26 container.")
+    except subprocess.CalledProcessError as e:
+        program = e.cmd[0] if isinstance(e.cmd, (list, tuple)) and e.cmd else e.cmd
+        said = e.stderr.decode("utf-8", "replace") if isinstance(e.stderr, bytes) \
+            else (e.stderr or "")
+        last = (said.strip().splitlines() or [""])[-1][:200]
+        sys.exit(f"kp26shrink: {shown(program)} stopped with an error "
+                 f"(exit code {e.returncode})" + (f": {last!r}" if last else "."))
+    except OSError as e:
+        sys.exit(f"kp26shrink: cannot use {shown(e.filename)}: {e.strerror}")
+
+def _main():
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("pack", "try"):
@@ -1176,7 +1226,10 @@ def main():
               f"merkle_root={report.get('merkle_root', 'n/a (v1 container)')}")
     elif a.cmd == "info":
         with zipfile.ZipFile(a.file) as z:
-            raw = z.read("manifest.json")
+            try:
+                raw = z.read("manifest.json")
+            except KeyError:
+                sys.exit("INFO FAILED: no manifest.json in this file.")
         try:    # printed as JSON text again, so control codes arrive escaped
             print(json.dumps(json.loads(raw), indent=2))
         except ValueError:

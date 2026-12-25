@@ -1,3 +1,107 @@
+## Pages and the standard (2026-12-25, engine v0.5.2-intelligent; app stays v1.1.1)
+
+On `main`. Not a GitHub release: v1.1.0 stays the archived release until
+the author makes a new one. The app's own files are unchanged, so the
+website keeps serving app 1.1.1. This is the second half of the check of
+the whole repository on 2026-12-25. Every mode was run on real files
+before its page was written, and that turned up more than wording.
+
+**Engine 0.5.2: exact means the same file**
+- `--mode exact` was not exact for pictures, sound and video. The tool
+  wrote them again with a lossless codec and called the result exact.
+  The pixels or samples were the same, but a stereo sound came back with
+  one channel, and a picture lost its transparency. Exact mode now uses
+  only the byte compressors and "stored as it is", for every kind of
+  file, and unpacks each candidate while packing to compare it with the
+  original. This is what the registered hypothesis H2 asks for (SHA-256
+  equal to the original). Containers made in exact mode by 0.5.1 or
+  older still unpack. They may hold such a rewritten file.
+- Packing an empty file no longer stops with a division by zero.
+- The command line says in one line what is missing, instead of a
+  traceback: a file that is not there, a file that is no container, or
+  an outside program (zstd, xz, ffmpeg, ffprobe, openssl) that is not
+  installed or fails. A missing program is an error and is never
+  skipped: the set of candidates stays fixed. `python3 kp26atom.py`
+  runs without a file name and then shows the collision demo only.
+- New tests: exact mode gives back the same bytes for a stereo sound, a
+  picture with transparency, a video, an empty file and a folder; random
+  bytes are stored as they are and come back identical in every mode;
+  the one-line messages above.
+
+**A claim corrected**
+- "Adaptive beats a fixed zstd baseline on 3 of 3 held-out files
+  (42,045 B against 368,572 B)" does not hold. For the sound and the
+  picture, zstd was never run: the baseline was the unchanged file, and
+  the tool's result there was not the same file. With zstd-19 really run
+  on the same three files, the tool's choice is smaller on 1 of 3, and
+  zstd is smaller in total (18,254 B against 42,349 B). The README and
+  the wiki say so now. The dated pages of 24 December carry a dated
+  note. The registered text itself is not changed.
+- The benchmark was run again on a second machine and saved beside the
+  first run (`tools/rerun_benchmark.py`,
+  `benchmark/RERUN_2026-12-25.json`): 14 of 14 rows chose the same
+  strategy, 8 of 14 gave the same size. The saved results of 24 December
+  are not overwritten.
+
+**Found and written down, not changed.** Each of these changes what the
+tools do or what the published numbers are, so they wait for the author
+(`DECISIONS.md`, O1 to O9).
+- `small` and `tiny` mode mix sound down to one channel and drop
+  transparency, and the container does not say so (E2). They write
+  `exact_reconstruction: true` for a rewritten file (E3). They try no
+  plain compressor on pictures, sound and video, although on 3 of the 8
+  media test files one is smaller and gives the same file back (E4).
+- The profile `balanced` picks the same as `quality` (E13).
+- The app reads a container from its start, the Python tools from its
+  end. A file made of two containers shows each of them a different,
+  correctly sealed content (S3).
+
+**Pages**
+- README rewritten in plain words in the lab's front-page layout: what
+  it is, where it stands, the full benchmark table, the corrected claim,
+  the limits, and links to the live app and the wiki. Banner: the chips
+  "23 tests passing" and "Real video x4.17 gated" are replaced by facts
+  that do not go out of date, and "proven" in the tag line is now
+  "checkable".
+- Wiki: 7 pages rewritten in plain words and checked against the code.
+  New pages: FAQ, Glossary, KP26 checklist (10 of 20), Check it
+  yourself, a sidebar and a footer. The wiki is written in `docs/wiki/`
+  and copied to the GitHub wiki by a workflow.
+- New: `ISSUES.md` (every known issue, open and fixed), `DECISIONS.md`,
+  `DEVIATIONS.md`, `SECURITY.md`, `CONTRIBUTING.md`,
+  `CODE_OF_CONDUCT.md`, `REPRODUCE.md`, `OSF_REGISTRATION.md`, three
+  issue forms and a pull request form.
+- Dated notes on the six pages of 24 December that carry out-of-date
+  statements. Their own text is left as it was.
+- Two corrected PDFs under new names:
+  `docs/KP26_Shrink_Report_2026-12-25.pdf` and
+  `docs/OSF_Registration_KP26_Shrink_2026-12-25.pdf`. The two PDFs that
+  are on OSF and on release v1.1.0 are byte for byte unchanged, and a
+  test holds them to their SHA-256.
+- `docs/CONTAINER_SPEC.md` says what an exact copy is, and what
+  `exact_reconstruction: true` means in small and tiny mode. The layout
+  of a container is unchanged.
+- The last line of `benchmark/RESULTS.md` named a folder that is not in
+  the repository. That line, and the line of `benchmark.py` that writes
+  it, now name the two pages that hold the numbers for real media. No
+  number changed.
+- `.zenodo.json` no longer calls the next version identical to v1.1.0.
+  `codemeta.json` says Python 3.10 or newer. The licence table in
+  `NOTICE.md` names `tools/`, `android/`, the workflows and the built
+  copies of the app as code, as their file headers already did.
+
+**Checks that run on every change**
+- `tools/sums.py` with `SHA256SUMS.txt`: the SHA-256 of every file.
+- `tools/check_numbers.py`: every ratio, quality value, size and count
+  on the README, the wiki and the diagrams must come from a saved
+  result, a setting in the code, a count, or a written record that is
+  named. It found seven out-of-date numbers on the old front page and
+  the banner.
+- Workflows: the tests on five versions of Python and these checks,
+  CodeQL, OpenSSF Scorecard, and the copy of the wiki. Every action is
+  pinned to a full commit.
+- 132 tests (94 before).
+
 ## Safety and updates (2026-12-25, app v1.1.1, engine v0.5.1-intelligent)
 
 On `main` and on the website. Not yet a GitHub release: v1.1.0 stays the

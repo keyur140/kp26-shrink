@@ -27,11 +27,14 @@ def atom_pack(src, passes=26):
     for i in range(1, passes + 1):
         out = ROOT / "atom" / f"pass_{i:02d}.kp26"
         out.parent.mkdir(exist_ok=True)
-        r = subprocess.run(["python3", str(ROOT / "kp26shrink.py"), "pack",
+        r = subprocess.run([sys.executable, str(ROOT / "kp26shrink.py"), "pack",
                             str(cur), "--mode", "exact", "-o", str(out)],
                            capture_output=True, text=True)
         if r.returncode != 0:
-            chain.append({"pass": i, "result": "gate refused", "bytes": None})
+            # In exact mode "stored as it is" always passes, so this is not a
+            # gate that refused: the pack command itself failed. Say why.
+            why = (r.stderr.strip().splitlines() or ["no message"])[-1]
+            chain.append({"pass": i, "result": "pack failed: " + why, "bytes": None})
             break
         size = out.stat().st_size
         chain.append({"pass": i, "bytes": size, "sha256": sha(out.read_bytes())})
@@ -63,19 +66,25 @@ def hash_only_test():
             "distinct_hashes_seen": len(seen), "collisions": collisions}
 
 if __name__ == "__main__":
-    src = sys.argv[1] if len(sys.argv) > 1 else "keyur-test/keyur-bundle.kp26"
-    print(f"ATOM PACK: {src} ({Path(src).stat().st_size:,} bytes), up to 26 passes, one go")
-    chain = atom_pack(src)
-    for c in chain:
-        print(" ", c)
-    final = [c for c in chain if c.get("bytes")]
-    orig = Path(src).stat().st_size
-    if final and min(c["bytes"] for c in final) < orig:
-        print(f"smallest reached: {min(c['bytes'] for c in final):,} bytes "
-              f"at pass {min(final, key=lambda c: c['bytes'])['pass']}")
+    if len(sys.argv) > 1:
+        src = sys.argv[1]
+        if not Path(src).is_file():
+            sys.exit(f"kp26atom: no such file: {src}")
+        print(f"ATOM PACK: {src} ({Path(src).stat().st_size:,} bytes), up to 26 passes, one go")
+        chain = atom_pack(src)
+        for c in chain:
+            print(" ", c)
+        final = [c for c in chain if c.get("bytes")]
+        orig = Path(src).stat().st_size
+        if final and min(c["bytes"] for c in final) < orig:
+            print(f"smallest reached: {min(c['bytes'] for c in final):,} bytes "
+                  f"at pass {min(final, key=lambda c: c['bytes'])['pass']}")
+        else:
+            print(f"smallest reached: {orig:,} bytes (the original itself; "
+                  f"shrinking only grew it, floor is pass 0)")
     else:
-        print(f"smallest reached: {orig:,} bytes (the original itself; "
-              f"shrinking only grew it, floor is pass 0)")
+        print("ATOM PACK: no file given, so this part is left out. "
+              "To run it: python3 kp26atom.py <file>")
     print("\nHASH-ONLY RETRIEVAL TEST:")
     print(" ", json.dumps(hash_only_test()))
     print("  A 32-byte SHA-256 is an address/fingerprint, not a container:")

@@ -17,4 +17,4 @@
 | vid-mandel.mp4 | dev | small | 432,328 | 186,353 | x2.32 | hevc-crf28+aac | 33.51 | 32.76 | True |
 | vid-testsrc.mp4 | dev | small | 226,778 | 157,443 | x1.44 | hevc-crf28+aac | 37.87 | 37.96 | True |
 
-Hashes, candidates, failures and decisions: RESULTS.json. Synthetic corpus — real-media numbers live in real-video-test/.
+Hashes, candidates, failures and decisions: RESULTS.json. Synthetic corpus. Numbers for real media: docs/REAL_VIDEO_TEST.md and docs/RESULTS_2026-12-24.md.

@@ -1,0 +1,41 @@
+# KP26 Shrink — KP26 Research Lab. Author: KEYUR SHAILESHKUMAR PATEL (ORCID 0009-0008-5261-043X).
+# Conducted independently; not an official Brunel University London project.
+name: I found a mistake
+description: A bug, a container that should have been refused, a wrong number, or a wrong sentence on a page.
+title: "[mistake] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. A confirmed mistake is written into [ISSUES.md](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md) and stays there, also after it is fixed.
+        **A security problem does not belong here.** Please report it in private: see [SECURITY.md](https://github.com/keyur140/kp26-shrink/blob/main/SECURITY.md).
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where is it?
+      options:
+        - The Python tools (kp26shrink.py, kp26verify.py, kp26store.py)
+        - The app (KP26 Shrink OS)
+        - A number or a claim on the front page or in the wiki
+        - A document in docs/
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong, and what should it be?
+      description: A link, a file name with the line, or the text itself helps a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: How do you know?
+      description: The commands you ran and what came out, a calculation, or a source. Please do not attach private files.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: main at 016fdd9, or release v1.1.0, or app 1.1.1

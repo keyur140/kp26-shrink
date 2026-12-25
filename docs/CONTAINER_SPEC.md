@@ -2,13 +2,15 @@
 
 Author: KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab · ORCID 0009-0008-5261-043X · CC BY-NC-ND 4.0 (see ../LICENSE-DOCS.md)
 
-Status: draft, v0.4.0-trust (2026-12-24). Independent verifier:
+Status: draft. The container layout is version 2 and has not changed
+since engine v0.4.0-trust (2026-12-24). Independent verifier:
 `kp26verify.py` (shares no code with the packer).
 
 Rules added 2026-12-25 (engine 0.5.1, app 1.1.1): numbers in the canonical
 manifest, names inside a container, declared sizes and promises, payload
-decoders. The container layout itself is unchanged: every container made
-before still verifies, unless it breaks one of these rules.
+decoders. Added the same day with engine 0.5.2: what an exact copy is.
+The container layout itself is unchanged: every container made before
+still verifies, unless it breaks one of these rules.
 
 ## Layout
 A `.kp26` file is a ZIP archive (stored, no compression) containing:
@@ -55,7 +57,8 @@ the signature proves who committed to it. A hash check alone never
 establishes authenticity.
 
 ## Preservation contract levels
-- **Level 1 EXACT** — bit-identical; original SHA-256 must match.
+- **Level 1 EXACT** — bit-identical; original SHA-256 must match. The
+  payload is the file's own bytes, stored or losslessly compressed.
 - **Level 2 PERCEPTUAL** — declared transformation; average +
   worst-segment quality floors; A/V drift and resolution checks.
 - **Level 3 REGENERATIVE** — deterministic recipe; regenerated output
@@ -103,12 +106,25 @@ one fails:
   kilobytes cannot fill a disk or the memory of a phone. Whatever the
   manifest says, the Python engine stops at 4 GiB and the app at 2 GiB.
 - A compressed payload that ends early is refused.
-- `exact_reconstruction: true` is checked when the file is rebuilt: the
-  SHA-256 of the result must equal `original_sha256` (for a picture
-  stored in a lossless picture format, the SHA-256 of its pixels must
-  equal `canonical_sha256`). Known limit: for video re-encoded with a
-  lossless codec the promise is declared when packing and is not
-  measured again when unpacking.
+- `exact_reconstruction: true` is checked when the file is rebuilt. When
+  the payload is the file's own bytes (strategy `stored-raw`, `zstd-19`,
+  `xz-9`, `lzma-9`, `bz2-9`, `brotli-11`, or one that starts with
+  `gzip`), the SHA-256 of the result must equal `original_sha256`: the
+  same file comes back. Exact mode (Level 1) writes only such payloads.
+  The engine does so from 0.5.2 on, and it measures the promise when it
+  packs: each payload is undone again and compared before it may win.
+  The app's Exact mode has always stored the file's own bytes.
+- In small and tiny mode the engine may pick a lossless picture or sound
+  format (`webp-lossless`, `png`, `flac-lossless`) and then also writes
+  `exact_reconstruction: true`. There the words mean less: the decoded
+  content equals `canonical_sha256` (the pixels as 8-bit RGB; the sound
+  as one channel of 16-bit samples). The file itself is written anew,
+  and what that reading leaves out is not kept: transparency, a second
+  sound channel, tags. Known limit, listed in `ISSUES.md`.
+- A container made in exact mode by engine 0.5.1 or older can hold such
+  a re-encoded picture, sound or video (`h264-lossless+flac`). It still
+  unpacks. For that video the promise was declared when packing and is
+  not measured again when unpacking.
 - The Python engine builds its output in a temporary folder and moves
   it to its final name only after these checks.
 

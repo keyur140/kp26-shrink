@@ -16,6 +16,12 @@ Both PDFs (this pack and the report) were uploaded to
 OSF Storage and verified listed. The confirmatory benchmark v2 has
 NOT been run; everything measured so far remains exploratory.**
 
+> **Note added 2026-12-25.** The text below is the registered text. It is not changed. Three remarks:
+>
+> - The background sentence "adaptive won 3/3 held-out synthetic assets (42,045 B vs 368,572 B ...)" **does not hold as a comparison.** For the sound and the picture, the baseline was the unchanged file: zstd was never run on them, and the tool's result there was not the same file. With zstd really run on the same three files, the tool's choice is smaller on 1 of 3, and zstd is smaller in total (18,254 bytes against 42,349). The hypotheses H1 to H5 do not rest on this sentence. It is recorded as note N3 in [`DEVIATIONS.md`](https://github.com/keyur140/kp26-shrink/blob/main/DEVIATIONS.md), and the full account is on the wiki page [Benchmarks and evidence](https://github.com/keyur140/kp26-shrink/wiki/Benchmarks-and-Evidence).
+> - "Repo is private during development" was true when this was written. The repository is public since 24 December 2026.
+> - The number of tests (44) is that of the day. The record of the registration, with the SHA-256 of both PDFs and the list of what the plan still asks before the run, is [`OSF_REGISTRATION.md`](https://github.com/keyur140/kp26-shrink/blob/main/OSF_REGISTRATION.md).
+
 ## Why register, and why now is the right stage
 
 OSF preregistration freezes the plan before confirmatory data are

@@ -1,0 +1,49 @@
+# KP26 Shrink — KP26 Research Lab. Author: KEYUR SHAILESHKUMAR PATEL (ORCID 0009-0008-5261-043X).
+# Conducted independently; not an official Brunel University London project.
+name: I ran it myself
+description: Tell us what you got when you ran the tests, the checks or the benchmark. A mismatch is just as useful as a match.
+title: "[repro] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. The steps are in [REPRODUCE.md](https://github.com/keyur140/kp26-shrink/blob/main/REPRODUCE.md).
+        Nobody outside the lab has repeated these checks yet, so every report counts.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: main at 016fdd9, or release v1.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: commands
+    attributes:
+      label: Commands you ran
+      render: bash
+    validations:
+      required: true
+  - type: dropdown
+    id: match
+    attributes:
+      label: Did it match?
+      options:
+        - "Yes, everything matched"
+        - "The choices matched, some sizes were different"
+        - "No, something else was different"
+        - "It did not run"
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What you got
+      description: Paste the output. For the benchmark, the table that tools/rerun_benchmark.py prints is enough.
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: Your computer and versions
+      description: "The system, Python, and the first line of: ffmpeg -version"
+      placeholder: Ubuntu 24.04, Python 3.12, ffmpeg 6.1.1

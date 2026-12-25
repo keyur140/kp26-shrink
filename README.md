@@ -1,244 +1,245 @@
+<p align="center"><img src="assets/banner.svg" alt="KP26 Shrink: Verifiable Adaptive Storage and Reconstruction Engine. Exact, perceptual, regenerative: sealed, gated, checkable" width="100%"></p>
+
+<p align="center">
+<a href="https://keyur140.github.io/kp26-shrink/"><img src="https://img.shields.io/badge/live%20app-open-6a4ce2" alt="Open the live app"></a>
+<a href="https://doi.org/10.17605/OSF.IO/SBDA3"><img src="https://img.shields.io/badge/OSF-plan%20registered%20SBDA3-00b894" alt="Plan registered on OSF: SBDA3"></a>
+<a href="https://doi.org/10.5281/zenodo.25616748"><img src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25616748-1682d4" alt="DOI of release v1.1.0: 10.5281/zenodo.25616748"></a>
+<a href="https://github.com/keyur140/kp26-shrink/actions/workflows/tests.yml"><img src="https://github.com/keyur140/kp26-shrink/actions/workflows/tests.yml/badge.svg?branch=main" alt="tests"></a>
+<a href="https://scorecard.dev/viewer/?uri=github.com/keyur140/kp26-shrink"><img src="https://api.scorecard.dev/projects/github.com/keyur140/kp26-shrink/badge" alt="OpenSSF Scorecard"></a>
+<a href="https://github.com/keyur140/kp26-shrink/wiki/KP26-checklist"><img src="https://img.shields.io/badge/KP26%20checklist-10%20of%2020-257de0" alt="KP26 Method checklist: 10 of 20"></a>
+<a href="NOTICE.md"><img src="https://img.shields.io/badge/code-AGPL--3.0%20%2B%20commercial-666666" alt="Code: AGPL-3.0 or a commercial licence"></a>
+<a href="LICENSE-DOCS.md"><img src="https://img.shields.io/badge/documents-CC%20BY--NC--ND%204.0-f47230" alt="Documents: CC BY-NC-ND 4.0"></a>
+<a href="https://orcid.org/0009-0008-5261-043X"><img src="https://img.shields.io/badge/ORCID-0009--0008--5261--043X-a6ce39" alt="ORCID 0009-0008-5261-043X"></a>
+</p>
+
 # KP26 Shrink
 
-**Verifiable adaptive storage & reconstruction engine** — KP26 Research Lab.
+**Pack a file into a sealed container that says what it promises to give back, and lets anyone check that promise. A research prototype.**
 
-Author: Keyur Shaileshkumar Patel · ORCID [0009-0008-5261-043X](https://orcid.org/0009-0008-5261-043X) · GitHub [@keyur140](https://github.com/keyur140)
+**KEYUR SHAILESHKUMAR PATEL**, KP26 Research Lab (independent) · ORCID [0009-0008-5261-043X](https://orcid.org/0009-0008-5261-043X)<br>
+**Affiliations:** 1) MSc Artificial Intelligence student, Department of Computer Science, Brunel University London, UK; 2) KP26 Research Lab, London, UK<br>
+*Conducted independently; not an official Brunel University London project.*
 
-Status: research prototype — engine v0.5.1-intelligent + kp26store, **KP26 Shrink OS app v1.1.1** on `main` and on the website (2026-12-25, safety fixes: see [CHANGELOG.md](CHANGELOG.md)). The archived release is still **v1.1.0** (2026-12-24); its APK and its Zenodo copy do not have these fixes yet. **OSF registration approved 2026-12-24:** [https://osf.io/sbda3/overview](https://osf.io/sbda3/overview) — DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3). **Release v1.1.0 published** and archived on Zenodo: [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) (record [https://zenodo.org/records/25616748](https://zenodo.org/records/25616748); concept DOI [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747) for all versions).
+## In plain words
 
-![KP26 Shrink banner](assets/banner.svg)
+It is easy to say that a file was made smaller "without loss", and hard to check it. KP26 Shrink turns this around. **You say first what must survive:**
 
-![Python](https://img.shields.io/badge/python-3.10%20to%203.14-blue) ![Tests](https://img.shields.io/badge/tests-94%20passing-brightgreen) ![Container](https://img.shields.io/badge/container-.kp26%20v2-teal) ![Integrity](https://img.shields.io/badge/integrity-SHA--256%20%2B%20Merkle-gold) ![Status](https://img.shields.io/badge/status-research%20prototype-orange) ![Licence](https://img.shields.io/badge/licence-AGPL--3.0--only-blue) ![App](https://img.shields.io/badge/app-v1.1.1-purple) [![OSF DOI](https://img.shields.io/badge/OSF%20DOI-10.17605%2FOSF.IO%2FSBDA3-teal)](https://doi.org/10.17605/OSF.IO/SBDA3) [![Zenodo DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25616748.svg)](https://doi.org/10.5281/zenodo.25616748)
+- **Exact.** You get the same file back, byte for byte.
+- **Perceptual.** You get a smaller version that stays close to the original. How close is measured and written down.
+- **Regenerative.** The file can be made again from a small recipe, and the result is checked.
 
-## At a glance
+The tool then tries several ways of storing the file. It keeps the smallest one that keeps the promise, and seals it in a `.kp26` container together with the evidence: what was tried, what was measured, and what failed. Change one byte of the stored data, and the seal no longer fits.
 
-| | |
+The shrinking itself is done by well-known tools such as zstd, Brotli, WebP, Opus and HEVC. KP26 Shrink adds the promise, the measurement and the seal. **It is not a new compression method, and it does not claim to beat other tools.**
+
+**[Try the app in your browser.](https://keyur140.github.io/kp26-shrink/)** Nothing is uploaded: your files stay on your device.
+
+## Where it stands
+
+| When | What |
 |---|---|
-| **Modes** | exact · small (30 dB) · tiny (24 dB) · regenerative |
-| **Profiles** | smallest · quality · fast · balanced |
-| **Media** | video (HEVC/AV1/H.264) · image (WebP/PNG/JPEG) · audio (FLAC/Opus/MP3) |
-| **Any file** | zstd · xz · lzma · bz2 · gzip · brotli · stored-raw |
-| **Gates** | average + worst-segment quality, A/V drift, resolution, hash |
-| **Container** | canonical manifest + payloads + integrity.json (Merkle root) |
-| **Guarantee** | payload never grows; failures recorded, never hidden |
-| **Tests** | 94 passing, incl. corruption, hostile archives, hostile names and sizes inside correctly sealed containers, signatures, chunk store, duplicate-chunk parity repair, and the app's own code and service worker run under Node (manifest rules, containers crossing between app and engine, update list) |
-| **Trust** | independent verifier (`kp26verify.py`, no shared code) + Ed25519 signing |
-| **Store** | `kp26store.py`: content-defined chunking, dedup, incremental, parity repair, digital twin |
-| **Results** | [docs/RESULTS_2026-12-24.md](docs/RESULTS_2026-12-24.md) · [Report PDF](docs/KP26_Shrink_Report_2026-12-24.pdf) |
-| **OSF registration** | [https://osf.io/sbda3/overview](https://osf.io/sbda3/overview) — approved 2026-12-24, **DOI [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3)** · pack: [docs/OSF_REGISTRATION_PACK.md](docs/OSF_REGISTRATION_PACK.md) · [PDF](docs/OSF_Registration_KP26_Shrink.pdf) (both PDFs uploaded to OSF Storage) |
-| **Zenodo archive** | v1.1.0 [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) · concept [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747) · [record](https://zenodo.org/records/25616748) |
-| **App** | **KP26 Shrink OS** (`app/`, hosted copy in `docs/` for GitHub Pages): installable PWA library — add photos/videos/files, sealed on-device, browse/search/preview, open single-file .kp26 containers (also ones made by the Python engine) with seal verification; you decide when it updates |
-| **Wiki** | [docs/wiki](docs/wiki/Home.md) — contracts, format, app, benchmarks, security, roadmap |
+| ✅ 24 Dec 2026 | The plan for the real test (benchmark v2) was registered on OSF: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3) |
+| ✅ 24 Dec 2026 | Release [v1.1.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.1.0): the Python tools, the app, and an Android app file. Archived on Zenodo: [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) |
+| ✅ 25 Dec 2026 | A check of the whole repository. Safety fixes and corrections on `main` and on the website: app 1.1.1, engine 0.5.2. Not yet a release ([what changed](CHANGELOG.md)) |
+| ⏳ Next | Build benchmark v2 as it was registered, and run it once |
+| ⏳ Wanted | Someone outside the lab repeats a test ([how](https://github.com/keyur140/kp26-shrink/wiki/Check-it-yourself)) |
 
-![Architecture](assets/architecture.svg)
+**Everything measured so far is exploratory.** The test files are few, and code made them up. The registered test has not been run. Nobody outside the lab has repeated anything yet.
+
+## How it works
 
 ```mermaid
-flowchart LR
-    A[Any file] --> B[Sniff + analyse]
-    B --> C{Candidates}
-    C --> D[Gate: avg + segment + sync]
-    D -->|pass| E[Sealed .kp26 + Merkle]
-    D -->|fail| F[Recorded in manifest]
-    E --> G[Verify / unpack / regenerate]
+%%{init: {"flowchart": {"nodeSpacing": 16, "rankSpacing": 28, "padding": 8}}}%%
+flowchart TB
+    A["Your file"] --> B["See what kind of file it is,<br/>from its content"]
+    B --> C["Try several ways<br/>to store it"]
+    C --> D{"Does this way<br/>keep the promise?"}
+    D -->|yes| E["The smallest one is sealed<br/>in a .kp26 container,<br/>with the evidence"]
+    D -->|no| F["Written down as failed.<br/>Never used"]
+    E --> G["Anyone can check the seal<br/>and get the file back"]
+    classDef a fill:#257de0,color:#fff,stroke:#257de0
+    classDef b fill:#0e5f56,color:#fff,stroke:#0e5f56
+    classDef c fill:#c2410c,color:#fff,stroke:#c2410c
+    class A,B,C a
+    class E,G b
+    class D,F c
 ```
 
-## Benchmark v1
+<p align="center"><img src="assets/architecture.svg" alt="The same steps as a drawing: any file, look at the content, candidates, gate, sealed container" width="760"></p>
 
-![Benchmark chart](assets/benchmark-chart.svg)
+## What a container promises
 
-| Asset class | Example | Ratio | Quality |
-|---|---|---:|---|
-| Regenerative records | 20,000 JSON records from 52-byte recipe | **×15,897** | exact, hash-gated |
-| Structured text | repeated document | **×1,564** | exact |
-| Flat graphic | shapes on flat background | **×18.2** | exact |
-| Clean audio | sine tone | **×12.1** | 43.0 dB, segment ≥41.7 |
-| Code / JSON | source + records | ×8.9 / ×6.5 | exact |
-| Synthetic video | mandelbrot / testsrc | ×2.3 / ×1.4 | 33.5 / 37.9 dB |
-| Noisy photo | JPEG + noise | ×1.73 | 33.2 dB, segment ≥32.5 |
-| Random bytes | incompressible | ×1.0 | stored raw, honest floor |
+| Promise | In the Python tool | In the app | What you get back | How it is checked |
+|---|---|---|---|---|
+| **Exact** | `--mode exact` | Exact | The same file, byte for byte | The SHA-256 of what comes back must equal the original's. If it does not, nothing is written |
+| **Perceptual** | `small` (the default), `tiny` | Smart, Max | A smaller version, close to the original | The quality is measured against the original. In the Python tool: on average at least 30 dB (`small`) or 24 dB (`tiny`), and no part worse than 24 dB or 18 dB. A way of storing that stays below is refused |
+| **Regenerative** | `--mode regenerative` | not in the app | The file, made again from a recipe | The file is made again when you unpack. Its SHA-256 must equal the one that was sealed when it was packed |
 
-## Device test (author's phone, KP26 Shrink OS v1.1.0, 2026-12-24)
+- The file stored as it is always counts as one of the ways. So the stored data never gets bigger than the file.
+- **The app works differently in two points.** It also makes a large photo smaller in pixels, and measures the quality at the new size: at least 30 dB in Smart, 24 dB in Max. And it does **not** measure the quality of a video that it made smaller. The container says so. Sound and all other files are always kept exact in the app.
+- A fourth level, "the same meaning", is named in the specification as research only. It is not offered and not claimed.
 
-6 items: **139.18 MB → 5.93 MB (×23.47 library, 133.25 MB saved)**;
-video 58.51 MB → 1.69 MB (×34.69), video 21.00 MB → 2.39 MB (×8.79),
-image ×25.88. Smart shrink is perceptual (declared, not identical);
-Exact mode is bit-identical. Diagnostics all true, echo-ok, no shrink
-error. Detail: [docs/RESULTS_2026-12-24.md](docs/RESULTS_2026-12-24.md).
+More: [Preservation contracts](https://github.com/keyur140/kp26-shrink/wiki/Preservation-Contracts) · [Container format](https://github.com/keyur140/kp26-shrink/wiki/Container-Format) · [The app](https://github.com/keyur140/kp26-shrink/wiki/Shrink-OS-App) · [Security model](https://github.com/keyur140/kp26-shrink/wiki/Security-Model)
 
-## Real-world test (author's own footage, 2026-12-24)
+## What was measured
 
-| Input | Mode | Result | Quality |
-|---|---|---:|---|
-| Crowd video 22,014,970 B, 2320×1080 | small | **×4.17** HEVC CRF28 | 40.32 dB |
-| Same video | tiny | **×9.29** HEVC CRF34 | 37.37 dB |
-| Video + screenshot + audio bundle | tiny | **×9.13**, seal-verified unpack | gated |
-| Real photo | small | ×2.37 WebP | 41.1 dB |
+All of it is exploratory. The full account, with what each test can and cannot show, is on the wiki page [Benchmarks and evidence](https://github.com/keyur140/kp26-shrink/wiki/Benchmarks-and-Evidence).
 
+### Benchmark v1: 14 files made by code (24 Dec 2026)
 
-Pass it a photo, audio, video, document, dataset or any file — renamed or
-not, content is sniffed, not trusted by extension. It decides how the
-information should be preserved, shrinks it into a sealed `.kp26`
-container, and proves what can and cannot be recovered.
+<p align="center"><img src="assets/benchmark-chart.svg" alt="Bar chart of the shrink ratios of benchmark v1 on a log scale, from recipe records down to random bytes at 1.0" width="760"></p>
 
-**Preservation contract:** tell it what must survive — exactly,
-perceptually, or by regeneration — and it stores the minimum it can
-prove satisfies that contract, with the proof inside the file.
+| File | What it is | Bytes | Stored | Ratio | Stored as | What comes back | Quality: average, worst part |
+|---|---|---:|---:|---:|---|---|---|
+| `aud-chirp.wav` | a 200 Hz tone | 352,878 | 33,628 | ×10.49 | Opus | a lossy copy | 36.89 dB, 36.56 dB |
+| `aud-noise.wav` | noise | 384,078 | 384,078 | ×1.0 | stored as it is | the same file |  |
+| `aud-sine.wav` | a 440 Hz tone | 352,878 | 29,102 | ×12.13 | Opus | a lossy copy | 43.01 dB, 41.72 dB |
+| `bin-random.bin` | random bytes | 200,000 | 200,000 | ×1.0 | stored as it is | the same file |  |
+| `code-sample.py` | a source file | 18,231 | 2,054 | ×8.88 | Brotli | the same file |  |
+| `data-records.json` | 3,000 records | 73,576 | 11,401 | ×6.45 | Brotli | the same file |  |
+| `doc-text.txt` | one line, 2,000 times | 86,000 | 55 | ×1563.64 | Brotli | the same file |  |
+| `img-flat.png` | flat shapes | 1,998 | 110 | ×18.16 | WebP lossless | the same pixels, new file |  |
+| `img-gradient.png` | a colour gradient | 2,043 | 1,542 | ×1.32 | WebP lossless | the same pixels, new file |  |
+| `img-noisy.jpg` | a gradient with noise | 159,846 | 92,354 | ×1.73 | WebP | a lossy copy | 33.19 dB, 32.51 dB |
+| `recipe-gradient.recipe.json` | recipe for a picture | 8,869 | 57 | ×155.6 | recipe | the same file, made again |  |
+| `recipe-records.recipe.json` | recipe for 20,000 records | 826,640 | 52 | ×15896.92 | recipe | the same file, made again |  |
+| `vid-mandel.mp4` | a moving pattern, 4 seconds | 432,328 | 186,353 | ×2.32 | HEVC | a lossy copy | 33.51 dB, 32.76 dB |
+| `vid-testsrc.mp4` | a test pattern, 4 seconds | 226,778 | 157,443 | ×1.44 | HEVC | a lossy copy | 37.87 dB, 37.96 dB |
 
-## Use
+How to read it:
+
+- **The big ratios come from files that are almost pure repetition**: one line written 2,000 times, or a file that a rule can make again. No photo and no recording behaves like that.
+- **Noise and random bytes stay at ×1.0.** Nothing can shrink them. The tool stores them as they are and says so.
+- **"The same pixels, new file" is not the same file.** In `small` mode the tool may pick a lossless picture format. Only Exact gives the file itself back.
+- **The tool's choice is not always the smallest.** In `small` and `tiny` mode it tries no plain compressor on pictures, sound and video. On 3 of the 8 media test files a plain compressor is smaller, and gives the same file back ([numbers](https://github.com/keyur140/kp26-shrink/wiki/Benchmarks-and-Evidence#is-the-tools-choice-the-smallest)).
+
+Saved results: [`benchmark/RESULTS.md`](benchmark/RESULTS.md) and [`benchmark/RESULTS.json`](benchmark/RESULTS.json), with every candidate that failed.
+
+### The same benchmark on a second machine (25 Dec 2026)
+
+14 of 14 rows chose the same way of storing. 8 of 14 rows gave exactly the same size. The others depend on the version of a codec. This run was done inside the lab, so it is not an independent check ([`benchmark/RERUN_2026-12-25.json`](benchmark/RERUN_2026-12-25.json)).
+
+### A claim that did not hold
+
+Until 25 Dec 2026 this page said that choosing per file ("adaptive") beat a fixed zstd baseline on 3 of 3 held-out files. That comparison was not like-for-like: for the sound and the picture, zstd had never been run, and the tool's result there was not the same file. With zstd really run on the same three files:
+
+| Held-out file | The tool's choice | zstd-19 | Smaller |
+|---|---|---|---|
+| `aud-sine.wav` | 29,412 bytes (Opus, a lossy copy) | 5,566 bytes (the same file) | zstd |
+| `data-records.json` | 11,401 bytes (Brotli, the same file) | 12,439 bytes (the same file) | the tool |
+| `img-gradient.png` | 1,536 bytes (WebP lossless, the same pixels in a new file) | 249 bytes (the same file) | zstd |
+| **Total** | 42,349 bytes | 18,254 bytes | zstd |
+
+So this experiment does not show that adaptive selection beats a fixed compressor. Whether it does is what the registered test is for.
+
+### One real video and one phone (written records)
+
+These numbers come from the author's own files, which are private. There is no result file behind them, and nobody else can repeat them.
+
+| Test, 24 Dec 2026 | Result | Measured quality |
+|---|---|---|
+| A real video of a crowd, 22,014,970 bytes, `small` mode | ×4.17 with HEVC | 40.32 dB |
+| The same video, `tiny` mode | ×9.29 with HEVC | 37.37 dB |
+| The author's phone, Android app v1.1.0, Smart mode: 6 items | 139.18 MB became 5.93 MB (×23.47) | not measured in this test |
+
+Records: [`docs/REAL_VIDEO_TEST.md`](docs/REAL_VIDEO_TEST.md) and [`docs/RESULTS_2026-12-24.md`](docs/RESULTS_2026-12-24.md).
+
+### What cannot work
+
+Shrinking a file again and again does not go on for ever: it stops at a floor. And a hash cannot stand in for a file. In a small demonstration with a 2-byte hash, 200,000 files gave 137,450 collisions. A hash is an address, not a container. Run it: `python3 kp26atom.py`.
+
+## Check it yourself
+
+In your browser: open [the app](https://keyur140.github.io/kp26-shrink/), add a file in Exact mode, press **Verify all seals**, then download the file again. The app compares its SHA-256 with the original's before it hands the file over.
+
+On your computer (Python 3.10 or newer, with `ffmpeg`, `zstd` and `xz`; the full list is in [`REPRODUCE.md`](REPRODUCE.md)):
+
 ```bash
-python3 kp26shrink.py try    photo.jpg                 # every strategy, table, keep nothing
-python3 kp26shrink.py pack   photo.jpg                 # small mode, smallest profile
-python3 kp26shrink.py pack   song.wav --mode exact
-python3 kp26shrink.py pack   clip.mp4 --mode tiny --profile balanced
-python3 kp26shrink.py pack   records.recipe.json --mode regenerative
-python3 kp26shrink.py pack   folder/                   # one sealed bundle
-python3 kp26shrink.py verify archive.kp26              # integrity + Merkle + seals
-python3 kp26shrink.py unpack archive.kp26              # drives it back, verifies first
-python3 kp26shrink.py info   archive.kp26              # the sealed manifest
-python3 -m unittest discover -s tests -v                 # 94 tests
-python3 benchmark.py                                   # corpus v1 + RESULTS.md
+git clone https://github.com/keyur140/kp26-shrink && cd kp26-shrink
+python3 tools/sums.py --check                  # every file has the SHA-256 that is listed
+pip install -r requirements.txt
+python3 -m unittest discover -s tests          # 132 tests
+python3 tools/check_numbers.py                 # every number on this page comes from a saved result
+python3 kp26shrink.py pack photo.jpg --mode exact -o photo.kp26
+python3 kp26verify.py photo.kp26               # a second program, which shares no code with the first
+python3 kp26shrink.py unpack photo.kp26 -o back.jpg && sha256sum photo.jpg back.jpg
 ```
 
-## Modes (the preservation contract)
-- `exact` — lossless only; reconstruction must hash-match.
-- `small` — perceptual, 30 dB average floor **and** worst-segment floor
-  (24 dB), A/V drift ≤150 ms, resolution must match.
-- `tiny` — perceptual, 24 dB average / 18 dB segment floors.
-- `regenerative` — store a deterministic recipe (generator + seed +
-  parameters); unpack regenerates and hash-gates the output. Generators:
-  text-repeat, json-records, csv-series, gradient-image, sine-audio.
+What each step shows: [Check it yourself](https://github.com/keyur140/kp26-shrink/wiki/Check-it-yourself). To run the benchmark again: [`REPRODUCE.md`](REPRODUCE.md).
 
-Profiles (Pareto selection): `smallest` (default), `quality`, `fast`
-(least encode time), `balanced` (smallest within 3 dB of best quality).
+## Use it
 
-## How it decides
-Content sniffing (magic bytes → extension → ffprobe) + content analysis
-(entropy/complexity, dimensions, durations) recorded in the manifest.
-Candidates: image WebP-lossless/PNG/WebP-q/JPEG; audio FLAC/Opus/MP3;
-video HEVC+AAC / SVT-AV1+Opus / H.264+AAC with fps normalisation and a
-240 s speed gate; any file zstd/xz/lzma/bz2/gzip/brotli/raw.
-**Never-grow guarantee:** stored-raw is always a candidate, so the
-payload never exceeds the original. Every candidate — failures included —
-is recorded with size, quality, worst-segment quality, encode seconds,
-checks and gate thresholds, plus a plain-language decision explanation.
+```bash
+python3 kp26shrink.py try    photo.jpg                 # every way of storing it, as a table. Nothing is kept
+python3 kp26shrink.py pack   photo.jpg                 # small mode: a smaller version with measured quality
+python3 kp26shrink.py pack   song.wav --mode exact     # the same file back, byte for byte
+python3 kp26shrink.py pack   clip.mp4 --mode tiny      # smaller still, with lower limits
+python3 kp26shrink.py pack   records.recipe.json --mode regenerative
+python3 kp26shrink.py pack   folder/                   # several files in one container
+python3 kp26shrink.py info   archive.kp26              # the promise and all the evidence
+python3 kp26shrink.py verify archive.kp26              # check the seal
+python3 kp26shrink.py unpack archive.kp26              # check the seal, then give the file back
+python3 kp26verify.py archive.kp26 --pubkey key.pem    # the second checker, also for a signature
+```
 
-Segment gates: video = worst 1-second PSNR segment (+ worst frame),
-image = worst 4×4 tile, audio = worst 1-second SNR segment. Averages
-cannot hide local damage.
+| Part | What it is |
+|---|---|
+| [`kp26shrink.py`](kp26shrink.py) | The engine: pack, try, unpack, info, verify, sign |
+| [`kp26verify.py`](kp26verify.py) | A second checker, written from the [specification](docs/CONTAINER_SPEC.md). It shares no code with the engine |
+| [`app/`](app) | KP26 Shrink OS: the app for the browser, plain HTML, CSS and JavaScript with no outside library. [Open it](https://keyur140.github.io/kp26-shrink/) |
+| [`android/`](android) | A thin Android wrapper around the same app. The app file of release v1.1.0 does **not** have the safety fixes of 25 Dec 2026 yet |
+| [`kp26store.py`](kp26store.py) | An experiment: a store that cuts files into chunks, keeps each chunk once, and can rebuild one lost chunk per group |
+| [`benchmark.py`](benchmark.py), [`tools/`](tools) | The benchmark, and the checkers of this repository |
 
-## Container v2
-Canonical JSON manifest (same content → same bytes → same hash) +
-payloads + `integrity.json` (manifest SHA-256, per-entry hashes, Merkle
-root). `verify` and `unpack` refuse corrupted payloads, tampered
-manifests and truncated containers. v1 containers still verify/unpack.
+The Python engine and the app are numbered separately: engine 0.5.2 and app 1.1.1 on `main`. A release carries the number of the app.
 
-## Measured (2026-12-24)
-- Real crowd video 22,014,970 B: small ×4.17 (HEVC CRF28, 40.32 dB),
-  tiny ×9.29 (HEVC CRF34, 37.37 dB); bundle with screenshot+audio ×9.13,
-  unpack seal-verified. See `docs/REAL_VIDEO_TEST.md`.
-- Benchmark corpus v1 (14 deterministic assets, dev/held-out split):
-  recipe-records ×15,897, text ×1,564, flat graphic ×18.2, sine ×12.1,
-  noisy photo ×1.73, random bytes ×1.0 (stored raw — honest floor).
-  See `benchmark/RESULTS.md`.
-- Shrink-26 / atomic test: repeated shrinking converges to a floor
-  (~66 KB image by gen ~14; bundle bottomed at pass 1), it does not
-  reach 1 KB/1 bit for real content. A hash is an address, not a
-  container (2-byte hash demo: 137,450 collisions in 200,000 files).
+## Find your way
+
+| You want | Go to |
+|---|---|
+| The project explained step by step | [Wiki](https://github.com/keyur140/kp26-shrink/wiki) · [FAQ](https://github.com/keyur140/kp26-shrink/wiki/FAQ) · [Glossary](https://github.com/keyur140/kp26-shrink/wiki/Glossary) |
+| The evidence, with its limits | [Benchmarks and evidence](https://github.com/keyur140/kp26-shrink/wiki/Benchmarks-and-Evidence) |
+| The registered plan | [OSF SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3) · [the record](OSF_REGISTRATION.md) · [the text](docs/OSF_REGISTRATION_PACK.md) |
+| What is known to be wrong or missing | [Known issues](ISSUES.md) |
+| Who decided what, and what changed | [Decisions](DECISIONS.md) · [Deviations](DEVIATIONS.md) · [Changelog](CHANGELOG.md) |
+| To repeat it | [Check it yourself](https://github.com/keyur140/kp26-shrink/wiki/Check-it-yourself) · [`REPRODUCE.md`](REPRODUCE.md) |
+| How far the project follows the KP26 Method | [Checklist: 10 of 20](https://github.com/keyur140/kp26-shrink/wiki/KP26-checklist) |
+| The format in full detail | [`docs/CONTAINER_SPEC.md`](docs/CONTAINER_SPEC.md) · [`docs/PRESERVATION_CONTRACTS.md`](docs/PRESERVATION_CONTRACTS.md) |
+| To ask, correct or help | [Open an issue](https://github.com/keyur140/kp26-shrink/issues/new/choose) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) |
 
 ## Honest limits
-- Shrink comes from codecs/recipes; KP26 is the seal/gate/verify wrapper.
-  Dedup, chunking, verified archives and reproducible generation have
-  prior art (restic/borg, IPFS, BagIt/OCFL, Nix); the contribution is
-  the combination under one preservation contract with measured gates.
-- Real camera media shrinks modestly; generated/structured content
-  enormously. Exact shrink of arbitrary real footage is not on offer.
-- Packing real video is slow (minutes at full resolution); candidate
-  pruning is the next speed work.
-- App image shrink is PSNR-gated (Smart ≥30 dB, Max ≥24 dB measured
-  vs original at output dimensions; failing candidates rejected, held
-  exact declared). App video shrink is perceptual and declared, but
-  video PSNR is **not measured in-app** (`quality_db: null`, never
-  claimed). Full codec candidate search stays in the Python engine.
-- App open/verify-all recomputes every entry hash and the Merkle root
-  against `integrity.json` (full verification, structured failures).
-  Exact (gzip) downloads restore the original bytes and name,
-  SHA-256 checked before download.
-- Signing is Ed25519 via OpenSSL; key rotation/revocation and trusted
-  timestamps are not implemented yet.
 
+- **No confirmatory result exists.** The registered test is not built. Every number here is exploratory.
+- **Nobody outside the lab has repeated a test or reviewed the security.**
+- **Real photos and videos shrink far less than the made-up files.** In the tests so far they only got smaller with loss.
+- **In `small` and `tiny` mode the Python tool mixes sound down to one channel and drops transparency**, and does not say so in the container yet. Use `exact` when that matters.
+- **The Android app file of v1.1.0 is behind.** Until there is a new release, open only `.kp26` files you made yourself in it, or use the app in the browser.
+- **The app's update list is not signed.** It catches a damaged upload, not someone who controls the website.
 
-## Downloads
+All known issues, open and fixed, are in [`ISSUES.md`](ISSUES.md).
 
-**Release v1.1.0 is published** (APK versionCode 13 + report and OSF
-PDFs): https://github.com/keyur140/kp26-shrink/releases/tag/v1.1.0 —
-archived on Zenodo as [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) (concept DOI
-[10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747)). OSF registration is approved
-(DOI [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3), above).
+## Earlier work this builds on
 
-**Since v1.1.0, on `main` and not yet a release:** app 1.1.1 and engine
-0.5.1 close two faults found on 2026-12-25. In the app, text inside a
-`.kp26` file could become part of the page; in the Python tool, a name
-inside a `.kp26` file could choose where the unpacked file was written.
-Both needed a `.kp26` file made by someone hostile. The hosted app
-already has the fix. The v1.1.0 APK and the v1.1.0 Python files do not:
-until a new release is made, use them only with `.kp26` files you made
-yourself, or take the Python files from `main`. Details: [CHANGELOG.md](CHANGELOG.md).
+Every part existed before: stores that keep each chunk once (restic, Borg), addressing by content (IPFS), checked archives (BagIt, OCFL), and builds that can be made again (Nix). What KP26 Shrink does is put them together around one promise for each file, with measured limits and the evidence sealed inside. It is integration, not invention. The way of working comes from the author's [KP26 Method](https://github.com/keyur140/kp26-method). References: [`docs/REFERENCES.md`](docs/REFERENCES.md).
 
-| Platform | Get it |
-|---|---|
-| **Android phone** | Release APK: https://github.com/keyur140/kp26-shrink/releases/tag/v1.1.0 — or build `KP26-Shrink-OS.apk` from source with `android/build-apk.sh`; signing password is supplied via the `KP26_KEYSTORE_PASSWORD` environment variable, never committed |
-| **Any browser / iPhone / desktop** | KP26 Shrink OS PWA in `app/` (hosted copy in `docs/` for GitHub Pages) — installable, offline |
-| **Python (Windows/macOS/Linux)** | clone this repo: `kp26shrink.py`, `kp26verify.py`, `kp26store.py` |
-| **Rebuild the APK** | `KP26_KEYSTORE_PASSWORD=... android/build-apk.sh` (aapt2 + javac + d8, no Gradle) |
+## How to cite
 
-## Storage engine (`kp26store.py`)
+The code (release v1.1.0):
 
-Content-defined chunking, content-addressed dedup store, incremental
-snapshots, partial reconstruction, XOR parity repair, health checks
-and a preservation digital twin:
+> PATEL, KEYUR SHAILESHKUMAR (2026). *KP26 Shrink: Verifiable Adaptive Storage and Reconstruction Engine* (Version 1.1.0) [Computer software]. KP26 Research Lab. Zenodo. https://doi.org/10.5281/zenodo.25616748
 
-```bash
-python3 kp26store.py --store my-store snapshot snap1 photo.jpg video.mp4
-python3 kp26store.py --store my-store health snap1
-python3 kp26store.py --store my-store repair snap1
-python3 kp26store.py --store my-store twin snap1
-python3 kp26store.py --store my-store extract snap1 photo.jpg -o photo.jpg
-```
+The registered plan:
 
-Accounting is physical: `physical_bytes_on_disk` counts actual
-compressed chunk bytes including parity; `logical_dedup_ratio` is the
-logical deduplication measure. Snapshot manifests are hash-validated
-on every load.
+> PATEL, K. S. (2026). *KP26 Shrink* [Preregistration, registered 24 December 2026]. OSF. https://doi.org/10.17605/OSF.IO/SBDA3
 
-## References
+Or use "Cite this repository" on this page ([`CITATION.cff`](CITATION.cff)). The DOI [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747) always points to the newest archived version.
 
-Full list with verified links: [docs/REFERENCES.md](docs/REFERENCES.md).
-Foundation reference: **KP26 Method / kp26kit**
-(https://github.com/keyur140/kp26-method) — preregistration, SHA-256
-sealing, known-answer gates and honest null reporting, by Keyur
-Shaileshkumar Patel ([ORCID 0009-0008-5261-043X](https://orcid.org/0009-0008-5261-043X)).
-Also cited there: OSF and Zenodo (registration/archiving), FIPS 180-4
-(SHA-256), RFC 6962 (Merkle), RFC 8032 (Ed25519), zstd/xz/brotli/gzip,
-WebP, Android MediaCodec, PSNR/SSIM, acknowledged prior art
-(restic/Borg/IPFS/BagIt/OCFL/Nix) and the AGPL-3.0 / CC BY-NC-ND 4.0
-licences. OSF registration: https://osf.io/sbda3/overview (approved 2026-12-24; DOI
-[10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3)).
-Zenodo software archive v1.1.0: [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748)
-(concept DOI [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747)).
+## Use of AI assistance
 
-## Author
+Code and documents were developed with AI assistance (Claude / Muse) under the author's direction. Research ideas, design decisions and responsibility are the author's. AI tools are not authors. The decisions on record are in [`DECISIONS.md`](DECISIONS.md).
 
-| | |
-|---|---|
-| **Author** | **Keyur Shaileshkumar Patel** |
-| **Lab** | KP26 Research Lab (independent) |
-| **ORCID** | [0009-0008-5261-043X](https://orcid.org/0009-0008-5261-043X) |
-| **GitHub** | [@keyur140](https://github.com/keyur140) |
-| **Affiliation** | MSc Artificial Intelligence, Brunel University London |
-| **Contact** | kp26.research.lab@gmail.com |
+## Licence
 
-AI assistance disclosure: developed with AI assistance (Claude / Muse)
-under the author's direction. Research ideas, design decisions and
-responsibility are the author's; AI tools are not authors. See
-`NOTICE.md`. Code: AGPL-3.0-only (`LICENSE`) or commercial licence
-(`COMMERCIAL.md`). Documents: CC BY-NC-ND 4.0 (`LICENSE-DOCS.md`).
+Code: AGPL-3.0-only ([`LICENSE`](LICENSE)), or a paid commercial licence ([`COMMERCIAL.md`](COMMERCIAL.md)). Documents: CC BY-NC-ND 4.0 ([`LICENSE-DOCS.md`](LICENSE-DOCS.md)), or a commercial licence. Which part has which licence: [`NOTICE.md`](NOTICE.md).
+
+*KP26 Research Lab is the author's personal research name. It is not a registered company.* Contact: kp26.research.lab@gmail.com · GitHub [@keyur140](https://github.com/keyur140)

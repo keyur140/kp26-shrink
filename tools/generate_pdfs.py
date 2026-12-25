@@ -9,7 +9,25 @@
 Output is deliberately plain ASCII (uncompressed content streams, built-in
 Helvetica) so the PDFs are text-extractable and can travel through UTF-8
 only file-push tooling. Run: python3 tools/generate_pdfs.py
+
+It writes the two corrected PDFs of 25 December 2026 into docs/:
+
+    KP26_Shrink_Report_2026-12-25.pdf
+    OSF_Registration_KP26_Shrink_2026-12-25.pdf
+
+The two PDFs of 24 December 2026 (KP26_Shrink_Report_2026-12-24.pdf and
+OSF_Registration_KP26_Shrink.pdf) were uploaded to OSF and attached to
+release v1.1.0. This script never writes them: they stay byte for byte as
+they were. They were made by this script as it was at that release, and it
+still makes exactly those two files:
+
+    git show v1.1.0:tools/generate_pdfs.py
+
+The same text gives the same bytes: nothing in a PDF depends on the day or
+the machine. tests/test_tools.py checks that the files in docs/ are what this
+script makes, and that the two first PDFs still have their SHA-256.
 """
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -198,68 +216,133 @@ AUTHOR = ("Author: Keyur Shaileshkumar Patel, KP26 Research Lab (independent). "
           "(Claude / Muse) under the author's direction; AI tools are not authors.")
 
 
-def report():
-    d = Doc("KP26 Shrink - Report", "Verifiable adaptive storage and reconstruction engine | 24 December 2026")
+REPORT_NAME = "KP26_Shrink_Report_2026-12-25.pdf"
+OSF_NAME = "OSF_Registration_KP26_Shrink_2026-12-25.pdf"
+# The PDFs of 24 December 2026. Uploaded to OSF and attached to release v1.1.0.
+# Never written by this script.
+FIRST_PDFS = {
+    "KP26_Shrink_Report_2026-12-24.pdf":
+        "49e7c5e35c428a3c8d3578455eea5ef4c11f81bc3697dee3eb9ab7aa96981802",
+    "OSF_Registration_KP26_Shrink.pdf":
+        "eb384efcd6980deeb134631ffdf02eeb39bf9d4c72cf35971fad27615003f9e7",
+}
+
+
+def _target(out_dir, name):
+    if name in FIRST_PDFS:
+        raise SystemExit(name + " is a PDF of 24 December 2026 and is never written again")
+    return Path(out_dir) / name if out_dir else ROOT / "docs" / name
+
+
+def report(out_dir=None):
+    d = Doc("KP26 Shrink - Report",
+            "Verifiable adaptive storage and reconstruction engine | corrected copy, 25 December 2026")
     d.para(AUTHOR)
-    d.callout("Status: research prototype. Engine v0.5.0-intelligent + "
-              "kp26store 0.6.0-store; KP26 Shrink OS app v1.1.0. Everything measured "
-              "so far is exploratory / development evidence, not confirmatory. "
-              "No Release exists yet (release follows OSF registration).")
-    d.kpis([("44/44", "tests passing (engine + app)"), ("x23.47", "device library test, exploratory"),
-            ("x15,897", "recipe records, exact"), ("x1.0", "random data honest floor")])
+    d.callout("Status on 25 December 2026: research prototype. Release v1.1.0 (24 December "
+              "2026) holds engine 0.5.0-intelligent, kp26store 0.6.0-store and KP26 Shrink OS "
+              "app v1.1.0. It is archived on Zenodo, DOI 10.5281/zenodo.25616748. The main "
+              "branch and the website hold engine 0.5.2-intelligent and app 1.1.1: safety "
+              "fixes and corrections, not yet a release. The plan for the confirmatory "
+              "benchmark is registered on OSF, DOI 10.17605/OSF.IO/SBDA3. It has not been run. "
+              "Everything measured so far is exploratory.")
+    d.callout("This copy corrects the report of 24 December 2026. That report is kept "
+              "unchanged as docs/KP26_Shrink_Report_2026-12-24.pdf (SHA-256 "
+              "49e7c5e35c428a3c8d3578455eea5ef4c11f81bc3697dee3eb9ab7aa96981802). Corrected here: the adaptive-versus-fixed "
+              "claim (section 4), what exact mode does (section 3), a row without a record "
+              "(section 5), the status of the registration and the release, and the "
+              "versions (section 8).", PINK, LIGHT)
+    d.kpis([("132", "tests, on five versions of Python"),
+            ("x23.47", "one phone, one library: a written record"),
+            ("x15,897", "recipe records, made again exactly"),
+            ("x1.0", "random data: stored as it is")])
     d.h("1. What KP26 Shrink is")
     d.para("Pass it a photo, audio, video, document, dataset or any file - renamed "
            "or not, content is sniffed, not trusted by extension. It decides how the "
            "information should be preserved, shrinks it into a sealed .kp26 container, "
-           "and proves what can and cannot be recovered.")
+           "and records what can and cannot be recovered.")
     d.para("Preservation contract: tell it what must survive - exactly, perceptually, "
-           "or by regeneration - and it stores the minimum it can prove satisfies that "
-           "contract, with the proof inside the file.")
+           "or by regeneration - and it stores the smallest candidate it tried that "
+           "passes that contract, with the evidence inside the file. The shrinking itself "
+           "is done by existing codecs and compressors. KP26 Shrink is not a new "
+           "compression method and does not claim to beat other tools.")
     d.h("2. Architecture", PURPLE)
     d.table(["Layer", "What it does"], [
         ["Sniff + analyse", "Magic bytes, extension, ffprobe; entropy/complexity, dimensions, durations recorded"],
-        ["Candidates", "Image WebP/PNG/JPEG; audio FLAC/Opus/MP3; video HEVC/AV1/H.264; any file zstd/xz/lzma/bz2/gzip/brotli/raw"],
+        ["Candidates", "Image WebP/PNG/JPEG; audio FLAC/Opus/MP3; video HEVC/AV1/H.264; any file zstd/xz/lzma/bz2/gzip/brotli/raw. In exact mode only the byte compressors and raw, for every kind of file"],
         ["Gates", "Average + worst-segment quality, A/V drift <=150 ms, resolution, hash; failures recorded, never hidden"],
         ["Selection", "Profiles smallest / quality / fast / balanced; Pareto frontier in manifest; hard constraints refuse, never relax"],
         ["Container v2", "Canonical JSON manifest + payloads + integrity.json (manifest SHA-256, per-entry hashes, Merkle root)"],
         ["Trust", "Independent verifier kp26verify.py (no shared code) + Ed25519 signing; hostile-archive defence"],
         ["Store", "kp26store.py: content-defined chunking, dedup, incremental snapshots, XOR parity repair, digital twin"],
-        ["App", "KP26 Shrink OS v1.1.0: installable PWA + Android APK, on-device sealed library, seal-verified open"],
+        ["App", "KP26 Shrink OS: installable PWA (1.1.1 on the website) + Android APK (v1.1.0), on-device sealed library, seal-verified open"],
     ], [130, 381])
     d.h("3. Preservation modes", PINK)
-    d.bullet("exact - lossless only; reconstruction must hash-match (bit-identical).")
+    d.bullet("exact - the file's own bytes, stored as they are or compressed without loss. The SHA-256 of what comes back must equal the original's. This is tested while packing.")
     d.bullet("small - perceptual, 30 dB average floor and worst-segment floor 24 dB.")
     d.bullet("tiny - perceptual, 24 dB average / 18 dB segment floors.")
     d.bullet("regenerative - store a deterministic recipe (generator + seed + parameters); unpack regenerates and hash-gates.")
-    d.para("Never-grow guarantee: stored-raw is always a candidate, so the payload "
+    d.para("Correction: up to engine 0.5.1, exact mode wrote pictures, sound and video "
+           "again with a lossless codec and called the result exact. The pixels or samples "
+           "were the same, but not always the file: a stereo sound came back with one "
+           "channel, and a picture lost its transparency. This is fixed in engine 0.5.2 "
+           "(ISSUES.md, E1). In small and tiny mode the same reduction still happens, and "
+           "the container does not declare it yet (ISSUES.md, E2).")
+    d.para("Never-grow rule: stored-raw is always a candidate, so the payload "
            "never exceeds the original. Segment gates (worst 1-second video/audio "
            "segment, worst 4x4 image tile) mean averages cannot hide local damage.")
     d.h("4. Benchmark v1 (synthetic corpus, exploratory)", GOLD)
     d.table(["Asset class", "Example", "Ratio", "Quality"], [
         ["Regenerative records", "20,000 JSON records from 52-byte recipe", "x15,897", "exact, hash-gated"],
         ["Structured text", "repeated document", "x1,564", "exact"],
-        ["Flat graphic", "shapes on flat background", "x18.2", "exact"],
+        ["Flat graphic", "shapes on flat background", "x18.2", "same pixels in a new file"],
         ["Clean audio", "sine tone", "x12.1", "43.0 dB, segment >=41.7"],
         ["Code / JSON", "source + records", "x8.9 / x6.5", "exact"],
         ["Synthetic video", "mandelbrot / testsrc", "x2.3 / x1.4", "33.5 / 37.9 dB"],
         ["Noisy photo", "JPEG + noise", "x1.73", "33.2 dB, segment >=32.5"],
         ["Random bytes", "incompressible", "x1.0", "stored raw, honest floor"],
     ], [140, 190, 80, 101])
-    d.para("Adaptive-vs-fixed experiment on held-out synthetic assets: adaptive won "
-           "3/3 (42,045 B vs 368,572 B vs zstd+raw baseline) - encouraging, far too "
-           "small for a general claim. Corpus v1: 14 deterministic assets, dev/held-out split.")
+    d.para("Saved run: 24 December 2026, engine 0.4.0-trust, 14 files made by code "
+           "(benchmark/RESULTS.json). Run again on a second machine on 25 December 2026: "
+           "14 of 14 rows chose the same strategy and 8 of 14 gave the same size. The "
+           "others depend on the versions of the codecs (benchmark/RERUN_2026-12-25.json). "
+           "That run was done inside the lab. It is not an independent check.")
+    d.callout("Correction: the report of 24 December 2026 said that adaptive selection won "
+              "3 of 3 held-out assets against a fixed zstd baseline (42,045 B against "
+              "368,572 B). This does not hold. For the sound and the picture the baseline "
+              "was the unchanged file: zstd was never run on them, and the tool's result "
+              "there was not the same file. Below: the same three files with zstd-19 "
+              "really run (second machine, 25 December 2026).", PINK, LIGHT)
+    d.table(["Held-out file", "The tool's choice", "zstd-19", "Smaller"], [
+        ["aud-sine.wav", "29,412 B (Opus, a lossy copy)", "5,566 B (the same file)", "zstd"],
+        ["data-records.json", "11,401 B (Brotli, the same file)", "12,439 B (the same file)", "the tool"],
+        ["img-gradient.png", "1,536 B (WebP lossless, the same pixels in a new file)", "249 B (the same file)", "zstd"],
+        ["Total", "42,349 B", "18,254 B", "zstd"],
+    ], [110, 200, 140, 61])
+    d.para("The tool's choice is smaller on 1 of 3 files. Only data-records.json is a "
+           "like-for-like comparison, because there both sides give back the same file. "
+           "So this experiment does not show that adaptive selection beats a fixed "
+           "compressor. Whether it does is what the registered benchmark v2 is for.")
+    d.para("One more gap, found on 25 December 2026: in small and tiny mode the tool tries "
+           "no plain compressor on pictures, sound and video. On 3 of the 8 media test "
+           "files a plain compressor gives a smaller result, and the same file back "
+           "(ISSUES.md, E4).")
     d.h("5. Real-world test (author's own footage, 2026-12-24)", TEAL)
     d.table(["Input", "Mode", "Result", "Quality"], [
         ["Crowd video 22,014,970 B, 2320x1080", "small", "x4.17 HEVC CRF28", "40.32 dB"],
         ["Same video", "tiny", "x9.29 HEVC CRF34", "37.37 dB"],
         ["Video + screenshot + audio bundle", "tiny", "x9.13, seal-verified unpack", "gated"],
-        ["Real photo", "small", "x2.37 WebP", "41.1 dB"],
     ], [210, 70, 140, 91])
+    d.para("These are written records (docs/REAL_VIDEO_TEST.md and "
+           "docs/RESULTS_2026-12-24.md). The files are private and no result file is in "
+           "the repository, so nobody else can repeat them. The row 'Real photo, small, "
+           "x2.37 WebP, 41.1 dB' of the first report is left out here: no record of it is "
+           "in the repository.")
     d.h("6. Device test - KP26 Shrink OS v1.1.0 (exploratory)", PURPLE)
     d.callout("Author's phone, Smart shrink, 2026-12-24: 6 items, 139.18 MB -> "
               "5.93 MB (x23.47 library, 133.25 MB saved). Perceptual and declared, "
               "NOT bit-identical; Exact mode is the identical-bytes promise. "
-              "Single device, single user, no quality gate measured in-app.")
+              "Single device, single user, no quality gate measured in-app at the time "
+              "of this test. A written record: the files are private.")
     d.table(["Measure", "Result"], [
         ["Items sealed", "6"],
         ["Original -> stored", "139.18 MB -> 5.93 MB (x23.47)"],
@@ -271,28 +354,31 @@ def report():
     ], [180, 331])
     d.h("7. Honest limits", PINK)
     for s in [
-        "Shrink comes from codecs/recipes; KP26 is the contract, gate, seal and evidence wrapper. Dedup, chunking, verified archives and reproducible generation have prior art (restic/borg, IPFS, BagIt/OCFL, Nix); the contribution is the combination under one preservation contract with measured gates.",
+        "Shrink comes from codecs/recipes; KP26 is the contract, gate, seal and evidence wrapper. Dedup, chunking, verified archives and reproducible generation have prior art (restic/borg, IPFS, BagIt/OCFL, Nix); the contribution is the combination under one preservation contract with measured gates. It is integration, not invention.",
         "Real camera media shrinks modestly; generated/structured content enormously. Exact shrink of arbitrary real footage is not on offer.",
-        "Repeated shrinking converges to a floor (~66 KB image by generation ~14; bundle bottomed at pass 1); it does not reach 1 KB / 1 bit. A hash is an address, not a container (2-byte hash demo: 137,450 collisions in 200,000 files).",
+        "Repeated shrinking converges to a floor; it does not reach 1 KB / 1 bit. In the first experiments of 24 December 2026 an image stopped near 66 KB by generation 14 (a written record, no result file in the repository). A hash is an address, not a container (2-byte hash demo: 137,450 collisions in 200,000 files).",
         "Packing real video is slow (minutes at full resolution); candidate pruning is the next speed work. Large-file handling is not yet streaming.",
-        "App image shrink is PSNR-gated (Smart >=30 dB, Max >=24 dB measured vs original at output dimensions; failing candidates rejected, held exact declared). App video shrink is perceptual/declared but video PSNR is not measured in-app (quality_db null, never claimed). App open/verify-all recomputes every entry hash and the Merkle root; exact gzip downloads restore original bytes + name, SHA-256 checked. Full codec candidate search stays in the Python engine.",
-        "Signing is Ed25519 via OpenSSL; key rotation/revocation and trusted timestamps are not implemented yet. Parity recovers one chunk loss per group, not arbitrary damage.",
-        "Benchmark corpus is synthetic and small; no universal-superiority claim. Independent reproduction by another person is still owed. Confirmatory benchmark v2 is planned under OSF preregistration (draft pack in docs/, not registered yet).",
+        "App image shrink is PSNR-gated (Smart >=30 dB, Max >=24 dB measured vs original at output dimensions; failing candidates rejected, held exact declared). App video shrink is perceptual/declared but video PSNR is not measured in-app (quality_db null, never claimed). App open/verify-all recomputes every entry hash and the Merkle root; exact gzip downloads restore original bytes + name, SHA-256 checked. Full codec candidate search stays in the Python engine. The app restores stored and gzip payloads only, opens no bundles and checks no signature.",
+        "Signing is Ed25519 via OpenSSL; key rotation/revocation and trusted timestamps are not implemented yet. Only kp26verify.py --pubkey checks a signature. Parity recovers one chunk loss per group, not arbitrary damage.",
+        "Found on 25 December 2026 and still open: small and tiny mode mix sound down to one channel and drop transparency without a note in the container (E2); these modes also write 'exact_reconstruction: true' for a rewritten file (E3); the profile 'balanced' picks the same as 'quality' (E13); the app and the Python tools read a container in two ways, so one file can show them two different sealed contents (S3); the app's update list is not signed (S1); the Android app file of release v1.1.0 does not have the safety fixes of 25 December 2026 (A4).",
+        "Benchmark corpus is synthetic and small; no universal-superiority claim. Nobody outside the lab has repeated a test or reviewed the security yet. The confirmatory benchmark v2 is registered on OSF (24 December 2026, DOI 10.17605/OSF.IO/SBDA3) and has not been run. All known issues, open and fixed: ISSUES.md in the repository.",
     ]:
         d.bullet(s, PINK)
     d.h("8. Versions and licence", GOLD)
     d.table(["Component", "Version"], [
-        ["Engine kp26shrink.py", "0.5.0-intelligent"],
+        ["Engine kp26shrink.py", "0.5.2-intelligent on main (release v1.1.0: 0.5.0-intelligent)"],
         ["Store kp26store.py", "0.6.0-store"],
-        ["KP26 Shrink OS app", "v1.1.0 (Android versionCode 12)"],
+        ["KP26 Shrink OS app", "1.1.1 on main and on the website (release v1.1.0: app 1.1.0)"],
         ["Container", ".kp26 v2 (v1 still verifies/unpacks)"],
-        ["Tests", "44/44 passing, incl. corruption, hostile archives, signatures, duplicate-chunk parity repair, app full-Merkle verify + gzip restore"],
+        ["Tests", "132 on 25 December 2026, run on Python 3.10 to 3.14: corruption, hostile archives, signatures, duplicate-chunk parity repair, app full-Merkle verify + gzip restore, exact means the same file, the checkers of the repository"],
+        ["KP26 Method checklist", "10 of 20 points met (wiki page KP26 checklist)"],
         ["Code licence", "AGPL-3.0-only, or commercial licence (COMMERCIAL.md)"],
         ["Documents licence", "CC BY-NC-ND 4.0 (LICENSE-DOCS.md)"],
     ], [200, 311])
     d.h("9. References", TEAL)
-    d.para("Full verified list: docs/REFERENCES.md in the repository. No DOI is "
-           "claimed for KP26 Shrink until an OSF/Zenodo record is issued.")
+    d.para("Full verified list: docs/REFERENCES.md in the repository. DOIs of KP26 Shrink: "
+           "OSF registration 10.17605/OSF.IO/SBDA3; Zenodo archive of release v1.1.0 "
+           "10.5281/zenodo.25616748 (all versions: 10.5281/zenodo.25616747).")
     for s_ in [
         "Foundation: KP26 Method / kp26kit - github.com/keyur140/kp26-method; author ORCID 0009-0008-5261-043X (orcid.org).",
         "OSF (osf.io) preregistration; Zenodo (zenodo.org) software archiving/DOIs; GitHub github.com/keyur140/kp26-shrink.",
@@ -305,16 +391,25 @@ def report():
     ]:
         d.bullet(s_, TEAL)
     d.para(AUTHOR)
-    return d.save(ROOT / "docs" / "KP26_Shrink_Report_2026-12-24.pdf")
+    return d.save(_target(out_dir, REPORT_NAME))
 
 
-def osf():
+def osf(out_dir=None):
     d = Doc("KP26 Shrink - OSF Registration Pack",
-            "DRAFT, NOT REGISTERED | preparation only | 24 December 2026")
+            "Registered 24 December 2026 | DOI 10.17605/OSF.IO/SBDA3 | copy with notes of 25 December 2026")
     d.para(AUTHOR + " Licence for this pack: CC BY-NC-ND 4.0.")
-    d.callout("Status: DRAFT, NOT REGISTERED. Nothing has been submitted to OSF. "
-              "Registration happens only after the author approves every checklist "
-              "item at the end, and only BEFORE the confirmatory benchmark v2 is run.")
+    d.callout("Status: REGISTERED. Submitted to OSF on 24 December 2026 as an OSF "
+              "Preregistration (Study Plan), public at once, and approved the same day: "
+              "osf.io/sbda3 - DOI 10.17605/OSF.IO/SBDA3. The confirmatory benchmark v2 has "
+              "NOT been run. Everything measured so far is exploratory.")
+    d.callout("About this copy: the PDF of 24 December 2026 was made before the "
+              "registration and says 'DRAFT, NOT REGISTERED'. It was uploaded to OSF and is "
+              "kept unchanged as docs/OSF_Registration_KP26_Shrink.pdf (SHA-256 "
+              "eb384efcd6980deeb134631ffdf02eeb39bf9d4c72cf35971fad27615003f9e7). In this copy the plan itself - title, "
+              "hypotheses, design, baselines, floors, analysis, stopping rules - is word for "
+              "word the same. Only the status is brought up to date, and notes of 25 "
+              "December 2026 are added and marked as such. The registration on OSF is the "
+              "authority.", PINK, LIGHT)
     d.h("Why register, and why now")
     d.para("OSF preregistration freezes the plan before confirmatory data are touched, "
            "so results - including null and failed ones - cannot be cherry-picked "
@@ -333,6 +428,14 @@ def osf():
            "unique physical chunks; gzip exact restore with SHA-256 check; "
            "shrink-again provenance. Remaining declared gaps: video PSNR not measured "
            "in-app (quality_db null); large-file handling is not streaming.")
+    d.callout("Note of 25 December 2026: the adaptive-versus-fixed line above does not hold "
+              "as a comparison. For the sound and the picture the baseline was the unchanged "
+              "file: zstd was never run on them, and the tool's result there was not the "
+              "same file. With zstd-19 really run on the same three files, the tool's choice "
+              "is smaller on 1 of 3, and zstd is smaller in total (18,254 B against "
+              "42,349 B). The hypotheses H1 to H5 do not rest on this line. It is recorded "
+              "as note N3 in DEVIATIONS.md. The number of tests is that of the day.",
+              PINK, LIGHT)
     d.h("Proposed registration title", PURPLE)
     d.callout("KP26 Shrink: Verifiable Adaptive Preservation - Does Multi-Strategy "
               "Selection Under Explicit Preservation Contracts Beat Fixed Baselines?")
@@ -396,30 +499,37 @@ def osf():
            "with results. Non-redistributable corpus assets are represented by hashes + "
            "generation recipes + source pointers. Results deposit includes RESULTS.md, "
            "raw JSON, candidate logs and failures.")
+    d.callout("Note of 25 December 2026: the registration is public, and the repository "
+              "has been public since 24 December 2026.", PINK, LIGHT)
     d.h("Timeline options (author's pace, no pressure)", GOLD)
     d.bullet("Option A: fix P0 app verification + parity + restore, then register, then benchmark v2. Recommended for strongest claim.", GOLD)
     d.bullet("Option B: register now with gaps declared; confirmatory scope limited to Python engine only; app arm later. Acceptable if scope is honest.", GOLD)
     d.bullet("Option C: embargoed registration now, public later.", GOLD)
-    d.h("Checklist - author must approve before registering", TEAL)
+    d.h("Checklist - as it stands in docs/OSF_REGISTRATION_PACK.md", TEAL)
     for s in [
         "[ ] Title and hypotheses wording approved",
         "[ ] Public vs embargoed registration chosen",
         "[ ] Confirmatory scope: engine only, or engine + app",
-        "[x] P0 fixes done (2026-12-24); remaining gaps declared (video PSNR unmeasured, non-streaming)",
+        "[x] P0 fixes done (2026-12-24) or declared as limitations (video PSNR unmeasured; non-streaming large files)",
         "[ ] Corpus v2 assembled; dev/held-out split; corpus SHA-256 manifest frozen",
         "[ ] Code freeze commit hash + SHA256SUMS recorded",
         "[ ] Quality floors and time budgets frozen",
         "[ ] Baselines and versions frozen",
         "[ ] Analysis plan approved as written",
         "[ ] Author name/affiliation/ORCID checked: Keyur Shaileshkumar Patel, ORCID 0009-0008-5261-043X, independent lab",
-        "[ ] Explicit go-ahead to submit on OSF (separate step; this pack submits nothing)",
+        "[x] Explicit go-ahead given; submitted and approved on OSF 2026-12-24 (osf.io/sbda3; DOI 10.17605/OSF.IO/SBDA3)",
     ]:
         d.bullet(s, TEAL)
+    d.callout("Note of 25 December 2026: the open boxes for the corpus, the code freeze, "
+              "the floors and the baselines are what the plan still asks before the "
+              "confirmatory run. OSF_REGISTRATION.md in the repository lists them.",
+              PINK, LIGHT)
     d.para(AUTHOR)
-    return d.save(ROOT / "docs" / "OSF_Registration_KP26_Shrink.pdf")
+    return d.save(_target(out_dir, OSF_NAME))
 
 
 if __name__ == "__main__":
+    out = sys.argv[1] if len(sys.argv) > 1 else None
     for name, fn in [("report", report), ("osf", osf)]:
-        pages, size = fn()
+        pages, size = fn(out)
         print(name, pages, "pages", size, "bytes")

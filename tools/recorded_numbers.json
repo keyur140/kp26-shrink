@@ -1,0 +1,20 @@
+{
+  "what": "Numbers that exist only as a written record. There is no result file behind them: the files they were measured on are private. tools/check_numbers.py lets a page show one of these numbers only because it is listed here, and it checks that the record page really holds it.",
+  "records": [
+    {
+      "what": "the author's phone, Android app v1.1.0, Smart mode, 24 Dec 2026",
+      "record": "docs/RESULTS_2026-12-24.md",
+      "numbers": ["139.18 MB", "5.93 MB", "x23.47", "133.25 MB", "58.51 MB", "1.69 MB", "x34.69", "21.00 MB", "2.39 MB", "x8.79", "x25.88"]
+    },
+    {
+      "what": "one real video of the author, small mode, 24 Dec 2026",
+      "record": "docs/REAL_VIDEO_TEST.md",
+      "numbers": ["22,014,970 bytes", "5,277,962 bytes", "x4.17", "40.32 dB"]
+    },
+    {
+      "what": "the same real video in tiny mode, and a bundle with it, 24 Dec 2026",
+      "record": "docs/RESULTS_2026-12-24.md",
+      "numbers": ["x9.29", "37.37 dB", "x9.13"]
+    }
+  ]
+}

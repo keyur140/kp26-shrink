@@ -9,9 +9,9 @@
 <circle cx="90" cy="280" r="120" fill="#f6c453" opacity=".12"/>
 <text x="60" y="105" font-family="Segoe UI,Arial" font-size="72" font-weight="800" fill="#ffffff">KP26 <tspan fill="url(#gold)">Shrink</tspan></text>
 <text x="62" y="152" font-family="Segoe UI,Arial" font-size="27" fill="#cfe8ff">Verifiable Adaptive Storage &amp; Reconstruction Engine</text>
-<text x="62" y="198" font-family="Segoe UI,Arial" font-size="21" fill="#9fb8d8">Exact · Perceptual · Regenerative — sealed, gated, proven.</text>
+<text x="62" y="198" font-family="Segoe UI,Arial" font-size="21" fill="#9fb8d8">Exact · Perceptual · Regenerative: sealed, gated, checkable.</text>
 <g font-family="Segoe UI,Arial" font-size="18" font-weight="700">
-<rect x="62" y="228" width="210" height="38" rx="19" fill="#f6c453"/><text x="84" y="253" fill="#14213d">23 tests passing</text>
-<rect x="292" y="228" width="240" height="38" rx="19" fill="#2dd4bf"/><text x="314" y="253" fill="#07332e">Merkle-sealed .kp26</text>
-<rect x="552" y="228" width="250" height="38" rx="19" fill="#ffffff" opacity=".92"/><text x="574" y="253" fill="#123a5c">Real video ×4.17 gated</text>
+<rect x="62" y="228" width="320" height="38" rx="19" fill="#f6c453"/><text x="84" y="253" fill="#14213d">Two independent checkers</text>
+<rect x="402" y="228" width="250" height="38" rx="19" fill="#2dd4bf"/><text x="424" y="253" fill="#07332e">Merkle-sealed .kp26</text>
+<rect x="672" y="228" width="290" height="38" rx="19" fill="#ffffff" opacity=".92"/><text x="694" y="253" fill="#123a5c">Plan registered on OSF</text>
 </g></svg>

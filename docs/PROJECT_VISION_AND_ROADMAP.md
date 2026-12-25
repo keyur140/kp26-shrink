@@ -2,6 +2,8 @@
 
 Author: KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab · ORCID 0009-0008-5261-043X · CC BY-NC-ND 4.0 (see ../LICENSE-DOCS.md)
 
+> **Note added 2026-12-25.** This page is a record of 24 December 2026. It is left as it was written. Since then the repository became public (24 December 2026), the plan was registered on OSF ([10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3)) and release v1.1.0 was archived on Zenodo ([10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748)). The numbers ×66,818, ×1,583 and ×1,749 come from first experiments in a private work folder. No result file for them is in this repository, so they cannot be checked here ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), B6). Where the project stands now: the [README](https://github.com/keyur140/kp26-shrink#where-it-stands) and the wiki page [Roadmap](https://github.com/keyur140/kp26-shrink/wiki/Roadmap).
+
 *Written 2026-12-24. Now in the private kp26-shrink repository;
 not published publicly or submitted anywhere. Keyur framed this work hypothetically
 as potentially his second-biggest research project so far, after the KP26
