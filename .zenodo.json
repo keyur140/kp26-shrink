@@ -1,7 +1,7 @@
 {
   "title": "KP26 Shrink: Verifiable Adaptive Storage and Reconstruction Engine",
   "upload_type": "software",
-  "description": "Preservation-contract storage: exact, perceptual and regenerative modes, measured quality gates, SHA-256/Merkle-sealed .kp26 containers, independent verifier, chunk store with parity repair, KP26 Shrink OS app v1.1.0. OSF preregistration DOI 10.17605/OSF.IO/SBDA3. v1.1.0 archived as 10.5281/zenodo.25616748 (concept 10.5281/zenodo.25616747).",
+  "description": "Preservation-contract storage: exact, perceptual and regenerative modes, measured quality gates, SHA-256/Merkle-sealed .kp26 containers, an independent verifier, a chunk store with parity repair, and the KP26 Shrink OS app. A research prototype: every result measured so far is exploratory. The plan for the confirmatory benchmark is registered on OSF: DOI 10.17605/OSF.IO/SBDA3. All archived versions: DOI 10.5281/zenodo.25616747.",
   "creators": [
     {
       "name": "Patel, Keyur Shaileshkumar",
@@ -29,11 +29,6 @@
       "identifier": "https://github.com/keyur140/kp26-method",
       "relation": "references",
       "scheme": "url"
-    },
-    {
-      "identifier": "10.5281/zenodo.25616748",
-      "relation": "isIdenticalTo",
-      "scheme": "doi"
     },
     {
       "identifier": "10.5281/zenodo.25616747",

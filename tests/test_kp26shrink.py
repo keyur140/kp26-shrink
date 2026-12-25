@@ -7,7 +7,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Phase 1 test suite: measurement gates, container integrity, corruption.
 Run: python3 -m unittest test_kp26shrink -v   (from this folder)"""
-import io, json, subprocess, sys, tempfile, unittest, zipfile
+import io, json, os, subprocess, sys, tempfile, unittest, zipfile
+from unittest import mock
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import kp26shrink as ks
@@ -216,6 +217,214 @@ class TestRoundTripsAndCorruption(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class TestExactMeansTheSameFile(unittest.TestCase):
+    """Exact mode promises the file itself, with the SHA-256 of the
+    original. Until engine 0.5.2 a picture, a sound or a video was
+    re-encoded with a lossless codec instead and still called exact: a
+    stereo sound came back with one channel, a picture lost its
+    transparency. These tests fail on that code."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.dir = Path(self.td.name)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def same_file_back(self, src):
+        out = self.dir / (src.name + ".kp26")
+        m = ks.pack(src, "exact", out)
+        self.assertTrue(m["exact_reconstruction"])
+        self.assertTrue(ks.is_byte_strategy(m["strategy"]), m["strategy"])
+        self.assertTrue(all(ks.is_byte_strategy(c["strategy"])
+                            for c in m["all_candidates"]), m["all_candidates"])
+        self.assertEqual(m["original_sha256"], ks.sha_file(src))
+        back = self.dir / ("back_" + src.name)
+        _, back, exact = ks.unpack(out, back)
+        self.assertTrue(exact)
+        self.assertEqual(back.read_bytes(), src.read_bytes())
+        return m
+
+    def test_stereo_sound_keeps_both_channels(self):
+        src = self.dir / "stereo.wav"
+        subprocess.run(
+            ["ffmpeg", "-y", "-v", "error",
+             "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+             "-f", "lavfi", "-i", "sine=frequency=880:duration=1",
+             "-filter_complex", "[0:a][1:a]join=inputs=2:channel_layout=stereo[a]",
+             "-map", "[a]", "-c:a", "pcm_s16le", str(src)], check=True)
+        m = self.same_file_back(src)
+        self.assertEqual(m["kind"], "audio")
+
+    def test_picture_keeps_its_transparency(self):
+        from PIL import Image
+        import numpy as np
+        a = np.zeros((48, 48, 4), dtype=np.uint8)
+        a[..., 0] = 200
+        a[..., 1] = np.arange(48)[None, :] * 5
+        a[..., 3] = np.arange(48)[:, None] * 5          # see-through at the top
+        src = self.dir / "alpha.png"
+        Image.fromarray(a).save(src)                    # four channels: RGBA
+        m = self.same_file_back(src)
+        self.assertEqual(m["kind"], "image")
+        with Image.open(self.dir / "back_alpha.png") as back:
+            self.assertEqual(back.mode, "RGBA")
+
+    def test_video_comes_back_as_the_same_file(self):
+        src = self.dir / "clip.mp4"; make_video(src, seconds=1)
+        m = self.same_file_back(src)
+        self.assertEqual(m["kind"], "video")
+
+    def test_empty_file(self):
+        src = self.dir / "empty.txt"; src.write_bytes(b"")
+        for mode in ("exact", "small"):
+            out = self.dir / f"empty-{mode}.kp26"
+            m = ks.pack(src, mode, out)
+            self.assertEqual((m["payload_bytes"], m["shrink_ratio"]), (0, 1.0))
+            _, back, exact = ks.unpack(out, self.dir / f"empty-{mode}.txt")
+            self.assertTrue(exact)
+            self.assertEqual(back.read_bytes(), b"")
+
+    def test_exact_is_measured_when_packing(self):
+        # A compressor that does not give the bytes back must fail its gate.
+        src = self.dir / "note.txt"; src.write_bytes(b"measure me " * 400)
+        real = ks.decompress_file
+        def broken(strategy, payload, limit=ks.MAX_UNPACKED_BYTES):
+            data = real(strategy, payload, limit)
+            return data[:-1] + b"?" if strategy in ("brotli-11", "xz-9") else data
+        ks.decompress_file = broken
+        try:
+            _, cands = ks.evaluate(src, "exact")
+        finally:
+            ks.decompress_file = real
+        by_name = {c["strategy"]: c for c in cands}
+        for name in ("brotli-11", "xz-9"):
+            self.assertFalse(by_name[name]["exact"])
+            self.assertFalse(by_name[name]["passes_gate"])
+        for name in ("zstd-19", "gzip-9", "stored-raw"):
+            self.assertTrue(by_name[name]["exact"] and by_name[name]["passes_gate"])
+
+    def test_folder_in_exact_mode(self):
+        folder = self.dir / "in"; folder.mkdir()
+        make_image(folder / "a.png", size=(64, 48)); make_audio(folder / "b.wav", seconds=1)
+        (folder / "c.txt").write_bytes(b"c" * 5000)
+        out = self.dir / "bundle.kp26"
+        m = ks.pack_bundle([folder], "exact", out)
+        self.assertTrue(all(ks.is_byte_strategy(i["strategy"]) and
+                            i["exact_reconstruction"] for i in m["items"]))
+        _, out_dir, results = ks.unpack(out, self.dir / "out")
+        self.assertEqual(len(results), 3)
+        for item, back, exact in results:
+            self.assertTrue(exact)
+            self.assertEqual(Path(back).read_bytes(),
+                             (folder / item["original_name"]).read_bytes())
+
+class TestNothingToShrink(unittest.TestCase):
+    """The test without an effect (KP26 Method checklist, point 17): where
+    there is nothing to find, nothing may be found. Random bytes cannot be
+    shrunk. So in every mode the tool has to store them as they are, report
+    a ratio of 1.0 and give the same bytes back. A tool that "shrinks"
+    random bytes measures something else."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.dir = Path(self.td.name)
+        import random
+        self.data = random.Random(26).randbytes(50_000)
+        self.src = self.dir / "random.bin"
+        self.src.write_bytes(self.data)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def test_random_bytes_are_stored_as_they_are_in_every_mode(self):
+        for mode in ("exact", "small", "tiny"):
+            with self.subTest(mode=mode):
+                out = self.dir / f"random-{mode}.kp26"
+                m = ks.pack(self.src, mode, out)
+                self.assertEqual(m["strategy"], "stored-raw")
+                self.assertEqual(m["payload_bytes"], len(self.data))
+                self.assertEqual(m["shrink_ratio"], 1.0)
+                self.assertTrue(m["exact_reconstruction"])
+                _, back, exact = ks.unpack(out, self.dir / f"random-{mode}.bin")
+                self.assertTrue(exact)
+                self.assertEqual(back.read_bytes(), self.data)
+
+    def test_no_compressor_gets_random_bytes_smaller(self):
+        _, cands = ks.evaluate(self.src, "exact")
+        self.assertGreater(len(cands), 1)
+        for c in cands:
+            if c["strategy"] != "stored-raw":
+                with self.subTest(strategy=c["strategy"]):
+                    self.assertGreater(len(c["data"]), len(self.data))
+
+class TestWhenSomethingIsMissing(unittest.TestCase):
+    """The command line has to say in one line what is missing. These cases
+    stopped with a traceback when the commands of the README were run on a
+    machine without zstd (25 December 2026)."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.dir = Path(self.td.name)
+        self.root = Path(ks.__file__).resolve().parent
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def cli(self, *args, env=None):
+        return subprocess.run([sys.executable, str(self.root / "kp26shrink.py"), *args],
+                              capture_output=True, text=True, cwd=self.dir, env=env)
+
+    def test_a_program_that_is_not_installed_is_named(self):
+        # zstd, xz, ffmpeg and ffprobe are outside programs. The set of
+        # candidates is fixed, so a missing one is an error. It is never
+        # skipped quietly, and nothing is written.
+        (self.dir / "notes.txt").write_bytes(b"the same line again\n" * 500)
+        nothing = self.dir / "no-programs-here"; nothing.mkdir()
+        r = self.cli("pack", "notes.txt", "--mode", "exact", "-o", "notes.kp26",
+                     env={**os.environ, "PATH": str(nothing)})
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertRegex(r.stderr, r"the program (ffprobe|zstd|xz) is needed for this "
+                                   r"and is not installed")
+        self.assertFalse((self.dir / "notes.kp26").exists())
+        with mock.patch.dict(os.environ, {"PATH": str(nothing)}):
+            with self.assertRaises(FileNotFoundError) as caught:
+                ks.file_candidates(self.dir / "notes.txt", "exact", self.dir)
+        self.assertIn(caught.exception.filename, ks.PROGRAMS)
+
+    def test_a_file_that_is_not_there_is_named(self):
+        for cmd in ("pack", "try", "unpack", "info", "verify", "inspect"):
+            with self.subTest(cmd=cmd):
+                r = self.cli(cmd, "nothing.kp26")
+                self.assertEqual(r.returncode, 1)
+                self.assertNotIn("Traceback", r.stderr)
+                self.assertIn("no such file: nothing.kp26", r.stderr)
+        (self.dir / "plain.txt").write_bytes(b"this is no container\n")
+        for cmd in ("info", "inspect"):
+            with self.subTest(cmd=cmd, what="not a container"):
+                r = self.cli(cmd, "plain.txt")
+                self.assertEqual(r.returncode, 1)
+                self.assertNotIn("Traceback", r.stderr)
+                self.assertIn("not a .kp26 container", r.stderr)
+        self.assertEqual(sorted(x.name for x in self.dir.iterdir()), ["plain.txt"])
+
+    def test_the_collision_demo_runs_without_a_file(self):
+        # `python3 kp26atom.py` used to look for a file from the author's
+        # own test folder and stop with a traceback.
+        atom = [sys.executable, str(self.root / "kp26atom.py")]
+        r = subprocess.run(atom, capture_output=True, text=True, cwd=self.dir)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertIn('"collisions": 137450', r.stdout)
+        self.assertIn("no file given", r.stdout)
+        r = subprocess.run(atom + ["nothing.kp26"], capture_output=True, text=True,
+                           cwd=self.dir)
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertIn("no such file", r.stderr)
+        self.assertEqual(list(self.dir.iterdir()), [])
 
 class TestUniversal(unittest.TestCase):
     def setUp(self):

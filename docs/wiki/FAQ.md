@@ -1,0 +1,105 @@
+# FAQ: common questions
+
+*Short answers in easy language. New words are explained in the [Glossary](Glossary).*
+
+## The basics
+
+**What is KP26 Shrink?**
+A tool that makes a file smaller, seals it in a `.kp26` container, and writes into the container what it promises to give back. There is a [Python tool](https://github.com/keyur140/kp26-shrink) for the command line and an [app](https://keyur140.github.io/kp26-shrink/) for the browser.
+
+**Is it a new way to compress?**
+No. The shrinking is done by well-known tools such as zstd, Brotli, WebP, Opus and HEVC. KP26 Shrink chooses among them, measures the result, and seals the evidence with the file.
+
+**Then what is it for?**
+For knowing what you kept. A normal shrunken photo does not tell you how much was lost. A `.kp26` container says it: the same file, or a smaller version with its measured quality, or a recipe. And anyone can check that the container was not changed afterwards.
+
+**What is a `.kp26` file?**
+An ordinary ZIP archive with a few entries: the contract (`manifest.json`), the stored data, and a seal. [More](Container-Format).
+
+**Can I look inside without this tool?**
+Yes. Any ZIP tool lists and extracts the entries. Getting your original file back is easy when it was stored as it is, or with gzip. For other strategies you need the matching tool, for example zstd.
+
+**Does it cost anything?**
+No. The code is free under the AGPL-3.0 licence. Another licence can be bought for uses that the AGPL does not allow ([notice](https://github.com/keyur140/kp26-shrink/blob/main/NOTICE.md)).
+
+## The promises
+
+**Do I get exactly my file back?**
+Only in **Exact** mode. Then the returned file has the same SHA-256 as the original, and if it does not, nothing is written.
+
+**What do Smart and Max do?**
+They make a smaller version that looks or sounds close to the original. It is **not** the same file, and the container says so. In the Python tool these modes are called `small` and `tiny`. [The limits](Preservation-Contracts#level-2-perceptual).
+
+**What does "30 dB" mean?**
+It is a measure of how close the smaller version is to the original. More is better. The tool accepts a result in `small` mode only at 30 dB or more on average, and 24 dB or more in the worst part. A number is not the same as "looks good to you": look at the result before you delete an original.
+
+**Why did my file not get smaller?**
+Some data cannot be shrunk: random bytes, noise, and in Exact mode files that are already compressed, such as JPEG photos, most videos and ZIP files. Then the file is stored as it is, so the stored data is never bigger than the file. The container adds its manifest and seal on top, a few kilobytes. For a very small file the container is therefore bigger than the file.
+
+**Can I shrink a file again and again until it is tiny?**
+No. This was tried. Repeated shrinking stops at a floor: after that, another pass only adds wrapping. And a hash cannot stand in for the file: in a test with a 2-byte hash, 200,000 small files gave 137,450 collisions. A hash is an address, not a container.
+
+**Does Smart mode keep stereo sound and transparent pictures?**
+The app keeps sound as the same file in every mode. The Python tool in `small` and `tiny` mode mixes sound down to one channel and drops transparency, and the container does not say so yet. This is a known open issue. Use Exact mode when these matter.
+
+## The app
+
+**Where do my files go?**
+Nowhere. The app works on your device and uploads nothing.
+
+**Can I lose my library?**
+Yes. It is kept in the browser's storage, and a browser may clear that when space is short, or when you clear the site's data. Download the containers you care about.
+
+**Does the app update by itself?**
+No. It tells you when there is a newer version and what is new. You press Update. Every new file is checked against a list of SHA-256 values before the app switches. [More](Shrink-OS-App#updates-you-decide).
+
+**Is the Android app up to date?**
+Not yet. The Android app of release v1.1.0 does not have the safety fixes of 25 Dec 2026. Until there is a new release, open only your own `.kp26` files in it, or use the app in the browser.
+
+**Why is there no quality number for video in the app?**
+Because the app does not measure it, and it does not pretend to. The container says `quality_measured: false`. The Python tool does measure video quality.
+
+## Trust
+
+**How do I know a container was not changed?**
+Check its seal: "Verify all seals" in the app, or `python3 kp26verify.py file.kp26`. One changed byte is enough for a refusal. [Try it](Check-it-yourself).
+
+**Does the seal prove who made it?**
+No. Anyone can seal anything. Only a signature, checked with the maker's public key, says who made it. [More](Security-Model).
+
+**Is it safe to open a `.kp26` file from a stranger?**
+In the live app and with the Python files from `main`: the tools treat everything inside as untrusted, and two faults of this kind were fixed on 25 Dec 2026. With the Android app and the Python files of release v1.1.0: no, those do not have the fixes.
+
+**Has anyone outside the lab checked this?**
+No. Not the results, and not the security. That is the most important open point.
+
+## Results
+
+**Are there results?**
+Only exploratory ones, from small tests. The registered test has not been run. [Evidence](Benchmarks-and-Evidence).
+
+**Is it better than zstd or a ZIP tool?**
+That has not been shown. On three made-up test files with zstd really run, zstd was smaller on two of them.
+
+**What happened to "adaptive wins 3 of 3"?**
+It did not hold up. For two of the three files the baseline had never been compressed at all. [The full story](Benchmarks-and-Evidence#adaptive-beats-fixed-a-claim-that-did-not-hold).
+
+**What is the registered plan?**
+A public, dated plan for the next test, written before that test is run, so that nobody can adjust the questions afterwards. It is on OSF, DOI [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3).
+
+## The project
+
+**Who made it?**
+KEYUR SHAILESHKUMAR PATEL, as an independent project under the name KP26 Research Lab. Code and pages were developed with AI assistance under the author's direction. The AI tools are not authors.
+
+**What is the KP26 Method?**
+The author's own way of working, so that research can be checked and not only trusted. [The method](https://github.com/keyur140/kp26-method). [How this project scores](KP26-checklist).
+
+**Why are there two version numbers?**
+The Python engine counts 0.5.x. The app and the releases count 1.1.x. Release v1.1.0 holds engine 0.5.0. On `main` today the app is 1.1.1 and the engine 0.5.2.
+
+**How do I cite it?**
+Use the "Cite this repository" button on GitHub, or [CITATION.cff](https://github.com/keyur140/kp26-shrink/blob/main/CITATION.cff). The archived release has the DOI [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748).
+
+**I found a mistake. Where do I report it?**
+With the [issue forms](https://github.com/keyur140/kp26-shrink/issues/new/choose). For a security problem, please follow [SECURITY.md](https://github.com/keyur140/kp26-shrink/blob/main/SECURITY.md) and do not open a public issue.

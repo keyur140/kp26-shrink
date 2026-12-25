@@ -1,3 +1,13 @@
+# KP26 Shrink — KP26 Research Lab
+# Author: KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab (independent)
+# ORCID: https://orcid.org/0009-0008-5261-043X
+# License: AGPL-3.0-only, or commercial licence (see COMMERCIAL.md).
+#
+# Two jobs on every change:
+#   test                      the tests, on every Python the project supports
+#   fingerprints and numbers  every file has the SHA-256 that SHA256SUMS.txt lists, every number on the
+#                             front page, the wiki and the diagrams comes from a saved result, and the
+#                             copies of the app are the app in app/
 name: tests
 on: [push, pull_request]
 permissions:
@@ -5,6 +15,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -14,8 +25,10 @@ jobs:
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     name: test (Python ${{ matrix.python-version }})
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install system tools
@@ -24,3 +37,22 @@ jobs:
         run: pip install numpy Pillow brotli
       - name: Run tests
         run: python3 -m unittest discover -s tests -v
+
+  checks:
+    name: fingerprints and numbers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      # These three need nothing but Python itself.
+      - name: Every file has the SHA-256 that SHA256SUMS.txt lists
+        run: python3 tools/sums.py --check
+      - name: Every number on the pages comes from a saved result
+        run: python3 tools/check_numbers.py
+      - name: The copies of the app are the app in app/
+        run: python3 tools/build_app.py --check

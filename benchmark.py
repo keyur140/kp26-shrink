@@ -112,7 +112,8 @@ def main():
                          f"x{r['shrink_ratio']} | {r['strategy']} | "
                          f"{r['quality_db']} | {r['segment_min_db']} | {r['verify_ok']} |")
     lines += ["", "Hashes, candidates, failures and decisions: RESULTS.json. "
-              "Synthetic corpus — real-media numbers live in real-video-test/."]
+              "Synthetic corpus. Numbers for real media: docs/REAL_VIDEO_TEST.md "
+              "and docs/RESULTS_2026-12-24.md."]
     (ROOT / "RESULTS.md").write_text("\n".join(lines) + "\n")
     print(f"\nwrote {ROOT/'RESULTS.md'} and RESULTS.json")
 

@@ -15,8 +15,10 @@ London, UK.
 
 | Part | Licence |
 |---|---|
-| Code: `kp26shrink.py`, `kp26verify.py`, `kp26store.py`, `kp26atom.py`, `benchmark.py`, `experiment_adaptive.py`, `app/`, `tests/` | GNU Affero General Public License v3.0 only (`AGPL-3.0-only`, full text in [`LICENSE`](LICENSE)), or a paid commercial licence ([`COMMERCIAL.md`](COMMERCIAL.md)) |
-| Documents: `README.md`, `docs/`, benchmark reports, diagrams in `assets/` | CC BY-NC-ND 4.0 ([`LICENSE-DOCS.md`](LICENSE-DOCS.md)), or a paid commercial licence ([`COMMERCIAL.md`](COMMERCIAL.md)) |
+| Code: `kp26shrink.py`, `kp26verify.py`, `kp26store.py`, `kp26atom.py`, `benchmark.py`, `experiment_adaptive.py`, `app/`, `tests/`, `tools/`, `android/`, the workflows in `.github/workflows/`, and the two built copies of the app (the app's own files in `docs/` and in `android/app/src/main/assets/`) | GNU Affero General Public License v3.0 only (`AGPL-3.0-only`, full text in [`LICENSE`](LICENSE)), or a paid commercial licence ([`COMMERCIAL.md`](COMMERCIAL.md)) |
+| Documents: `README.md` and the other documents at the top level (such as `CHANGELOG.md`, `ISSUES.md`, `DECISIONS.md`, `REPRODUCE.md`), the pages and PDFs in `docs/` with the wiki pages in `docs/wiki/`, benchmark reports, diagrams in `assets/` | CC BY-NC-ND 4.0 ([`LICENSE-DOCS.md`](LICENSE-DOCS.md)), or a paid commercial licence ([`COMMERCIAL.md`](COMMERCIAL.md)) |
+
+Each code file names its licence in its own header (`SPDX-License-Identifier`). On 25 December 2026 this table was made more exact, to say what those headers already said: `tools/`, `android/`, the workflows and the built copies of the app are code.
 
 ## In easy words
 One person made KP26 Shrink and owns it. The code is free under AGPL-3.0:

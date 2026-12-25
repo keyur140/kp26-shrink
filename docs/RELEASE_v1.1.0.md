@@ -4,6 +4,12 @@ Author: Keyur Shaileshkumar Patel · KP26 Research Lab (independent) ·
 ORCID https://orcid.org/0009-0008-5261-043X
 Conducted independently; not an official Brunel University London project.
 
+> **Note added 2026-12-25.** These are the notes of release v1.1.0. They are left as they were written. Three remarks:
+>
+> - **"Exact mode is bit-identical" holds for the app.** In the Python tool of this release (engine 0.5.0), `--mode exact` wrote pictures, sound and video again with a lossless codec. The pixels or samples came back, but not always the same file: a stereo sound came back with one channel, and a picture lost its transparency ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), E1). This is fixed on `main` (engine 0.5.2), not in this release.
+> - **The Android app file of this release does not have the safety fixes of 25 December 2026** ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A4). Until there is a new release, open only `.kp26` files you made yourself in it, or use [the app in the browser](https://keyur140.github.io/kp26-shrink/).
+> - **The report PDF attached to this release says "adaptive wins 3/3". That does not hold** ([Benchmarks and evidence](https://github.com/keyur140/kp26-shrink/wiki/Benchmarks-and-Evidence)). Corrected PDFs of 25 December 2026 are in [`docs/`](https://github.com/keyur140/kp26-shrink/tree/main/docs), with the date in the file name. The files attached to the release are unchanged.
+
 **OSF registration:** https://osf.io/sbda3/overview (approved 2026-12-24,
 public; DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3)).
 Repository public; this GitHub Release is archived on Zenodo:

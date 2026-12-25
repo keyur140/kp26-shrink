@@ -2,6 +2,8 @@
 
 Author: KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab · ORCID 0009-0008-5261-043X · CC BY-NC-ND 4.0 (see ../LICENSE-DOCS.md)
 
+> **Note added 2026-12-25.** This page is a record of 24 December 2026. It is left as it was written. The video is private and no result file is in the repository, so nobody else can repeat this test ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), B5 and B6). "FLAC in exact mode" is no longer so: since engine 0.5.2, exact mode keeps the file's own bytes and encodes nothing again ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), E1).
+
 Original: 22,014,970 bytes, 10.16 s, 2320x1080 HEVC, 299 frames
 (avg ~29.4 fps; container r_frame_rate field says 120), AAC 256 kbps.
 SHA-256: f46a0f0f019abfe8940035c9a839ef6462e9bacc60dda729aba4afa1501856d5
