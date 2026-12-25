@@ -82,12 +82,13 @@ These are the AI assistant's choices for the wish in row 19. The author can chan
 | 37 | The same file twice in the library | One original, and one smaller copy for each mode, may stand side by side. Before, a file whose shrunk copy was there could not be added in Exact mode |
 | 38 | Opening by double click on a computer | Not built, because it could not be proved in a real browser (A16) |
 
-### Release v1.2.0
+### Release v1.2.1
 
 | # | Question | Decision |
 |---|---|---|
 | 39 | Merge the app that opens every container (pull request 4: app 1.2.0)? | Yes. Merged on the author's word on 25 Dec 2026 |
-| 40 | A second release? | The author's word: "let me know if all perfect we do release". Number v1.2.0, the number of the app. The author publishes it. The AI assistant's choice, which the author can change: a release of the code without an Android app file, because none was built or tried on a phone |
+| 40 | A second release? | The author's word: "let me know if all perfect we do release". Number v1.2.1, the number of the app. |
+| 41 | With an Android app file? | Yes. The author's word: "All to the max even Android .apk". It is built on GitHub and signed there with the author's key, which is kept as a secret of the repository and which the AI assistant cannot read. The number became 1.2.1, because the app changed for it (A5, A17) |
 
 ## Open: waiting for the author
 
@@ -96,7 +97,6 @@ Each of these changes what the tools do or what the published numbers are. So no
 | # | Question | Options | Recommended |
 |---|---|---|---|
 | O5 | The app's update list is not signed (S1) | a) Sign it with a key that only the author holds. b) Leave it, and compare with the repository by hand | a) later. It needs a key and a safe place for it |
-| O6 | A new Android app file (A4). Release v1.2.0 has none | The author builds and signs it with their key, after a new password for the key. Open with it: whether the app should need Android 10 (A5) | Soon, because the file of v1.1.0 is the only one and does not have the safety fixes |
 | O7 | "Worst part" has three definitions (B8) | Fix one before benchmark v2 | One rule: the worst second, worked out from the error of that second. For sound it should also say what counts as a second at the end of a file, and what happens to a silent one |
 | O8 | The logo says "K26" (P4) | "K26" or "KP26" | The author's taste |
 | O10 | The sound of a video is encoded again and its quality is not measured (E21) | a) Measure it like a sound file, and let it count in the check. b) Leave it, declared in the container as it is now | a), before the code freeze, because it changes which candidates pass |

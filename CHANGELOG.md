@@ -1,10 +1,32 @@
-## Release v1.2.0 (2026-12-25: app v1.2.0, engine v0.5.3-intelligent)
+## Release v1.2.1 (2026-12-25: app v1.2.1, engine v0.5.3-intelligent)
 
 The first release since v1.1.0. It holds everything in the sections of
-2026-12-25 below. The notes are in `docs/RELEASE_v1.2.0.md`. It has no
-Android app file (`ISSUES.md`, A4). With it the version, the date and the
-way to cite were brought up to date, and the wiki copy was repaired: it
-had skipped pages whose size did not change.
+2026-12-25 below. The notes are in `docs/RELEASE_v1.2.1.md`.
+
+**The Android app (new in app 1.2.1)**
+- A new app file with everything the website app has, and with the safety
+  fixes that the file of v1.1.0 does not have (A4).
+- Saving and sharing work on Android 8 and 9 too: there the app asks where
+  the file goes (A5). From Android 10 a file is saved to Downloads/KP26,
+  and it is not visible there before it is complete.
+- Files go to the phone and come from other apps in pieces: up to 512 MB
+  from another app (before: 64 MB), and several can be shared at once (A17).
+- Any file can be picked. A phone without an app to pick files with gets a
+  message; before, the app could stop.
+- An address that points into the app's own storage is refused, and
+  temporary files of an earlier run are removed at the start.
+- On the website, app 1.2.1 does the same as 1.2.0.
+
+**How it is built and tried**
+- The workflow `android` builds the app and tries it on virtual phones
+  (`android/test_on_phone.mjs`), signed with a key for that run only.
+- The workflow `release` signs the app with the author's key and stops when
+  the certificate is not the one in `android/SIGNER.txt`.
+
+**Also**
+- The version, the date and the way to cite were brought up to date.
+- The wiki copy is repaired: it had skipped pages whose size did not
+  change (P7).
 
 ## Open any .kp26 in the app (2026-12-25, app v1.2.0; engine stays v0.5.3-intelligent)
 

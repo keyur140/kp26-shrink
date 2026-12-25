@@ -1,9 +1,9 @@
-# KP26 Shrink v1.2.0
+# KP26 Shrink v1.2.1
 
 Author: KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab (independent) · ORCID https://orcid.org/0009-0008-5261-043X
 Conducted independently; not an official Brunel University London project.
 
-Engine 0.5.3 · app 1.2.0 · 207 automatic tests, on five versions of Python
+Engine 0.5.3 · app 1.2.1 · 207 automatic tests, on five versions of Python
 
 **[Open the app](https://keyur140.github.io/kp26-shrink/)** · [Wiki](https://github.com/keyur140/kp26-shrink/wiki) · [Changelog](https://github.com/keyur140/kp26-shrink/blob/main/CHANGELOG.md) · [Known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md)
 
@@ -15,15 +15,16 @@ Engine 0.5.3 · app 1.2.0 · 207 automatic tests, on five versions of Python
 - **Exact means exact for every kind of file.** In v1.1.0 the Python tool wrote pictures, sound and video again.
 - **Smaller versions keep more.** The Python tool keeps every sound channel, transparency, the turn of a photo and its colour profile. What a copy does not carry is listed in its container.
 - **Safety fixes.** In v1.1.0 a hostile container could run script in the app, and one file could show two different contents. Both are closed.
-- **The app updates only when you say so**, and checks every new file first.
+- **A new Android app** with all of this. Saving works on Android 8 and 9 too, large files go in pieces, and several files can be shared to it at once.
+- **The app in the browser updates only when you say so**, and checks every new file first.
 
 ## Good to know
 
-- **There is no Android app file in this release.** The one in v1.1.0 does not have the safety fixes. Use the app in the browser. It can be installed from there, and it works offline.
+- **The Android app** (`KP26-Shrink-OS-v1.2.1.apk`, Android 8 and newer) can be installed over the one of v1.1.0, and the library stays. That older app does not have the safety fixes. The app does not update by itself.
 - Smart and Max keep a smaller copy, not the original. Use Exact when the file itself matters.
 - A container that another ZIP program has written again is refused.
 - Making a file from a recipe, and files of more than 2 GiB, need the Python tool.
-- The app was tried by hand in Chromium only, not in Safari or Firefox and not on a phone.
+- The app was tried in Chromium and on virtual Android phones (Android 9, 11, 14 and 16), not in Safari or Firefox and not on a real phone.
 
 ## What is measured, and what is not
 
@@ -33,7 +34,7 @@ Everything measured so far is exploratory. The test files are few, and code made
 
 ```
 git clone https://github.com/keyur140/kp26-shrink && cd kp26-shrink
-git checkout v1.2.0
+git checkout v1.2.1
 python3 tools/sums.py --check
 ```
 

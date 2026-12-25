@@ -35,7 +35,7 @@ A read-only check of the whole repository found these faults. The first three ne
 | App and Python tools | One file could show two different contents, each with a correct seal: one to the app, another to the Python tools | App 1.1.2, engine 0.5.3 |
 | Python tool | `sign` put a signature on a container whose seal was already broken | Engine 0.5.3 |
 
-The live app and release v1.2.0 have the fixes. **The Android app of release v1.1.0 and the Python files of v1.1.0 do not.** Use those only with `.kp26` files you made yourself, or take the Python files from `main`. Details are in the [changelog](https://github.com/keyur140/kp26-shrink/blob/main/CHANGELOG.md).
+The live app and release v1.2.1 have the fixes. **The Android app of release v1.1.0 and the Python files of v1.1.0 do not.** Use those only with `.kp26` files you made yourself, or take the Python files from `main`. Details are in the [changelog](https://github.com/keyur140/kp26-shrink/blob/main/CHANGELOG.md).
 
 ## Not protected today
 
@@ -44,7 +44,7 @@ These are stated so nobody assumes otherwise. Each one is in the [known issues](
 - **The app's update list is not signed.** It catches a damaged or half-finished upload. It does not stop someone who controls the website itself.
 - **Framing.** GitHub Pages cannot send the header that stops another site from showing the app inside a frame.
 - **Signatures** have no key replacement, no withdrawal and no time stamp, and the app does not check them.
-- **The old Android signing password** was in the source until 24 Dec 2026 and is still in the public history. The author has to change it before the next Android release.
+- **The old Android signing password** was in the source until 24 Dec 2026 and is still in the public history. The key file itself was never in the repository.
 - **No outside review.** Nobody outside the lab has reviewed the security of this code.
 
 ## The app and your data
