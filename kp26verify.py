@@ -19,7 +19,7 @@ Usage:
 
 Exit code 0 = verified, 1 = refused (reason printed / in JSON report).
 """
-import argparse, hashlib, json, subprocess, sys, tempfile, zipfile
+import argparse, hashlib, json, re, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 
 MAX_ENTRIES = 10_000
@@ -47,6 +47,50 @@ def merkle(entry_hashes):
 
 class Refuse(Exception):
     pass
+
+def shown(value):
+    """Text from a manifest is data. In the one-line report, anything but a
+    short plain word is quoted, so it cannot pose as part of the report or
+    carry terminal control codes."""
+    text = str(value)
+    return text if re.fullmatch(r"[A-Za-z0-9._/+-]{1,64}", text) else repr(value)
+
+EXT_RULE = re.compile(r"[A-Za-z0-9]{1,16}\Z")
+
+def plain_name(name):
+    """True if `name` is ONE plain file name: text of 1-255 characters with
+    no folder separator, no drive, no '.' or '..' and no control character.
+    Written here on its own from docs/CONTAINER_SPEC.md, "Names inside a
+    container"."""
+    if not isinstance(name, str) or not 0 < len(name) <= 255:
+        return False
+    if name in (".", "..") or "/" in name or "\\" in name:
+        return False
+    if name[1:2] == ":":            # a drive, such as C:evil.txt
+        return False
+    return not any(ord(ch) < 32 or ord(ch) == 127 for ch in name)
+
+def name_checks(m):
+    """Names inside a manifest are data from somewhere else. A tool that
+    unpacks the container builds file names from them, so they must be
+    plain. Returns the list of items (one for a single container)."""
+    items = m.get("items") if "bundle" in m["format"] else [m]
+    if not isinstance(items, list):
+        raise Refuse("bundle manifest has no item list")
+    for item in items:
+        if not isinstance(item, dict):
+            raise Refuse("manifest item is not a JSON object")
+        if not plain_name(item.get("original_name")):
+            raise Refuse(f"original_name is not a plain file name: "
+                         f"{item.get('original_name')!r}")
+        ext = item.get("payload_ext")
+        if not isinstance(ext, str) or not EXT_RULE.match(ext):
+            raise Refuse(f"payload_ext must be 1-16 letters or digits: {ext!r}")
+        if "generated_filename" in item and \
+                not plain_name(item["generated_filename"]):
+            raise Refuse(f"generated_filename is not a plain file name: "
+                         f"{item['generated_filename']!r}")
+    return items
 
 def hostile_checks(z, container_size, max_entries, max_extracted):
     infos = z.infolist()
@@ -103,10 +147,14 @@ def verify(container, max_entries=MAX_ENTRIES, max_extracted=MAX_EXTRACTED,
                 m = json.loads(mbytes)
             except Exception as e:
                 raise Refuse(f"malformed manifest: {e}")
+            if not isinstance(m, dict):
+                raise Refuse("manifest is not a JSON object")
             if not str(m.get("format", "")).startswith("kp26shrink"):
                 raise Refuse(f"unknown format {m.get('format')!r}")
             report["format"] = m["format"]
             report["mode"] = m.get("mode")
+            items = name_checks(m)
+            report["checks"].append("plain names")
             if "integrity.json" in names:
                 integ = json.loads(z.read("integrity.json"))
                 actual = {n: sha(z.read(n)) for n in names
@@ -125,14 +173,26 @@ def verify(container, max_entries=MAX_ENTRIES, max_extracted=MAX_EXTRACTED,
                 if mbytes != canonical(m):
                     raise Refuse("manifest is not canonical JSON")
                 report["checks"].append("canonical manifest")
-            items = m["items"] if "bundle" in m["format"] else [m]
             for item in items:
                 payload_name = item.get("payload") or \
                     f"payload.{item['payload_ext']}"
                 if payload_name not in names:
                     raise Refuse(f"missing payload {payload_name}")
-                if sha(z.read(payload_name)) != item["payload_sha256"]:
+                payload = z.read(payload_name)
+                if sha(payload) != item.get("payload_sha256"):
                     raise Refuse(f"payload seal broken: {payload_name}")
+                if item.get("kind") == "recipe":
+                    # A recipe names the file it regenerates; check it too.
+                    try:
+                        recipe = json.loads(payload)
+                    except Exception:
+                        raise Refuse("recipe payload is not JSON")
+                    if not isinstance(recipe, dict):
+                        raise Refuse("recipe payload is not a JSON object")
+                    if "filename" in recipe and \
+                            not plain_name(recipe["filename"]):
+                        raise Refuse(f"recipe filename is not a plain file "
+                                     f"name: {recipe['filename']!r}")
             report["checks"].append("payload seals")
             if "signature.json" in names:
                 sig = json.loads(z.read("signature.json"))
@@ -152,6 +212,10 @@ def verify(container, max_entries=MAX_ENTRIES, max_extracted=MAX_EXTRACTED,
         report["refusal"] = str(e)
     except (zipfile.BadZipFile, KeyError, OSError) as e:
         report["refusal"] = f"unreadable container: {e}"
+    except Exception as e:
+        # Anything else a hostile file can provoke (wrong types, broken JSON
+        # in integrity.json or signature.json) is a refusal, never a pass.
+        report["refusal"] = f"malformed container: {type(e).__name__}: {e}"
     return report
 
 def main():
@@ -167,8 +231,8 @@ def main():
     if a.json:
         print(json.dumps(report, indent=2))
     elif report["ok"]:
-        print(f"VERIFIED {a.container} format={report['format']} "
-              f"mode={report.get('mode')} signed={report['signed']} "
+        print(f"VERIFIED {a.container} format={shown(report['format'])} "
+              f"mode={shown(report.get('mode'))} signed={report['signed']} "
               f"checks: {', '.join(report['checks'])}")
     else:
         print(f"REFUSED {a.container}: {report['refusal']}")

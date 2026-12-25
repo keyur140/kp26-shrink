@@ -522,7 +522,7 @@ class TestAppJsP0(unittest.TestCase):
         if not shutil.which("node"):
             self.skipTest("node not available")
         root = Path(__file__).parent.parent
-        html = (root / "app" / "index.html").read_text()
+        html = (root / "app" / "app.js").read_text()   # the app's script (it was inside index.html until 1.1.0)
         seg1 = html[html.index("const CRC_TABLE"):html.index("/* ---------- library")]
         seg2 = html[html.index("async function merkleRoot"):html.index("async function packFile")]
         seg3 = html[html.index("async function openKp26"):html.index("/* ---------- UI")]
@@ -574,7 +574,7 @@ class TestAppJsP0(unittest.TestCase):
 
     def test_app_quality_gate_and_honest_video_contract_present(self):
         root = Path(__file__).parent.parent
-        html = (root / "app" / "index.html").read_text()
+        html = (root / "app" / "app.js").read_text()
         self.assertIn("imagePsnrDb", html)
         self.assertIn('packMode==="max"?24:30', html)
         self.assertIn("quality_measured:false", html)  # video unmeasured

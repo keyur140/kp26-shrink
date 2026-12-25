@@ -1,3 +1,112 @@
+## Safety and updates (2026-12-25, app v1.1.1, engine v0.5.1-intelligent)
+
+On `main` and on the website. Not yet a GitHub release: v1.1.0 stays the
+archived release (APK versionCode 13, Zenodo, citation files) until the
+author makes a new one. Found by a read-only check of the whole
+repository on 2026-12-25; each fault below was reproduced before it was
+fixed, and each fix has a test that fails without it.
+
+**Two faults that needed a `.kp26` file made by someone hostile**
+- App: text from a container's manifest (kind, strategy, name, contract,
+  decision) was placed in the page as HTML, so a correctly sealed
+  container could run script in the app. The app now builds the page
+  from elements and text only, checks every field of a manifest before
+  it is shown or stored, treats its own library the same way, and
+  carries a content security policy with no inline script and no inline
+  style. For that, script and styles moved out of `index.html` into
+  `app.js` and `app.css`.
+- Engine: `unpack` took the output name from inside the container, so a
+  regenerative container (and a bundle) could write a file outside the
+  working folder. Names inside a container must now be ONE plain file
+  name; `unpack`, `verify` and the independent verifier refuse anything
+  else, and `pack` refuses up front a file whose name it could not
+  unpack again. The rule is in `docs/CONTAINER_SPEC.md` and is the same
+  in the engine, the verifier and the app (tested against each other).
+
+**More that the check and the tests turned up**
+- App: it refused every container made by the Python engine ("manifest
+  is not canonical JSON"), because it re-wrote numbers such as `30.0`
+  in JavaScript's style before comparing. It now checks canonical form
+  with numbers as written.
+- App: no message was ever visible. One style rule hid every toast, so
+  refusals, "duplicate skipped" and "vault health" were never seen.
+- App: a `.gz` file that was stored as it is could not be downloaded
+  back (it was unzipped on the way out and then failed its hash).
+- App and engine: a small payload can no longer expand without limit.
+  Decompression stops at the size the manifest declares (and at 4 GiB
+  in the engine, 2 GiB in the app).
+- Engine: containers made by the app now unpack byte for byte (they
+  failed before). A promise of an exact copy is enforced: if the rebuilt
+  data has another hash, nothing is written. Output is built in a
+  temporary folder and moved into place only after the checks. A payload
+  goes only to the decoder its type names (WebP, PNG or JPEG for
+  pictures; FLAC, Ogg, MP3 or WAV for sound), so a payload that is
+  really a playlist cannot make ffmpeg open other files.
+- Engine and verifier: a broken `integrity.json` gives a clean REFUSED
+  instead of a traceback; text from a manifest is quoted in one-line
+  reports, so it cannot pose as part of the report or carry terminal
+  control codes.
+- App: "FULLY VERIFIED" is no longer shown for an old container that has
+  a payload seal only; "Shrink again" seals the container it shows and
+  says what its quality was measured against; sound stored gzipped can
+  be played in the preview; the notice for a video that could not be
+  shrunk gives the real reason; filter chips and cards work from the
+  keyboard; the same file can be picked twice in a row.
+
+**Updates: the person decides**
+- The old service worker kept the first page it saw for ever, so nobody
+  who had opened the app would have received a fix. New design, the
+  lab's own: `version.json` lists the SHA-256 of every file; the app
+  asks for it at most once a day or on "Check for updates"; on "Update"
+  every file is downloaded, checked and only then switched to. A
+  changed file or a damaged list is refused and the old version stays.
+- One exception, once: a device still holding the v1.1.0 page is moved
+  to this version on its next visit, because that page cannot update
+  and has the fault above. The library stays.
+- `tools/build_app.py` writes the list and copies `app/` to `docs/` and
+  to the Android assets; the tests fail when a copy is out of date.
+- PNG icons (192, 512, maskable, Apple touch) next to the SVG, for
+  phones that do not take an SVG icon.
+
+**Android wrapper (source only; the released APK is unchanged)**
+- Only the app's own page is ever shown in the WebView; links open in
+  the phone's browser. File names and error text handed to the page are
+  written as proper JavaScript strings. Temporary file ids are letters
+  and digits only. `allowBackup` is off, so the library is not copied
+  to a cloud backup. Saving and sharing say plainly that they need
+  Android 10 or newer instead of failing silently on Android 8 and 9.
+  `build-apk.sh` packs all of the app's files and takes the version
+  name from the app. These Java changes were compiled with `javac`
+  against hand-written stand-ins for the Android classes, not against
+  the Android SDK, and were not run on a phone: build and try the APK
+  before giving it out.
+
+**Tests:** 94 (was 44): 33 for hostile but correctly sealed containers
+in the Python tools, 17 that run the app's own code and its service
+worker under Node. They now run on every Python the project supports
+(3.10, 3.11, 3.12, 3.13, 3.14) instead of 3.12 only. That is not for
+show: while this change was being made, the new name rule passed on
+3.12 and let `1:name.txt` through on 3.11, because it asked `pathlib`
+what a drive is and `pathlib` changed its answer in 3.12. The rule is
+now written out in full and asks nobody. In addition the app was driven
+in a real browser (Chromium, by Playwright, not part of the automatic
+tests; 146 checks): the proof files from the check, 43 hostile
+containers, every kind of file out and back, the update path, the move
+from the v1.1.0 page, a library left by the v1.1.0 page, seven screen
+sizes, and the Android copy opened from a file.
+
+**Not fixed here, stated so nobody assumes otherwise**
+- The release list is not signed. It catches a damaged or half-finished
+  upload, not someone who controls the website.
+- GitHub Pages cannot send the header that stops other sites from
+  framing the page.
+- The app reads a container by its local file headers, the Python tools
+  by its central directory; a container built to look different to the
+  two is not detected as such (each tool still verifies what it reads).
+- The old Android signing password is in the public history of
+  `android/build-apk.sh`. Only the author can change the keystore
+  password; an APK should not be signed with the old one.
+
 ## OSF registration approved + public launch (2026-12-24)
 - OSF Preregistration (Study Plan) submitted and approved 2026-12-24,
   public: https://osf.io/sbda3/overview — DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3).

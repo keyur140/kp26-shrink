@@ -1,0 +1,25 @@
+{
+  "app": "KP26 Shrink OS",
+  "licence": "AGPL-3.0-only",
+  "app_version": "1.1.1",
+  "version": "1.1.1+6d056e997d8b",
+  "built": "2026-12-25",
+  "notes": [
+    "Safety: nothing inside a .kp26 file can run as script any more, and every name and number in a file is checked before it is shown.",
+    "Files made by the Python tool now open in the app.",
+    "Messages are visible again, so you can see when a file is refused and why.",
+    "You choose when to update: About, Check for updates."
+  ],
+  "digest": "6d056e997d8b41c00b91698e973780294578276099deed735f76f4cbd933228e",
+  "files": {
+    "index.html": "4f9abe42d9b8c83f7ff61c598bd0bd153b5528334f9b7fcf5d496e35491e334d",
+    "app.js": "04b5e4651a6d3f0979416381434bb5b12422123f0293b744c8ef003714316641",
+    "app.css": "2cf6b0a8b22dfbaa0c4a5283387356521930691c328bd65a705e8a000aebb6ab",
+    "manifest.webmanifest": "08d847f67eaac46272c0914536c3bb3e56b1a391b023b959e047899e9188c21f",
+    "icon.svg": "50a96458b0fc104bd7cc15b777464f3e2edc4696caedbcbd9e995474ac9f2f61",
+    "icon-192.png": "2cdc3a07122ca9bd166b634ebd7a987f1689d11dc593a5fe1e7292fd757fec0f",
+    "icon-512.png": "66599f6f5d1649f185f6289e9d811cfb1dc7c35cce5b768c094e601f8db68001",
+    "icon-maskable-512.png": "388d89491c3410e248e199650d6686c56b2780b76e55a77bcca07f0f5e085fe5",
+    "apple-touch-icon.png": "5a51cac8121fcbdabe5df29fe634ee137f22079bcaee37ea3a4ae74881017fff"
+  }
+}

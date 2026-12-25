@@ -5,6 +5,11 @@ Author: KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab · ORCID 0009-0008-5261-043
 Status: draft, v0.4.0-trust (2026-12-24). Independent verifier:
 `kp26verify.py` (shares no code with the packer).
 
+Rules added 2026-12-25 (engine 0.5.1, app 1.1.1): numbers in the canonical
+manifest, names inside a container, declared sizes and promises, payload
+decoders. The container layout itself is unchanged: every container made
+before still verifies, unless it breaks one of these rules.
+
 ## Layout
 A `.kp26` file is a ZIP archive (stored, no compression) containing:
 
@@ -23,6 +28,19 @@ Required fields: `format` (`kp26shrink/2` or `kp26shrink-bundle/2`),
 `payload_bytes`, `payload_sha256`, `strategy`,
 `exact_reconstruction`, `quality_db`, `segment_min_db`,
 `all_candidates` (failures included), `decision`, `tool_version`.
+
+**Numbers are kept as their maker wrote them.** Canonical form is a rule
+about the text of the manifest: key order, separators and string
+escapes. The Python engine writes a whole-number measurement as `30.0`;
+a JavaScript tool writes `30`. Each is canonical where it was written,
+and the manifest hash covers the bytes either way. A verifier therefore
+checks key order and separators without re-writing numbers in its own
+style. The app does this from v1.1.1 (up to v1.1.0 it re-wrote them, and
+so refused every container the engine made). Known limit: the two
+Python tools still compare against Python's own number style. That
+agrees with JavaScript for whole numbers and short decimals, which are
+the only numbers the app writes, but a number in exponent form such as
+`1e-7` would be refused.
 
 ## Integrity
 `integrity.json`: `{format, manifest_sha256, entry_hashes, merkle_root}`.
@@ -54,6 +72,68 @@ manifest, unknown format, missing payload, any hash/Merkle mismatch,
 invalid signature when a public key is supplied. Recipe parameters
 are capped (counts, dimensions, duration, text length); recipes are
 data for named deterministic generators, never arbitrary code.
+
+## Names inside a container
+Names written in a manifest or in a recipe are data from whoever made
+the container. A tool that unpacks builds file names from them, so each
+one must be ONE plain file name. A verifier must refuse the container
+otherwise:
+
+- `original_name` (of every item), `generated_filename` and a recipe's
+  `filename`: text of 1 to 255 characters, with no `/` and no `\`, no
+  drive prefix (a `:` as second character), not `.` or `..`, and no
+  control characters.
+- `payload_ext`: 1 to 16 ASCII letters or digits.
+
+An unpacking tool never uses such a name as a path. With no output path
+from the user it writes `<stem>_back<type>` in the current folder (in
+the bundle's output folder for a bundle, numbering items that share a
+name: `x_back.txt`, `x_back_2.txt`). A container can therefore not place
+a file in another folder, and cannot replace a file whose name has no
+`_back` in it. An output path given by the user is used exactly as given.
+
+## Declared sizes and promises
+A seal proves that the bytes are the ones their maker wrote. It does not
+prove that what the manifest says about them is true, so a tool that
+rebuilds a file checks these itself and refuses, writing nothing, when
+one fails:
+
+- `original_bytes` is a promise about the size of the rebuilt file. A
+  tool stops decompressing as soon as the output passes it, so a few
+  kilobytes cannot fill a disk or the memory of a phone. Whatever the
+  manifest says, the Python engine stops at 4 GiB and the app at 2 GiB.
+- A compressed payload that ends early is refused.
+- `exact_reconstruction: true` is checked when the file is rebuilt: the
+  SHA-256 of the result must equal `original_sha256` (for a picture
+  stored in a lossless picture format, the SHA-256 of its pixels must
+  equal `canonical_sha256`). Known limit: for video re-encoded with a
+  lossless codec the promise is declared when packing and is not
+  measured again when unpacking.
+- The Python engine builds its output in a temporary folder and moves
+  it to its final name only after these checks.
+
+## Payload decoders
+A payload is handed only to the decoder that its declared type names,
+never to whatever a decoder library would guess from the content:
+
+- byte strategies (`stored-raw`, `zstd-19`, `xz-9`, `lzma-9`, `bz2-9`,
+  `brotli-11`, and `gzip…` as the app writes it) are undone as bytes,
+  whatever `kind` says;
+- picture payloads are opened as WebP, PNG or JPEG only;
+- sound payloads are read by the FLAC, Ogg (Opus), MP3 or WAV reader
+  that `payload_ext` names; any other sound type is refused.
+
+A payload that is really a playlist, or any other format that can make
+a decoder open further files, is refused for that reason.
+
+## What the app opens
+KP26 Shrink OS (the app) opens single-file containers (`kp26shrink/<n>`)
+and checks every field of the manifest that it shows: text must be
+text, sizes must be whole numbers, hashes must be 64 hex digits. It
+restores `stored-raw` and `gzip` payloads itself. For any other strategy
+it says so and points to `kp26shrink.py unpack`; a bundle is unpacked
+with the Python engine. Nothing from a container is ever placed in the
+page as markup.
 
 ## Compatibility
 v1 containers (manifest + payload, no integrity.json) verify by
