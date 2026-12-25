@@ -136,15 +136,6 @@ final class FrameScaler {
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "turn"), 1, false, turn, 0);
         GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "quarter"), 0.25f / width, 0.25f / height);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
-        if (timeUs < 20000) {   // PROBE, to be removed
-            StringBuilder s = new StringBuilder("PROBE dataspace " + (android.os.Build.VERSION.SDK_INT >= 33 ? texture.getDataSpace() : -1));
-            for (int i = 1; i < 12; i++) {
-                ByteBuffer px = ByteBuffer.allocateDirect(4);
-                GLES20.glReadPixels(i * width / 12, height / 2, 1, 1, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, px);
-                s.append(" ").append(px.get(0) & 255).append(",").append(px.get(1) & 255).append(",").append(px.get(2) & 255);
-            }
-            android.util.Log.w("kp26", s + " renderer " + GLES20.glGetString(GLES20.GL_RENDERER));
-        }
         int error = GLES20.glGetError();
         if (error != GLES20.GL_NO_ERROR) throw new Exception("GL error " + error);
         EGLExt.eglPresentationTimeANDROID(display, target, timeUs * 1000);

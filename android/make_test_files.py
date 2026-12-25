@@ -79,20 +79,19 @@ def videos(folder):
             check=True, capture_output=True, text=True).stdout)
         kinds = sorted(s["codec_type"] for s in seen["streams"])
         size = "720:1280" if v["turn"] else "1280:720"
-        # ffmpeg turns both pictures upright before they are compared.
-        said = ffmpeg("-i", small, "-i", first, "-lavfi",
-                      f"[0:v]scale={size},fps=30[a];[1:v]scale={size},fps=30[b];[a][b]psnr", "-f", "null", "-")
-        print("     ", re.search(r"PSNR y:.*", said)[0], [
-            [s.get(k) for k in ("codec_type", "start_time", "nb_frames", "color_range", "color_space")]
-            for s in seen["streams"]])
-        psnr = float(re.search(r"average:([\d.]+|inf)", said)[1])
-        for shift in (-1, 1):     # one picture early or late: only to explain a low number
-            moved = ffmpeg("-i", small, "-i", first, "-lavfi",
-                           f"[0:v]setpts=PTS+{shift}/30/TB,scale={size},fps=30[a];[1:v]scale={size},fps=30[b];"
-                           "[a][b]psnr", "-f", "null", "-")
-            print("      moved by", shift, re.search(r"PSNR y:.*", moved)[0])
+        # ffmpeg turns both pictures upright before they are compared. The graphics
+        # of the virtual phones read every video with the colours of BT.601, also one
+        # that is marked BT.709 (measured on 25 December 2026). Newer versions of
+        # Android then write the copy as BT.709, so the copy is also compared with
+        # the original read that way. A cut, turned or moved picture fails both.
+        psnr = {}
+        for read, change in (("as it is", ""), ("read as BT.601", ":in_color_matrix=bt601:out_color_matrix=bt709")):
+            said = ffmpeg("-i", small, "-i", first, "-lavfi",
+                          f"[0:v]scale={size},fps=30[a];[1:v]scale={size}{change},fps=30[b];[a][b]psnr",
+                          "-f", "null", "-")
+            psnr[read] = float(re.search(r"average:([\d.]+|inf)", said)[1])
         good = (kinds == ["audio", "video"] and abs(float(seen["format"]["duration"]) - 4) < 0.3
-                and small.stat().st_size < first.stat().st_size and psnr > 30)
+                and small.stat().st_size < first.stat().st_size and max(psnr.values()) > 30)
         bad += not good
         print("ok   " if good else "FAIL ", v["file"], first.stat().st_size, "->", small.stat().st_size,
               "bytes,", kinds, seen["format"]["duration"], "s, PSNR", psnr)

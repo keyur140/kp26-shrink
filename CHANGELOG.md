@@ -16,8 +16,7 @@ The first release since v1.1.0. It holds everything in the sections of
 - **A video larger than 1,280 pixels could lose most of its picture.** On
   some phones the smaller copy showed only the top left part. It was seen
   on virtual phones, and the app of v1.1.0 has the same code (A18). The
-  whole picture is now drawn at the new size. The colours of a large
-  video that does not name them are read the way players read them.
+  whole picture is now drawn at the new size.
 - Any file can be picked. A phone without an app to pick files with gets a
   message; before, the app could stop.
 - An address that points into the app's own storage is refused, and

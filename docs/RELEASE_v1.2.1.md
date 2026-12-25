@@ -25,7 +25,7 @@ Engine 0.5.3 · app 1.2.1 · 207 automatic tests, on five versions of Python
 - Smart and Max keep a smaller copy, not the original. Use Exact when the file itself matters.
 - A container that another ZIP program has written again is refused.
 - Making a file from a recipe, and files of more than 2 GiB, need the Python tool.
-- The app was tried in Chromium and on virtual Android phones (Android 9, 11, 14 and 16), not in Safari or Firefox and not on a real phone.
+- The app was tried in Chromium and on virtual Android phones (Android 9, 11, 14 and 16), not in Safari or Firefox and not on a real phone. The graphics of the virtual phones mix up two colour standards (BT.601 and BT.709), so the exact colours of a video made smaller are not proven for a real phone.
 
 ## What is measured, and what is not
 
