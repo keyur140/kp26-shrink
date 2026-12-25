@@ -173,7 +173,9 @@ async function main(){
   if(API<29){await until("the place picker",()=>/documentsui/i.test(onTop()),30000);await sleep(1500);await until("save",()=>tap("save"),30000)}
   await until("the share sheet",()=>/Chooser|Resolver/i.test(onTop()),30000);
   ok("the share sheet opens",true);
+  console.log("PROBE before back "+onTop());
   sh("input keyevent 4");await sleep(1000);
+  console.log("PROBE after back "+onTop());
 
   // 6. A video made smaller by the phone itself.
   for(const v of want.videos){
@@ -181,10 +183,12 @@ async function main(){
     await until(v.file+" in the library",async()=>(await names()).includes(v.file),240000);
     const r=await call(`async name=>{const x=(await dbAll()).map(viewOf).find(x=>x.fileName===name);const m=viewOf(x.item);const o=await openKp26(x.item.container);
       const q=o.manifest;const d=await restorePayload(o);let s="";for(let i=0;i<d.data.length;i+=32768)s+=String.fromCharCode.apply(null,d.data.subarray(i,i+32768));
-      return{strategy:q.strategy,exact:q.exact_reconstruction,data:btoa(s),error:lastShrinkError}}`,v.file);
+      return{strategy:q.strategy,exact:q.exact_reconstruction,data:btoa(s),error:q.decision,page:document.visibilityState+" "+packMode+" "+lastShrinkError}}`,v.file);
     writeFileSync(DIR+"/small-"+v.file,Buffer.from(r.data,"base64"));
-    ok(v.file+": the phone's encoder made it smaller",/^native-mediacodec/.test(r.strategy)&&!r.exact,{s:r.strategy,e:r.error});
+    ok(v.file+": the phone's encoder made it smaller",/^native-mediacodec/.test(r.strategy)&&!r.exact,{s:r.strategy,e:r.error,page:r.page});
   }
+  console.log("PROBE pages "+JSON.stringify((await(await fetch("http://127.0.0.1:9333/json")).json()).map(p=>[p.id,p.url,p.description])));
+  console.log(sh("logcat -d -b main,system,events -t 6000 | grep -iE 'wm_|kp26' | grep -i kp26 | tail -60 || true"));
   // 7. The library is still there after a restart, and nothing is left over.
   const all=(await names()).sort().join();
   stop();start();await connect();
