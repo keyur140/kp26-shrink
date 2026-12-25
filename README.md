@@ -3,7 +3,7 @@
 <p align="center">
 <a href="https://keyur140.github.io/kp26-shrink/"><img src="https://img.shields.io/badge/live%20app-open-6a4ce2" alt="Open the live app"></a>
 <a href="https://doi.org/10.17605/OSF.IO/SBDA3"><img src="https://img.shields.io/badge/OSF-plan%20registered%20SBDA3-00b894" alt="Plan registered on OSF: SBDA3"></a>
-<a href="https://doi.org/10.5281/zenodo.25616748"><img src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25616748-1682d4" alt="DOI of release v1.1.0: 10.5281/zenodo.25616748"></a>
+<a href="https://doi.org/10.5281/zenodo.25616747"><img src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25616747-1682d4" alt="DOI of all archived versions: 10.5281/zenodo.25616747"></a>
 <a href="https://github.com/keyur140/kp26-shrink/actions/workflows/tests.yml"><img src="https://github.com/keyur140/kp26-shrink/actions/workflows/tests.yml/badge.svg?branch=main" alt="tests"></a>
 <a href="https://scorecard.dev/viewer/?uri=github.com/keyur140/kp26-shrink"><img src="https://api.scorecard.dev/projects/github.com/keyur140/kp26-shrink/badge" alt="OpenSSF Scorecard"></a>
 <a href="https://github.com/keyur140/kp26-shrink/wiki/KP26-checklist"><img src="https://img.shields.io/badge/KP26%20checklist-10%20of%2020-257de0" alt="KP26 Method checklist: 10 of 20"></a>
@@ -40,7 +40,7 @@ The shrinking itself is done by well-known tools such as zstd, Brotli, WebP, Opu
 |---|---|
 | ✅ 24 Dec 2026 | The plan for the real test (benchmark v2) was registered on OSF: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3) |
 | ✅ 24 Dec 2026 | Release [v1.1.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.1.0): the Python tools, the app, and an Android app file. Archived on Zenodo: [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) |
-| ✅ 25 Dec 2026 | A check of the whole repository. Safety fixes, corrections, five of the open points fixed, and an app that opens every kind of `.kp26` with a file in it, on `main` and on the website: app 1.2.0, engine 0.5.3. Not yet a release ([what changed](CHANGELOG.md)) |
+| ✅ 25 Dec 2026 | A check of the whole repository. Safety fixes, corrections, five of the open points fixed, and an app that opens every kind of `.kp26` with a file in it, as release [v1.2.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.2.0): app 1.2.0, engine 0.5.3 ([release notes](docs/RELEASE_v1.2.0.md), [what changed](CHANGELOG.md)). It has no Android app file |
 | ⏳ Next | Build benchmark v2 as it was registered, and run it once |
 | ⏳ Wanted | Someone outside the lab repeats a test ([how](https://github.com/keyur140/kp26-shrink/wiki/Check-it-yourself)) |
 
@@ -194,11 +194,11 @@ python3 kp26verify.py archive.kp26 --pubkey key.pem    # the second checker, als
 | [`kp26shrink.py`](kp26shrink.py) | The engine: pack, try, unpack, info, verify, sign |
 | [`kp26verify.py`](kp26verify.py) | A second checker, written from the [specification](docs/CONTAINER_SPEC.md). It shares no code with the engine |
 | [`app/`](app) | KP26 Shrink OS: the app for the browser, plain HTML, CSS and JavaScript with no outside code library (it carries the word list of the Brotli format, [see the notice](NOTICE.md)). [Open it](https://keyur140.github.io/kp26-shrink/) |
-| [`android/`](android) | A thin Android wrapper around the same app. The app file of release v1.1.0 does **not** have the safety fixes of 25 Dec 2026 yet |
+| [`android/`](android) | A thin Android wrapper around the same app. The only app file so far is in release v1.1.0, and it does **not** have the safety fixes of 25 Dec 2026 |
 | [`kp26store.py`](kp26store.py) | An experiment: a store that cuts files into chunks, keeps each chunk once, and can rebuild one lost chunk per group |
 | [`benchmark.py`](benchmark.py), [`tools/`](tools) | The benchmark, and the checkers of this repository |
 
-The Python engine and the app are numbered separately: engine 0.5.3 and app 1.2.0 on `main`. A release carries the number of the app.
+The Python engine and the app are numbered separately: release v1.2.0 holds engine 0.5.3 and app 1.2.0. A release carries the number of the app.
 
 ## Find your way
 
@@ -221,7 +221,7 @@ The Python engine and the app are numbered separately: engine 0.5.3 and app 1.2.
 - **Real photos and videos shrink far less than the made-up files.** In the tests so far they only got smaller with loss.
 - **A smaller version is not the original, and the original is not kept beside it.** That holds for `small` and `tiny` mode and for Smart and Max in the app. What a smaller version does not carry is listed in its container. Use `exact` when the file itself matters.
 - **The sound of a video is not measured.** In `small` and `tiny` mode it is encoded again with a lossy codec. Only its channels and its timing are checked.
-- **The Android app file of v1.1.0 is behind.** Until there is a new release, open only `.kp26` files you made yourself in it, or use the app in the browser.
+- **The Android app file is behind.** It is from v1.1.0, and release v1.2.0 has none. Until there is a new one, open only `.kp26` files you made yourself in it, or use the app in the browser.
 - **The app's update list is not signed.** It catches a damaged upload, not someone who controls the website.
 
 All known issues, open and fixed, are in [`ISSUES.md`](ISSUES.md).
@@ -232,15 +232,15 @@ Every part existed before: stores that keep each chunk once (restic, Borg), addr
 
 ## How to cite
 
-The code (release v1.1.0):
+The code (release v1.2.0):
 
-> PATEL, KEYUR SHAILESHKUMAR (2026). *KP26 Shrink: Verifiable Adaptive Storage and Reconstruction Engine* (Version 1.1.0) [Computer software]. KP26 Research Lab. Zenodo. https://doi.org/10.5281/zenodo.25616748
+> PATEL, KEYUR SHAILESHKUMAR (2026). *KP26 Shrink: Verifiable Adaptive Storage and Reconstruction Engine* (Version 1.2.0) [Computer software]. KP26 Research Lab. Zenodo. https://doi.org/10.5281/zenodo.25616747
 
 The registered plan:
 
 > PATEL, K. S. (2026). *KP26 Shrink* [Preregistration, registered 24 December 2026]. OSF. https://doi.org/10.17605/OSF.IO/SBDA3
 
-Or use "Cite this repository" on this page ([`CITATION.cff`](CITATION.cff)). The DOI [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747) always points to the newest archived version.
+Or use "Cite this repository" on this page ([`CITATION.cff`](CITATION.cff)). This DOI stands for all versions and leads to the newest archived one. Each archived version also has its own: v1.1.0 is [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748).
 
 ## Use of AI assistance
 

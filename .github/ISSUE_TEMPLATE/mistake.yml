@@ -38,4 +38,4 @@ body:
     id: version
     attributes:
       label: Version or commit
-      placeholder: main at 016fdd9, or release v1.1.0, or app 1.2.0
+      placeholder: main at 016fdd9, or release v1.2.0, or app 1.2.0

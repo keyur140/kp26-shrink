@@ -15,7 +15,7 @@ This page lists what exists, what comes next, and what is only an idea. Nothing 
 | App 1.1.0 | KP26 Shrink OS in the browser and as an Android app. Release v1.1.0 on 24 Dec 2026 |
 | 25 Dec 2026 | Safety fixes (app 1.1.1, engine 0.5.1), the update system where the person decides, Exact mode made truly exact (engine 0.5.2), every page checked against the code |
 | 25 Dec 2026 | Five open points fixed (engine 0.5.3, app 1.1.2): one layout for a container, every sound channel and transparency kept, one meaning of "exact", plain compressors tried on every file, and profiles that do what their names say |
-| 25 Dec 2026 | App 1.2.0: opens every kind of `.kp26` that holds a file and gives the original back, bundles, a copy that finds its original, "Is this the original?", the signature check, and a question before something is lost |
+| 25 Dec 2026 | App 1.2.0: opens every kind of `.kp26` that holds a file and gives the original back, bundles, a copy that finds its original, "Is this the original?", the signature check, and a question before something is lost. Release v1.2.0 |
 
 ## Next: what the registered test needs
 
@@ -39,7 +39,7 @@ Settled on 25 Dec 2026 with engine 0.5.3: plain compressors are tried on picture
 ## After that
 
 - **Someone outside the lab repeats a test.** This matters more than any new feature.
-- **A new release**, so that the Android app and the archived copy get the fixes of 25 Dec 2026.
+- **A new Android app file**, with the fixes of 25 Dec 2026. Release v1.2.0 has none.
 - A signed update list for the app (S1), and an outside review of the security (S9).
 
 ## Ideas, not plans

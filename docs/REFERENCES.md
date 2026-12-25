@@ -10,6 +10,8 @@ https://osf.io/sbda3/overview — DOI: [10.17605/OSF.IO/SBDA3](https://doi.org/1
 That is the OSF registration DOI. The Zenodo software DOI for
 release v1.1.0 is [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) (record https://zenodo.org/records/25616748;
 concept DOI [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747) for all versions).
+Release v1.2.0 gets its own DOI from Zenodo when it is archived; until that is
+written here, the concept DOI leads to it.
 
 ## Foundation: KP26 Method / kp26kit
 

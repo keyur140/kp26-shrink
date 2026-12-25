@@ -1,8 +1,14 @@
+## Release v1.2.0 (2026-12-25: app v1.2.0, engine v0.5.3-intelligent)
+
+The first release since v1.1.0. It holds everything in the sections of
+2026-12-25 below. The notes are in `docs/RELEASE_v1.2.0.md`. It has no
+Android app file (`ISSUES.md`, A4). With it the version, the date and the
+way to cite were brought up to date, and the wiki copy was repaired: it
+had skipped pages whose size did not change.
+
 ## Open any .kp26 in the app (2026-12-25, app v1.2.0; engine stays v0.5.3-intelligent)
 
-On `main`. Not a GitHub release and not a tag: v1.1.0 stays the archived
-release until the author makes a new one. The website serves app 1.2.0
-from this change on. The author asked for this and chose "Build all of
+The website serves app 1.2.0 from this change on. The author asked for this and chose "Build all of
 it" (`DECISIONS.md`, 19). The Python tools and the container format are
 not changed.
 

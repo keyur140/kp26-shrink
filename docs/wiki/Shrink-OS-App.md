@@ -74,7 +74,7 @@ Two honest limits. The list is not signed, so the check catches a damaged upload
 
 ## The Android app
 
-Release [v1.1.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.1.0) has an Android app file (APK). It carries its own copy of the page and does not update from the website. **It does not have the safety fixes of 25 Dec 2026 yet.** Until a new release is made, open only `.kp26` files you made yourself in it, or use the app in the browser. The changes to the Android wrapper on `main` are not yet built into an app file and not yet tried on a phone. So far they were only compiled against stand-ins for the Android classes.
+Release [v1.1.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.1.0) has an Android app file (APK). It carries its own copy of the page and does not update from the website. **It does not have the safety fixes of 25 Dec 2026.** Release v1.2.0 has no Android app file. Until there is a new one, open only `.kp26` files you made yourself in it, or use the app in the browser. The changes to the Android wrapper on `main` are not yet built into an app file and not yet tried on a phone. So far they were only compiled against stand-ins for the Android classes.
 
 On the author's own phone, with v1.1.0 on 24 Dec 2026, 6 items went from 139.18 MB to 5.93 MB in Smart mode. That is one device and one person's files. It is described on the [evidence page](Benchmarks-and-Evidence#one-phone-one-library).
 

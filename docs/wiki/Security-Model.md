@@ -35,7 +35,7 @@ A read-only check of the whole repository found these faults. The first three ne
 | App and Python tools | One file could show two different contents, each with a correct seal: one to the app, another to the Python tools | App 1.1.2, engine 0.5.3 |
 | Python tool | `sign` put a signature on a container whose seal was already broken | Engine 0.5.3 |
 
-The live app has the fixes. **The Android app of release v1.1.0 and the Python files of v1.1.0 do not.** Until there is a new release, use those only with `.kp26` files you made yourself, or take the Python files from `main`. Details are in the [changelog](https://github.com/keyur140/kp26-shrink/blob/main/CHANGELOG.md).
+The live app and release v1.2.0 have the fixes. **The Android app of release v1.1.0 and the Python files of v1.1.0 do not.** Use those only with `.kp26` files you made yourself, or take the Python files from `main`. Details are in the [changelog](https://github.com/keyur140/kp26-shrink/blob/main/CHANGELOG.md).
 
 ## Not protected today
 

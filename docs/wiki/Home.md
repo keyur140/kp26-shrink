@@ -13,8 +13,8 @@
 | What | Where |
 |---|---|
 | **Try it** | [The app, live](https://keyur140.github.io/kp26-shrink/). It runs in your browser, on your device. Nothing is uploaded |
-| **Code** | [GitHub](https://github.com/keyur140/kp26-shrink). Release [v1.1.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.1.0) of 24 Dec 2026, archived on Zenodo, DOI [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) |
-| **Newer than the release** | The fixes of 25 Dec 2026 are on `main` (app 1.2.0, engine 0.5.3), and the live app has them. The v1.1.0 Android app and the Zenodo copy do not. See the [changelog](https://github.com/keyur140/kp26-shrink/blob/main/CHANGELOG.md) |
+| **Code** | [GitHub](https://github.com/keyur140/kp26-shrink). Release [v1.2.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.2.0). Zenodo keeps the archived versions, DOI [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747) |
+| **Versions** | Release v1.2.0 and the live app: app 1.2.0, engine 0.5.3. The only Android app file is from v1.1.0 and does not have the fixes of 25 Dec 2026. See the [changelog](https://github.com/keyur140/kp26-shrink/blob/main/CHANGELOG.md) |
 | **The registered plan** | OSF, DOI [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3), public since 24 Dec 2026. It is the plan for a test that has **not been run yet** ([record](https://github.com/keyur140/kp26-shrink/blob/main/OSF_REGISTRATION.md)) |
 | **Licence** | Code: AGPL-3.0-only, or a commercial licence. Documents: CC BY-NC-ND 4.0, or a commercial licence ([notice](https://github.com/keyur140/kp26-shrink/blob/main/NOTICE.md)) |
 
@@ -24,6 +24,7 @@
 |---|---|
 | ✅ 24 Dec 2026 | Release v1.1.0. The plan for the big test (benchmark v2) is registered on OSF |
 | ✅ 25 Dec 2026 | A full check of the repository. Two safety faults and one wrong promise were found and fixed. Every page was checked against the code |
+| ✅ 25 Dec 2026 | Release v1.2.0: the fixes, and an app that gives the original back from every `.kp26` that holds it, up to 2 GiB |
 | ⏳ Next | Build the benchmark v2 test files and its runner, freeze them, then run the registered test once |
 
 **There are no confirmatory results yet.** Every number on these pages comes from small, exploratory tests. They show that the tool works on the files it was tried on. They do not show that it is better than other tools.

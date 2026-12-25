@@ -61,7 +61,7 @@ The app was also driven in a real browser by hand ([`ISSUES.md`](ISSUES.md), A8)
 
 ## Which version gets fixes
 
-`main` and the website: app 1.2.0 and engine 0.5.3. **Release v1.1.0 and its Android app file do not have the fixes of 25 December 2026** ([`ISSUES.md`](ISSUES.md), A4 and P2). Until there is a new release, use the app on the website and the code on `main`.
+Release v1.2.0, `main` and the website: app 1.2.0 and engine 0.5.3. **Release v1.1.0 and its Android app file do not have the fixes of 25 December 2026** ([`ISSUES.md`](ISSUES.md), A4 and P2). Release v1.2.0 has no Android app file. Until there is a new one, use the app on the website.
 
 ## Open points that are known
 
