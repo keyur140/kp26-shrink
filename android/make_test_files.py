@@ -56,10 +56,14 @@ def make(folder):
     for n in (1, 2, 3):
         ffmpeg("-f", "lavfi", "-i", f"testsrc2=s={n}20x90", "-frames:v", 1, folder / f"picture{n}.png")
     ffmpeg("-f", "lavfi", "-i", "testsrc2=s=200x200", "-frames:v", 1, folder / "it's ünï.png")
-    flat = folder / "flat.mp4"
-    ffmpeg("-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30:d=4", "-f", "lavfi", "-i", "sine=440:d=4",
-           "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-b:v", "12M", "-c:a", "aac", flat)
+    # One video names its colours, as phones do, and one does not.
     for v in VIDEOS:
+        flat = folder / "flat.mp4"
+        named = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                 "-color_range", "tv"] if v["turn"] else []
+        ffmpeg("-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30:d=4", "-f", "lavfi", "-i", "sine=440:d=4",
+               "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-b:v", "12M", *named,
+               "-c:a", "aac", flat)
         ffmpeg("-display_rotation", v["turn"], "-i", flat, "-c", "copy", folder / v["file"])
     (folder / "expected.json").write_text(json.dumps(
         {"version": version, "containers": containers, "videos": VIDEOS}), encoding="utf-8")
@@ -88,7 +92,7 @@ def videos(folder):
                            "[a][b]psnr", "-f", "null", "-")
             print("      moved by", shift, re.search(r"PSNR y:.*", moved)[0])
         good = (kinds == ["audio", "video"] and abs(float(seen["format"]["duration"]) - 4) < 0.3
-                and small.stat().st_size < first.stat().st_size and psnr > 20)
+                and small.stat().st_size < first.stat().st_size and psnr > 30)
         bad += not good
         print("ok   " if good else "FAIL ", v["file"], first.stat().st_size, "->", small.stat().st_size,
               "bytes,", kinds, seen["format"]["duration"], "s, PSNR", psnr)

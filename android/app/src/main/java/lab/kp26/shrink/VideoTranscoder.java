@@ -76,6 +76,14 @@ public class VideoTranscoder {
         // The turn of a video goes into the new file as a note, like in the
         // original. The decoder must not turn the pictures as well.
         if (rotation != 0) vFmt.setInteger(MediaFormat.KEY_ROTATION, 0);
+        // A video that does not name its colours: players read a large one as
+        // BT.709. Some versions of Android would take it for the older BT.601
+        // here, and the colours of the copy would be slightly wrong.
+        if (Math.max(w, h) >= 1280 && !vFmt.containsKey(MediaFormat.KEY_COLOR_STANDARD)) {
+            vFmt.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709);
+            vFmt.setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED);
+            vFmt.setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
+        }
         FrameScaler scaler = new FrameScaler(surface, ow, oh);
 
         MediaCodec decoder = MediaCodec.createDecoderByType(
