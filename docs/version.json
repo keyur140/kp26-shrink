@@ -1,8 +1,8 @@
 {
   "app": "KP26 Shrink OS",
   "licence": "AGPL-3.0-only",
-  "app_version": "1.2.0",
-  "version": "1.2.0+daa842cd9ccf",
+  "app_version": "1.2.1",
+  "version": "1.2.1+775951d306ae",
   "built": "2026-12-25",
   "notes": [
     "Open any .kp26 file and download the original inside it, whichever compressor packed it. Before, the app could undo gzip only.",
@@ -11,10 +11,10 @@
     "The app says in plain words that Smart and Max do not keep the original, and it asks before the last exact copy is removed. A smaller copy of an Exact item is now added beside it instead of replacing it.",
     "A signed container can be checked in the app with the public key of its signer."
   ],
-  "digest": "daa842cd9ccf55ace341b620421b659dcfd3810b9ddf4ddea8ecf892746b86a8",
+  "digest": "775951d306aecaa9b5666efd58325dfa8d969a282dc974bcd032b11d35297712",
   "files": {
     "index.html": "75b0b91900263b5201c0de1331f0e613f164defab63b898cc60b3f267aa1917f",
-    "app.js": "c5a63782c5271510f47b373b0cc89164ba64c556e37d9a2219cca3c29b05e2e3",
+    "app.js": "5dc18385c6b0a57c7b5b1b78f44d1f86be07aaf97e90b75fa940bde007987981",
     "unpack.js": "fbd80cad7207628502e5fde8deefe49f12efee6467b174df037cb65367c60571",
     "brotli-words.js": "5bc06b29270c0760ba574d7fa7c309b76af6614f90438e4a0169230a5d093ab3",
     "app.css": "8e06cc960592b3b5a873c136c783cea8b9a00b7a280d64eccf750608aad3e146",

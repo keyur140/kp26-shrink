@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For tests only: a second app that shares several pictures with KP26 Shrink OS,
+     the way a gallery does. It is never given out.
+     Author: KEYUR SHAILESHKUMAR PATEL, KP26 Research Lab. AGPL-3.0-only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="lab.kp26.testshare">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <application android:label="KP26 test share">
+        <activity android:name=".Share" android:exported="true" />
+    </application>
+</manifest>

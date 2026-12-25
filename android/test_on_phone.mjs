@@ -1,0 +1,160 @@
+// KP26 Shrink: verifiable adaptive storage & reconstruction engine of KP26 Research Lab
+// Author: KEYUR SHAILESHKUMAR PATEL
+// ORCID: https://orcid.org/0009-0008-5261-043X
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// Tries the Android app on a virtual phone that is already running (adb).
+//   node android/test_on_phone.mjs NEW.apk OLD.apk SHARE.apk FOLDER
+// FOLDER holds what android/make_test_files.py wrote. OLD.apk is the app of
+// release v1.1.0, signed with the same test key as NEW.apk. SHARE.apk is the
+// small app in android/test_share. The virtual phone
+// must be a developer build of Android, where the page of any app can be read.
+import {execFileSync} from "node:child_process";
+import {createHash} from "node:crypto";
+import {readFileSync,writeFileSync} from "node:fs";
+
+const [NEW,OLD,SHARE,DIR]=process.argv.slice(2),PKG="lab.kp26.shrink";
+const adb=(...a)=>execFileSync("adb",a,{encoding:"utf8",maxBuffer:1<<28}).trim();
+const sh=cmd=>adb("shell",cmd);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const sha=b=>createHash("sha256").update(b).digest("hex");
+const want=JSON.parse(readFileSync(DIR+"/expected.json","utf8"));
+const API=+sh("getprop ro.build.version.sdk");
+let bad=0;
+const ok=(what,good,seen)=>{console.log((good?"ok    ":"FAIL  ")+what+(good?"":"  "+JSON.stringify(seen)));if(!good)bad++};
+async function until(what,f,ms=60000){
+  const end=Date.now()+ms;let last;
+  while(Date.now()<end){try{last=await f();if(last)return last}catch(e){last=String(e)}await sleep(400)}
+  sh("screencap -p /sdcard/fail.png");adb("pull","/sdcard/fail.png",DIR+"/fail.png");
+  console.log(sh("logcat -d -t 80 *:W"));
+  throw new Error("waited in vain for: "+what+" (last: "+JSON.stringify(last)+")");
+}
+// ---- the page inside the app
+let ws,seq=0,waiting={};
+async function connect(){
+  const socket=await until("the app's page",()=>{const pid=sh("pidof "+PKG);
+    return pid&&sh("cat /proc/net/unix").includes("webview_devtools_remote_"+pid)&&"webview_devtools_remote_"+pid});
+  adb("forward","tcp:9333","localabstract:"+socket);
+  const page=await until("the list of pages",async()=>(await(await fetch("http://127.0.0.1:9333/json")).json()).find(p=>p.url.includes("index.html")));
+  ws=new WebSocket(page.webSocketDebuggerUrl.replace(/ws:\/\/[^/]*/,"ws://127.0.0.1:9333"));
+  await new Promise((a,b)=>{ws.onopen=a;ws.onerror=b});
+  ws.onmessage=m=>{const r=JSON.parse(m.data);if(waiting[r.id]){waiting[r.id](r);delete waiting[r.id]}};
+  await until("the page to be ready",()=>run("typeof showDetail==='function'&&document.readyState==='complete'"));
+}
+async function run(js){
+  const id=++seq,r=await new Promise(done=>{waiting[id]=done;
+    ws.send(JSON.stringify({id,method:"Runtime.evaluate",params:{expression:js,awaitPromise:true,returnByValue:true}}))});
+  if(r.error||r.result.exceptionDetails)throw new Error(JSON.stringify(r.error||r.result.exceptionDetails).slice(0,600));
+  return r.result.result.value;
+}
+const start=(extra="")=>sh("am start -W -n "+PKG+"/.MainActivity "+extra);
+const names=()=>run("dbAll().then(l=>l.map(viewOf).map(v=>v.fileName))");   // not in v1.1.0
+// ---- a file that another app would hand over: an entry of the phone's media list
+function shared(file){
+  adb("push",DIR+"/"+file,"/sdcard/Download/"+file);
+  if(API>=29)sh(`content call --uri content://media --method scan_volume --arg external_primary`);
+  else sh(`am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/${file}`);
+  const find=()=>{const m=sh(`content query --uri content://media/external/file --projection _id:_data`).split("\n").find(l=>l.endsWith("/Download/"+file));
+    return m&&/_id=(\d+)/.exec(m)[1]};
+  return until("the phone to list "+file,find).then(id=>"content://media/external/file/"+id);
+}
+// ---- taps on Android's own screens
+function tap(...labels){
+  sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1");const xml=sh("cat /sdcard/ui.xml");
+  for(const label of labels){
+    const m=new RegExp(`text="${label}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`,"i").exec(xml);
+    if(m){sh(`input tap ${(+m[1]+ +m[3])>>1} ${(+m[2]+ +m[4])>>1}`);return label}}
+  return "";
+}
+const onTop=()=>sh("dumpsys activity activities").split("\n").find(l=>/ResumedActivity/.test(l))||"";
+
+async function main(){
+  console.log("Android API",API,"| WebView",(/versionName=(\S+)/.exec(sh("dumpsys package com.google.android.webview"))||/versionName=(\S+)/.exec(sh("dumpsys package com.android.webview"))||[])[1]);
+  try{adb("uninstall",PKG)}catch(e){}
+  sh("rm -rf /sdcard/Download/*");
+
+  // 1. A library made with the app of release v1.1.0 is still there after the update.
+  adb("install",OLD);start();
+  await connect();
+  await run(`(async()=>{setMode("exact");await addFiles([new File(["kept from the old app"],"old.txt",{type:"text/plain"})])})()`);
+  await until("the old app to hold a file",async()=>(await run("dbAll().then(l=>l.length)"))===1);
+  sh("am force-stop "+PKG);
+  adb("install","-r",NEW);start();await connect();
+  const info=JSON.parse(await run("KP26Android.bridgeInfo()"));
+  ok("the app says its version",info.version===want.version&&await run("APP_VERSION")===want.version,info);
+  ok("the library of v1.1.0 is still there",(await names()).includes("old.txt"),await names());
+
+  // 2. Files handed over by other apps.
+  const save=async name=>{
+    // Reads the file back from the phone, as another app would see it.
+    const saving=run(`(async()=>{const v=views.find(x=>x.fileName===${JSON.stringify(name)});const o=await openKp26(v.item.container);
+      const r=await restorePayload(o);return saveToPhone(new Blob([r.data],{type:"application/octet-stream"}),r.name)})()`);
+    let where;
+    if(API<29){
+      await until("the place picker",()=>/documentsui/i.test(onTop()),30000);await sleep(1500);
+      await until("the button to save",()=>tap("save"),30000);
+    }
+    const said=await saving;
+    where=sh("find /sdcard/ -name '"+name+"' -type f 2>/dev/null").split("\n").filter(p=>!p.endsWith(".kp26")).pop();
+    if(!where)return{said};
+    adb("pull",where,DIR+"/back.bin");return{said,where,sha:sha(readFileSync(DIR+"/back.bin"))};
+  };
+  for(const[file,original]of Object.entries(want.containers)){
+    const uri=await shared(file);
+    start(`-a android.intent.action.VIEW -d ${uri} -t application/octet-stream --grant-read-uri-permission`);
+    await until(file+" in the library",async()=>(await names()).includes(original.name));
+    const back=await save(original.name);
+    ok(file+": opened from another app, the original saved, same SHA-256",back.said===true&&back.sha===original.sha256,back);
+  }
+  const hard="it's ünï.txt",a=await shared(hard);
+  await run('setMode("exact")');
+  start(`-a android.intent.action.SEND -t text/plain --eu android.intent.extra.STREAM ${a} --grant-read-uri-permission`);
+  await until("a shared file with its name",async()=>(await names()).includes(hard));
+  ok("a file shared to the app is added, with its name",true);
+  adb("install","-g",SHARE);
+  const uris=[];for(const n of[1,2,3])uris.push((await shared(`picture${n}.png`)).replace("/file/","/images/media/"));
+  sh(`am start -W -n lab.kp26.testshare/.Share --es uris '${uris.join()}'`);
+  await until("three pictures shared at once",async()=>{const l=await names();return[1,2,3].every(n=>l.includes(`picture${n}.png`))});
+  ok("three pictures shared at once are added",true);
+
+  // 3. Private files of the app are not taken in through an address from outside.
+  const before=(await names()).length;
+  start(`-a android.intent.action.VIEW -d file:///data/data/${PKG}/app_webview/Default/Preferences -t application/octet-stream`);
+  await sleep(4000);
+  ok("an address into the app's own storage is refused",(await names()).length===before,await names());
+
+  // 4. A file larger than one message.
+  const big=await run(`(async()=>{const n=60*1024*1024,u=new Uint8Array(n);for(let i=0;i<n;i+=4096)u[i]=i>>12;
+    const s=await sha256hex(u);window.bigDone=saveToPhone(new Blob([u]),"sixty.bin");return s})()`);
+  if(API<29){await until("the place picker",()=>/documentsui/i.test(onTop()),60000);await sleep(1500);await until("save",()=>tap("save"),30000)}
+  const bigSaid=await run("bigDone"),bigAt=sh("find /sdcard/ -name sixty.bin 2>/dev/null").split("\n")[0];
+  ok("60 MB saved in pieces, same SHA-256",bigSaid===true&&sh("sha256sum "+bigAt).startsWith(big),{bigSaid,bigAt});
+
+  // 5. The share sheet.
+  run(`nativeSave(new Blob(["hello"]),"share.txt","text/plain",true)`).catch(()=>{});
+  if(API<29){await until("the place picker",()=>/documentsui/i.test(onTop()),30000);await sleep(1500);await until("save",()=>tap("save"),30000)}
+  await until("the share sheet",()=>/Chooser|Resolver/i.test(onTop()),30000);
+  ok("the share sheet opens",true);
+  sh("input keyevent 4");await sleep(1000);
+
+  // 6. A video made smaller by the phone itself.
+  for(const v of want.videos){
+    const uri=await shared(v.file);await run('setMode("smart")');
+    start(`-a android.intent.action.SEND -t video/mp4 --eu android.intent.extra.STREAM ${uri} --grant-read-uri-permission`);
+    await until(v.file+" in the library",async()=>(await names()).includes(v.file),240000);
+    const r=await run(`(async()=>{const x=views.find(x=>x.fileName===${JSON.stringify(v.file)});const m=viewOf(x.item);const o=await openKp26(x.item.container);
+      const q=o.manifest;const d=await restorePayload(o);let s="";for(let i=0;i<d.data.length;i+=32768)s+=String.fromCharCode.apply(null,d.data.subarray(i,i+32768));
+      return{strategy:q.strategy,exact:q.exact_reconstruction,data:btoa(s),error:lastShrinkError}})()`);
+    writeFileSync(DIR+"/small-"+v.file,Buffer.from(r.data,"base64"));
+    ok(v.file+": the phone's encoder made it smaller",/^native-mediacodec/.test(r.strategy)&&!r.exact,{s:r.strategy,e:r.error});
+  }
+  // 7. The library is still there after a restart, and nothing is left over.
+  const all=(await names()).sort().join();
+  sh("am force-stop "+PKG);start();await connect();
+  ok("the library is there after a restart",(await names()).sort().join()===all);
+  sh("screencap -p /sdcard/app.png");adb("pull","/sdcard/app.png",DIR+"/app.png");
+  const crashed=sh("logcat -d -b crash").split("\n").filter(l=>l.includes(PKG));
+  ok("the app never crashed",!crashed.length,crashed.slice(0,5));
+  console.log(bad?bad+" FAILED":"ALL OK on Android API "+API);process.exit(bad?1:0);
+}
+main().catch(e=>{console.log("FAIL  "+e.message);process.exit(1)});
