@@ -14,7 +14,8 @@ import {createHash} from "node:crypto";
 import {readFileSync,writeFileSync} from "node:fs";
 
 const [NEW,OLD,SHARE,DIR]=process.argv.slice(2),PKG="lab.kp26.shrink";
-const adb=(...a)=>execFileSync("adb",a,{encoding:"utf8",maxBuffer:1<<28}).trim();
+// No command may hang: the virtual phone once gave no answer, and the test stood still.
+const adb=(...a)=>execFileSync("adb",a,{encoding:"utf8",maxBuffer:1<<28,timeout:120000}).trim();
 const sh=cmd=>adb("shell",cmd);
 const find=(name,not="!")=>sh(`find /sdcard/ -name '${name}' -type f 2>/dev/null || true`).split("\n").filter(p=>p&&!p.includes(not)).pop();
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -70,7 +71,8 @@ const run=async js=>answer(await ask("Runtime.evaluate",{expression:js,awaitProm
 // Calls a function in the page. The name of a file goes along as a value, never as code.
 const call=async(code,value)=>answer(await ask("Runtime.callFunctionOn",{functionDeclaration:code,arguments:[{value}],
   objectId:answer(await ask("Runtime.evaluate",{expression:"window"})).objectId,awaitPromise:true,returnByValue:true})).value;
-const start=(extra="")=>sh("am start -W -n "+PKG+"/.MainActivity "+extra);
+// Without -W: on Android 11 that can wait for ever when the app is already open.
+const start=(extra="")=>sh("am start -n "+PKG+"/.MainActivity "+extra);
 const names=()=>run("dbAll().then(l=>l.map(viewOf).map(v=>v.fileName))");   // not in v1.1.0
 // ---- a file that another app would hand over: an entry of the phone's media list
 function shared(file){
@@ -85,7 +87,7 @@ function shared(file){
 async function share(type,...files){
   const uris=[];
   for(const f of files)uris.push((await shared(f)).replace("/file/",type.startsWith("video")?"/video/media/":"/images/media/"));
-  sh(`am start -W -n lab.kp26.testshare/.Share --es type '${type}' --es uris '${uris.join()}'`);
+  sh(`am start -n lab.kp26.testshare/.Share --es type '${type}' --es uris '${uris.join()}'`);
 }
 // ---- taps on Android's own screens
 function tap(...labels){
