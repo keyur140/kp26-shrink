@@ -41,14 +41,21 @@ function look(){
 }
 setTimeout(()=>{console.log("FAIL  not finished after 12 minutes");look();process.exit(1)},12*60000).unref();
 // ---- the page inside the app
-let ws,seq=0;const waiting=new Map();
+// The page that is on the screen. Android can make the app's window again, for one
+// after the share sheet (seen once in six runs on Android 14). The old page then
+// stays for a while, out of sight, beside the new one.
+const shown=async()=>(await(await fetch("http://127.0.0.1:9333/json")).json())
+  .find(p=>p.url.includes("index.html")&&!/"attached":false/.test(p.description||""));
+let ws,seq=0,pageId=null;const waiting=new Map();
 const stop=()=>{ws=null;sh("am force-stop "+PKG)};
 process.exitCode=1;   // until the end says otherwise
 async function connect(){
   const socket=await until("the app's page",()=>{const pid=sh("pidof "+PKG);
     return pid&&sh("cat /proc/net/unix").includes("webview_devtools_remote_"+pid)&&"webview_devtools_remote_"+pid});
   adb("forward","tcp:9333","localabstract:"+socket);
-  const page=await until("the list of pages",async()=>(await(await fetch("http://127.0.0.1:9333/json")).json()).find(p=>p.url.includes("index.html")));
+  const page=await until("the list of pages",shown);
+  ws?.close();ws=null;
+  pageId=page.id;
   ws=new WebSocket(page.webSocketDebuggerUrl.replace(/ws:\/\/[^/]*/,"ws://127.0.0.1:9333"));
   await new Promise((a,b)=>{ws.onopen=a;ws.onerror=b});
   const mine=ws;
@@ -174,6 +181,10 @@ async function main(){
   await until("the share sheet",()=>/Chooser|Resolver/i.test(onTop()),30000);
   ok("the share sheet opens",true);
   sh("input keyevent 4");await sleep(1000);
+  // The library must be the same in a new window of the app; the test goes on there.
+  const now=await shown();
+  if(now&&now.id!==pageId){const before=(await names()).sort().join();await connect();
+    ok("the window of the app was made again: the library is the same",(await names()).sort().join()===before)}
 
   // 6. A video made smaller by the phone itself.
   for(const v of want.videos){
