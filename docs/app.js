@@ -10,7 +10,7 @@
    carries a content security policy that allows scripts and styles from these
    files only, so there is no script and no style inside index.html itself. */
 "use strict";
-const APP_VERSION="1.3.0";
+const APP_VERSION="1.3.1";
 // Phones with Android 8 and 9 can have a browser part from before 2019, which
 // cannot read a file this way yet.
 if(!Blob.prototype.arrayBuffer)
@@ -1861,7 +1861,7 @@ const _diagBtn=document.getElementById("diagBtn");
 if(_diagBtn)_diagBtn.onclick=runDiagnostics;
 runDiagnostics().catch(()=>{});
 
-/* Advanced interface (v1.3.0): normal page unchanged; the Advanced page
+/* Advanced interface (v1.3.1): normal page unchanged; the Advanced page
    appears only when Advanced is selected in the existing mode row.
    Same colours/logo/design: reuses .modeBtn, .caps and .secondary.
    Built with DOM nodes only, like the rest of the UI. */

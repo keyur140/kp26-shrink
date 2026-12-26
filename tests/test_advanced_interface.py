@@ -7,7 +7,7 @@ APP = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
 
 class AdvancedInterface(unittest.TestCase):
     def test_version(self):
-        self.assertIn('APP_VERSION="1.3.0"', APP)
+        self.assertIn('APP_VERSION="1.3.1"', APP)
 
     def test_advanced_only_when_selected(self):
         self.assertIn('"modeAdvanced"', APP)

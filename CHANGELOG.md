@@ -1,3 +1,7 @@
+## [1.3.1] - 2026-12-26
+
+Documentation only: the package description now records the Advanced interface (v1.3.0) and that kp26-shrink is published on PyPI. No code changes.
+
 ## Release v1.2.2 - 2026-12-26
 
 ## Unreleased v1.2.3 (app v1.2.3, engine v0.5.5-intelligent)
