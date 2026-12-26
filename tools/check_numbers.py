@@ -255,11 +255,13 @@ def add_settings(known, root):
                         (kp26store.MAX_CHUNK, "kp26store.py: MAX_CHUNK")):
         known.add("size", value // 1024, what, Known.SETTING, "KiB")
     app = (root / "app" / "app.js").read_text(encoding="utf-8")
-    m = re.search(r'const floorDb=packMode==="max"\?(\d+):(\d+);', app)
-    if not m:
-        raise SystemExit("setting not found in app/app.js: the quality limits")
-    known.add("db", int(m.group(1)), "app/app.js: quality limit of Max", Known.SETTING)
-    known.add("db", int(m.group(2)), "app/app.js: quality limit of Smart", Known.SETTING)
+    for what, line in (("pictures", r'floorDb=a\|\|packMode==="max"\?(\d+):(\d+);'),
+                       ("sounds", r'const floor=mode!=="smart"\?(\d+):(\d+);')):
+        m = re.search(line, app)
+        if not m:
+            raise SystemExit(f"setting not found in app/app.js: the quality limits for {what}")
+        known.add("db", int(m.group(1)), f"app/app.js: limit for {what} in Max and Advanced", Known.SETTING)
+        known.add("db", int(m.group(2)), f"app/app.js: limit for {what} in Smart", Known.SETTING)
     m = re.search(r"const MAX_RESTORE_BYTES=(\d+)\*1024\*\*3;", app)
     if not m:
         raise SystemExit("setting not found in app/app.js: MAX_RESTORE_BYTES")

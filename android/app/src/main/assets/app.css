@@ -23,7 +23,7 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid #ff
 button:active{transform:scale(.98)}
 input[type=search]{flex:1;min-width:160px;background:var(--panel);color:var(--text);
 border:1px solid #ffffff22;border-radius:999px;padding:12px 18px;font-size:15px}
-.filters{display:flex;gap:8px;padding:12px 18px;flex-wrap:wrap}
+.filters{display:flex;gap:8px;padding:12px 18px;flex-wrap:wrap;min-height:68px}
 .chip{background:var(--panel);border:1px solid #ffffff22;color:var(--muted);
 border-radius:999px;padding:7px 14px;cursor:pointer;font-size:13px;font-weight:700}
 .chip.on{background:var(--teal);color:#07332e;border-color:transparent}
@@ -173,3 +173,27 @@ padding:10px 14px;color:#c9fff5;font-size:14px;display:flex;gap:10px;flex-wrap:w
 p.hash{word-break:break-all;color:var(--muted)}
 #askBox{display:none;position:fixed;inset:0;background:#05081add;z-index:70;padding:24px;overflow:auto}
 #askText{line-height:1.6;overflow-wrap:anywhere}
+
+/* --- the Advanced page --- */
+#advancedPanel{margin-left:max(18px,env(safe-area-inset-left));margin-right:max(18px,env(safe-area-inset-right))}
+#advancedPanel .small{color:var(--muted);font-size:13px;margin:6px 0}
+.ownGroup{border-top:1px solid #ffffff1c;padding:4px 0}
+.ownGroup summary{padding:12px 0;line-height:1.5}
+.ownNow{color:var(--text);font-weight:400}
+.ownGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:10px;padding-bottom:10px}
+.ownCard{background:var(--panel);border:1px solid #ffffff14;border-radius:14px;padding:12px;min-width:0}
+.ownCard label{font-weight:700;display:block;margin-bottom:8px}
+.ownCard select{width:100%}
+.ownRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.ownRow button{padding:8px 16px}
+.ownCard .ownRow select{width:auto;flex:1 1 90px;min-width:0}
+#advancedPanel input[type=number],#advancedPanel input[type=text],#advancedPanel input[type=datetime-local]{
+background:var(--bg);color:var(--text);border:1px solid #ffffff22;border-radius:12px;padding:10px 12px;font-size:16px;min-height:44px}
+#advancedPanel input[type=number]{width:92px}
+#advancedPanel input[type=text]{flex:1 1 200px;min-width:0}
+#advancedPanel input[type=datetime-local]{width:100%;margin-top:8px}
+#advancedPanel input[type=range]{width:100%;accent-color:var(--gold);min-height:32px;margin:0}
+.ownLimits{color:var(--muted);font-size:12px}
+button:disabled{opacity:.45;cursor:default}
+@media (min-width:700px){#advancedPanel{max-width:1064px;margin-left:auto;margin-right:auto}}
+@media (min-width:1200px){#advancedPanel{max-width:1244px}}

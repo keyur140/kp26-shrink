@@ -280,7 +280,6 @@ public class MainActivity extends Activity {
         private final WebView webView;
         private final Map<String, File> shrinkIn = new ConcurrentHashMap<>();
         private final Map<String, File> shrinkOut = new ConcurrentHashMap<>();
-        private final java.util.Map<String, String> shrinkMeta = new java.util.concurrent.ConcurrentHashMap<>();
         public Bridge(MainActivity act, WebView webView) {
             this.act = act; this.webView = webView;
         }
@@ -502,8 +501,37 @@ public class MainActivity extends Activity {
                 return true;
             } catch (Exception e) { return false; }
         }
+        /** Smart and Max: the new video gets this part of the original's bitrate. */
         @JavascriptInterface
         public void finishShrink(final String id, int ratioPercent) {
+            VideoTranscoder.Plan plan = new VideoTranscoder.Plan();
+            plan.ratio = Math.max(5, Math.min(90, ratioPercent)) / 100.0;
+            shrinkVideo(id, plan);
+        }
+        /** Advanced: the new video gets what the person has set on the page. */
+        @JavascriptInterface
+        public void finishShrinkWith(final String id, String settings) {
+            VideoTranscoder.Plan plan = new VideoTranscoder.Plan();
+            try {
+                org.json.JSONObject s = new org.json.JSONObject(settings);
+                plan.bitrate = Math.max(50000, Math.min(50000000, s.getInt("bitrate")));
+                plan.width = Math.max(16, Math.min(7680, s.getInt("width")));
+                plan.height = Math.max(16, Math.min(7680, s.getInt("height")));
+                plan.fps = Math.max(1, Math.min(120, s.getInt("fps")));
+                plan.stretch = s.getBoolean("stretch");
+                plan.grow = s.getBoolean("grow");
+                plan.limit = Math.max(0, s.getLong("limit"));
+            } catch (Exception e) { shrinkFailed(id, e); return; }
+            shrinkVideo(id, plan);
+        }
+        private void shrinkFailed(String id, Throwable e) {
+            if (!plainId(id)) return;
+            String msg = e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage());
+            act.runOnUiThread(() -> webView.evaluateJavascript(
+                    "window.onNativeShrink&&onNativeShrink('"
+                    + id + "',false,0," + jsString(msg) + ")", null));
+        }
+        private void shrinkVideo(final String id, final VideoTranscoder.Plan plan) {
             if (!plainId(id)) return;
             new Thread(() -> {
                 try {
@@ -512,8 +540,7 @@ public class MainActivity extends Activity {
                     if (in.length() == 0) throw new Exception("empty input");
                     File out = new File(shrinkDir(), id + ".out.mp4");
                     if (out.exists()) out.delete();
-                    VideoTranscoder.transcode(in, out,
-                            Math.max(5, Math.min(90, ratioPercent)) / 100.0,
+                    VideoTranscoder.transcode(in, out, plan,
                             pct -> act.runOnUiThread(() ->
                                 webView.evaluateJavascript(
                                     "window.onNativeShrinkProgress&&"
@@ -526,37 +553,10 @@ public class MainActivity extends Activity {
                     act.runOnUiThread(() -> webView.evaluateJavascript(
                             "window.onNativeShrink&&onNativeShrink('"
                             + id + "',true," + size + ",'')", null));
-                } catch (Throwable e) {
-                    String msg = e.getClass().getSimpleName() + ": "
-                            + String.valueOf(e.getMessage());
-                    act.runOnUiThread(() -> webView.evaluateJavascript(
-                            "window.onNativeShrink&&onNativeShrink('"
-                            + id + "',false,0," + jsString(msg) + ")", null));
-                }
+                } catch (Throwable e) { shrinkFailed(id, e); }
             }).start();
         }
-                @JavascriptInterface
-        public void finishAudioShrink(String id, String mode) {
-            File in = shrinkIn.get(id); if (in == null) return;
-            File out = new File(in.getParentFile(), id + ".out.m4a"); shrinkOut.put(id, out);
-            new Thread(() -> { try {
-                AudioTranscoder.Result r = AudioTranscoder.transcode(in, out, mode, pct -> {
-                    final int p2 = pct;
-                    act.runOnUiThread(() -> webView.evaluateJavascript(
-                        "window.onNativeShrinkProgress&&onNativeShrinkProgress(\"" + id + "\"," + p2 + ")", null));
-                });
-                shrinkMeta.put(id, "{\"codec\":\"aac\",\"bitrate\":" + r.bitrate + ",\"sampleRate\":" + r.sampleRate + ",\"channels\":" + r.channels + ",\"durationUs\":" + r.durationUs + "}");
-                act.runOnUiThread(() -> webView.evaluateJavascript(
-                    "window.onNativeShrink&&onNativeShrink(\"" + id + "\",true," + out.length() + ",null)", null));
-            } catch (Exception e) {
-                String msg = e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage());
-                act.runOnUiThread(() -> webView.evaluateJavascript(
-                    "window.onNativeShrink&&onNativeShrink(\"" + id + "\",false,0," + jsString(msg) + ")", null));
-            } }).start();
-        }
         @JavascriptInterface
-        public String shrinkMeta(String id) { return shrinkMeta.getOrDefault(id, "{}"); }
-@JavascriptInterface
         public String readResultChunk(String id, long offset, int length) {
             return readPart(shrinkOut.get(id), offset, length);
         }

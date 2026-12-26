@@ -39,7 +39,7 @@ function look(){
     console.log(sh("logcat -d -t 60 *:W"));
   }catch(e){console.log(String(e).slice(0,300))}
 }
-setTimeout(()=>{console.log("FAIL  not finished after 12 minutes");look();process.exit(1)},12*60000).unref();
+setTimeout(()=>{console.log("FAIL  not finished after 15 minutes");look();process.exit(1)},15*60000).unref();
 // ---- the page inside the app
 // The page that is on the screen. Android can make the app's window again, for one
 // after the share sheet (seen once in six runs on Android 14). The old page then
@@ -187,16 +187,47 @@ async function main(){
     ok("the window of the app was made again: the library is the same",(await names()).sort().join()===before)}
 
   // 6. A video made smaller by the phone itself.
-  for(const v of want.videos){
-    await run('setMode("smart")');await share("video/mp4",v.file);
+  const madeSmaller=async(v,strategy)=>{
+    await share("video/mp4",v.file);
     await until(v.file+" in the library",async()=>(await names()).includes(v.file),240000);
     const r=await call(`async name=>{const x=(await dbAll()).map(viewOf).find(x=>x.fileName===name);const m=viewOf(x.item);const o=await openKp26(x.item.container);
       const q=o.manifest;const d=await restorePayload(o);let s="";for(let i=0;i<d.data.length;i+=32768)s+=String.fromCharCode.apply(null,d.data.subarray(i,i+32768));
       return{strategy:q.strategy,exact:q.exact_reconstruction,data:btoa(s),error:lastShrinkError}}`,v.file);
     writeFileSync(DIR+"/small-"+v.file,Buffer.from(r.data,"base64"));
-    ok(v.file+": the phone's encoder made it smaller",/^native-mediacodec/.test(r.strategy)&&!r.exact,{s:r.strategy,e:r.error});
+    ok(v.file+": the phone's encoder made it smaller",strategy.test(r.strategy)&&!r.exact,{s:r.strategy,e:r.error});
+  };
+  await run('setMode("smart")');
+  for(const v of want.videos)await madeSmaller(v,/^native-mediacodec-avc-\d+pct/);
+  // A kind of sound that the phone may not know: a copy with that sound, or no copy. Never a silent one.
+  await share("video/mp4","strange.mp4");
+  await until("strange.mp4 in the library",async()=>(await names()).includes("strange.mp4"),120000);
+  const strange=await run(`(async()=>{const x=(await dbAll()).map(viewOf).find(x=>x.fileName==="strange.mp4"),o=await openKp26(x.item.container);
+    return{exact:o.manifest.exact_reconstruction,strategy:o.manifest.strategy,sound:hasSoundTrack(new Uint8Array(o.payload)),decision:o.manifest.decision}})()`);
+  console.log("      a film with AC-3: "+JSON.stringify(strange));
+  ok("a video with a sound the phone may not know is never made silent",strange.sound===true,strange);
+
+  // 7. A sound. An old page engine has no encoder a page can use: there the sound is played and recorded, or
+  // it is kept as it is and the app says why. It must never wait for ever.
+  const wav=readFileSync(DIR+"/sound.wav").toString("base64");
+  const sound=await call(`async b64=>{const b=atob(b64),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+    await addFiles([new File([u],"sound.wav",{type:"audio/wav"})]);const v=(await dbAll()).map(viewOf).find(x=>x.fileName==="sound.wav"),m=v&&v.item.manifest;
+    return{encoder:typeof AudioEncoder!=="undefined",m:m&&{strategy:m.strategy,exact:m.exact_reconstruction,db:m.quality_db,bytes:m.payload_bytes},why:lastShrinkError}}`,wav);
+  console.log("      the sound: "+JSON.stringify(sound));
+  ok("a sound is made smaller at 15 dB or better"+(sound.encoder?"":", or kept as it is, with the reason"),
+    !!sound.m&&(!sound.m.exact&&sound.m.db>=15&&sound.m.bytes<wav.length*0.75/5||!sound.encoder&&sound.m.exact&&!!sound.why),sound);
+
+  // 8. The Advanced page: a tap opens it, and the phone's encoder does what is set there.
+  await run('document.getElementById("modeAdvanced").click()');
+  ok("a tap on Advanced opens its page",await run('packMode==="advanced"&&!document.getElementById("advancedPanel").hidden&&!!document.getElementById("own-width")'));
+  for(const v of want.own){
+    const taken=await call(`s=>{document.getElementById("advReset").click();
+      for(const k in s){const n=document.getElementById("own-"+k);n.value=s[k];n.dispatchEvent(new Event("change"))}
+      return Object.keys(s).every(k=>own[k]===s[k])}`,v.settings);
+    ok(v.file+": the page takes the settings",taken,v.settings);
+    await madeSmaller(v,/^native-mediacodec-avc \(advanced\)$/);
   }
-  // 7. The library is still there after a restart, and nothing is left over.
+
+  // 9. The library is still there after a restart, and nothing is left over.
   const all=(await names()).sort().join();
   stop();start();await connect();
   ok("the library is there after a restart",(await names()).sort().join()===all);

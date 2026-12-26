@@ -21,7 +21,7 @@ Everything needed to check the code and to repeat the benchmark is in this repos
 | The comparison with plain compressors | Yes: step 5 |
 | The collision demo | Yes: step 6 |
 | The live app equals the repository | Yes: step 7 |
-| The checks of the app in a real browser | Not from this repository. They were run by hand with a script ([`ISSUES.md`](ISSUES.md), A8) |
+| The checks of the app in a real browser | `node tests/app_in_browser.mjs`, with Node 22, Chrome or Chromium and ffmpeg. The checks of 25 Dec 2026 were run by hand with another script, which is not in this repository ([`ISSUES.md`](ISSUES.md), A8) |
 | The phone test and the real video | **No.** The files are private. The numbers are written records ([`ISSUES.md`](ISSUES.md), B5) |
 | The registered test (benchmark v2) | Not yet. It is not built ([`OSF_REGISTRATION.md`](OSF_REGISTRATION.md)) |
 

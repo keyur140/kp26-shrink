@@ -34,7 +34,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <header>
   <h1><svg class="logo" width="44" height="44" viewBox="0 0 512 512" aria-label="KP26 logo"><rect width="512" height="512" rx="110" fill="#0b1026"/><text x="256" y="300" text-anchor="middle" font-family="Arial" font-size="190" font-weight="800" fill="#f6c453">K26</text><text x="256" y="390" text-anchor="middle" font-family="Arial" font-size="56" font-weight="700" fill="#2dd4bf">SHRINK OS</text></svg> KP26 <span class="gold">Shrink OS</span></h1>
   <div class="sub">Your sealed storage · exact, perceptual, regenerative · verified in your hand</div>
-  <div class="stats" id="stats"></div>
+  <!-- The numbers come when the library has been read. Their places are kept, so that no button moves then. -->
+  <div class="stats" id="stats"><div class="stat"><b>…</b>items sealed</div><div class="stat"><b>…</b>original</div><div class="stat"><b>…</b>stored</div><div class="stat"><b>…</b>library shrink</div><div class="stat"><b>…</b>total saved</div><div class="stat"><b>…</b>biggest win</div></div>
 </header>
 
 <div class="updateBar" id="updateBar" hidden><span id="updateText"></span><button type="button" id="updateBtn">Update</button><button type="button" class="secondary" id="updateLater">Later</button></div>
@@ -46,8 +47,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 <button type="button" id="modeExact" class="modeBtn">Exact · identical</button>
 <button type="button" id="modeSmart" class="modeBtn active">Smart shrink</button>
 <button type="button" id="modeMax" class="modeBtn">Max shrink</button>
+<button type="button" id="modeAdvanced" class="modeBtn" aria-controls="advancedPanel">⚙ Advanced</button>
 </div>
-<div class="modeNote" id="modeNote"></div>
+<div class="modeNote" id="modeNote">Smart keeps a smaller copy of a photo, a video or a sound, NOT the original. Keep the original yourself, or add it in Exact mode too. Other files are always kept exact.</div>
 <button type="button" id="addBtn">＋ Add to library</button>
   <button type="button" class="secondary" id="openBtn">Open .kp26</button>
   <button type="button" class="secondary" id="checkBtn">Is this the original?</button>
@@ -57,6 +59,7 @@ SPDX-License-Identifier: AGPL-3.0-only
   <input type="file" id="checkInput" hidden>
   <input type="file" id="keyInput" hidden>
 </div>
+<section class="caps" id="advancedPanel" aria-label="Advanced settings" hidden></section>
 <div class="hint" id="hint">Everything is sealed with SHA-256 and stays on this device.</div>
 <div class="filters" id="filters" role="group" aria-label="Show only"></div>
 <div class="toolbar tight">
@@ -82,7 +85,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <li><b>Version:</b> <span id="verLine"></span></li>
 <li><b>Updates:</b> <span id="updateHow"></span> <span id="updateStatus"></span></li>
 <li><b>Exact · identical:</b> bit-identical storage, SHA-256 seal proves it.</li>
-<li><b>Smart / Max shrink:</b> photos shrink to WebP only if measured PSNR vs the original passes the gate (Smart &ge;30 dB, Max &ge;24 dB), else held exact and declared. Videos transcode natively on Android (MediaCodec AVC, 720p max) or in browser — video quality is declared perceptual and NOT measured in-app (quality_db null, never claimed). Audio recodes in Smart (stereo, up to 44.1 kHz, AAC capped at 96 kbit/s) and Max (mono, up to 32 kHz, AAC capped at 40 kbit/s), each also capped below the source bitrate and kept only if decoded SNR/duration/RMS checks pass; otherwise the exact payload is held and declared. Exact mode and other files use gzip exact, and Download restores the stored bytes + name, SHA-256 checked. Audio tags/cover art are not preserved in Smart/Max. Every .kp26 open/verify recomputes all entry hashes and the Merkle root.</li>
+<li><b>Smart / Max shrink:</b> photos shrink to WebP only if measured PSNR vs the original passes the gate (Smart &ge;30 dB, Max &ge;24 dB), else held exact and declared. Videos transcode natively on Android (MediaCodec AVC, 720p max) or in browser — video quality is declared perceptual and NOT measured in-app (quality_db null, never claimed). Sound is encoded again in Smart (at most 2 channels and 96 kbit/s) and Max (1 channel, at most 40 kbit/s), as AAC where the browser can write it, else as Opus. The copy is decoded and compared with the original (Smart &ge;15 dB, Max &ge;8 dB SNR, same length and loudness); otherwise the file is held exact and declared. Exact mode and other files use gzip exact, and Download restores the stored bytes + name, SHA-256 checked. Sound tags and cover art are not carried in Smart/Max. Every .kp26 open/verify recomputes all entry hashes and the Merkle root.</li>
+<li><b>Advanced:</b> your own size limit, pixels, shape, formats, quality, bitrates, pictures a second, channels and date. The gates are those of Max. The container lists the settings it was made with.</li>
 <li><b>Downloads:</b> Download file saves the real file to Downloads/KP26; Download .kp26 saves the sealed container there too.</li>
 <li><b>.kp26 files:</b> tap a downloaded .kp26 file and choose KP26 Shrink OS — it opens here, seal checked. Files made by the Python tool open here too, also bundles of several files. Where the container holds the original, Download gives it back byte for byte, whichever compressor packed it (gzip, zstd, xz, bzip2, brotli). Recipes are left to the Python tool.</li>
 <li><b>Is this the original?</b> Pick any file and the app says whether it is, byte for byte, the original of something in your library. A smaller copy also finds its original by itself when both are in the library.</li>

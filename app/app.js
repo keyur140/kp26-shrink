@@ -10,7 +10,7 @@
    carries a content security policy that allows scripts and styles from these
    files only, so there is no script and no style inside index.html itself. */
 "use strict";
-const APP_VERSION="1.3.1";
+const APP_VERSION="1.3.2";
 // Phones with Android 8 and 9 can have a browser part from before 2019, which
 // cannot read a file this way yet.
 if(!Blob.prototype.arrayBuffer)
@@ -357,6 +357,105 @@ function kindOf(name,type){
   return"file";
 }
 let lastShrinkError="";
+/* ---------- the person's own settings (the Advanced page) ----------
+   Only what the code below really uses stands here. tests/app_in_browser.mjs
+   changes every one of these in a real browser and looks at the file that
+   comes out, so a setting that does nothing cannot come back.
+   Left out, because a page in a browser cannot do it: MP3 and AVIF files, a
+   second encoding pass, carrying tags or a colour profile over to a new file. */
+const OWN_NUMBERS=[
+  // key, group, words, smallest, largest, step, unit, values to pick from
+  ["target","all","Size limit",1,500,1,"MB",[[1,"1 MB"],[5,"5 MB"],[10,"10 MB"],[16,"16 MB, messaging"],[25,"25 MB, email"],[100,"100 MB"]]],
+  ["width","size","Largest width",16,7680,16,"px",[[640,"640"],[1280,"1280"],[1920,"1920"],[2560,"2560"],[3840,"3840 (4K)"]]],
+  ["height","size","Largest height",16,7680,16,"px",[[640,"640"],[720,"720"],[1080,"1080"],[1920,"1920"],[2160,"2160 (4K)"]]],
+  ["quality","photo","Photo quality",1,100,1,"%",[[50,"50, small"],[62,"62"],[75,"75"],[82,"82, like Smart"],[90,"90, high"],[100,"100, highest"]]],
+  ["denoise","photo","Remove noise",0,100,5,"%",[[0,"Off"],[25,"Light"],[50,"Medium"],[80,"Strong"]]],
+  ["sharpen","photo","Sharpen",0,100,5,"%",[[0,"Off"],[25,"Light"],[50,"Medium"],[80,"Strong"]]],
+  ["vbit","video","Video bitrate",100,50000,100,"kbit/s",[[400,"400, tiny"],[1200,"1200"],[2500,"2500, like Smart"],[5000,"5000, HD"],[12000,"12000, 4K"]]],
+  ["fps","video","Most pictures a second",1,120,1,"",[[12,"12"],[24,"24, film"],[30,"30"],[60,"60"]]],
+  ["abit","sound","Sound bitrate",8,512,8,"kbit/s",[[32,"32, speech"],[48,"48"],[96,"96, like Smart"],[128,"128"],[192,"192"],[320,"320, high"]]]
+];
+const OWN_CHOICES=[
+  // key, group, words, [value, words]
+  ["limit","all","Use the size limit",[["off","Off"],["on","On"]]],
+  ["date","all","Date of the file",[["keep","Write it into the container"],["none","Leave it out"],["own","Write the date below"]]],
+  ["fit","size","Shape",[["contain","Keep the whole picture"],["cover","Fill the size, cut the rest"],["stretch","Stretch to the size"]]],
+  ["upscale","size","Pictures that are smaller",[["never","Never make larger"],["allow","Make larger"]]],
+  ["img","photo","Photo format",[["webp","WebP"],["jpeg","JPEG"],["png","PNG, no loss"]]],
+  ["alpha","photo","See-through parts",[["preserve","Keep"],["flatten","Fill with white"]]],
+  ["vid","video","Video format",[["auto","Automatic"],["webm","WebM"],["mp4","MP4"]]],
+  ["aud","sound","Sound format",[["auto","Automatic"],["aac","AAC"],["opus","Opus"]]],
+  ["channels","sound","Channels",[["original","As in the file, at most 2"],["mono","One (mono)"]]],
+  ["rate","sound","Samples a second",[["48000","48,000, all tones"],["24000","24,000"],["16000","16,000, speech"],["8000","8,000, like a telephone"]]]
+];
+const OWN_START={target:10,width:1920,height:1920,quality:82,denoise:0,sharpen:0,vbit:2500,fps:30,abit:96,
+  limit:"off",date:"keep",ownDate:"",fit:"contain",upscale:"never",img:"webp",alpha:"preserve",vid:"auto",
+  aud:"auto",channels:"original",rate:"48000"};
+function ownSettings(from){
+  // Settings that were stored, loaded or typed, each brought back to what is
+  // allowed. Anything else in `from` is left behind.
+  const s={...OWN_START},f=from!==null&&typeof from==="object"?from:{};
+  for(const[k,,,low,high]of OWN_NUMBERS){
+    const v=Math.round(Number(has(f,k)&&f[k]!==""&&f[k]!==null?f[k]:s[k]));
+    if(Number.isFinite(v))s[k]=Math.min(high,Math.max(low,v));
+  }
+  for(const[k,,,list]of OWN_CHOICES)if(has(f,k)&&list.some(c=>c[0]===f[k]))s[k]=f[k];
+  if(has(f,"ownDate")&&/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(f.ownDate))s.ownDate=f.ownDate.slice(0,16);
+  return s;
+}
+let own=ownSettings(null);
+const advanced=()=>packMode==="advanced"?own:null;
+const limitBytes=a=>a&&a.limit==="on"?a.target*1000000-4096:Infinity;  // the container needs a little room too
+function settingsFor(kind,a){
+  // What was set, for the manifest: only what counts for this kind of file.
+  const groups={image:["all","size","photo"],video:["all","size","video"],audio:["all","sound"]}[kind]||["all"];
+  const out={};
+  for(const[k,group]of[...OWN_NUMBERS,...OWN_CHOICES])if(groups.includes(group))out[k]=a[k];
+  if(kind==="video")out.abit=a.abit;
+  if(a.limit!=="on")delete out.target;
+  return out;
+}
+function dateOfFile(file,a){
+  // The date that goes into the container on the person's wish, as ISO text, or null.
+  const at=a.date==="keep"?file.lastModified:a.date==="own"&&a.ownDate?Date.parse(a.ownDate):NaN;
+  return Number.isFinite(at)&&at>0&&at<8.64e15?new Date(at).toISOString():null;
+}
+function fitBox(width,height,a){
+  // The size of the new picture, and the part of the old one that it shows.
+  const grow=a.upscale==="allow",whole={x:0,y:0,w:width,h:height};
+  const size=(w,h)=>({width:Math.max(1,Math.round(w)),height:Math.max(1,Math.round(h))});
+  if(a.fit==="stretch")return{...size(grow?a.width:Math.min(a.width,width),
+    grow?a.height:Math.min(a.height,height)),part:whole};
+  if(a.fit==="cover"){
+    const shape=a.width/a.height,w=Math.min(width,height*shape),h=Math.min(height,width/shape);
+    const scale=grow?a.width/w:Math.min(1,a.width/w);
+    return{...size(w*scale,h*scale),part:{x:(width-w)/2,y:(height-h)/2,w,h}};
+  }
+  const scale=Math.min(grow?Infinity:1,a.width/width,a.height/height);
+  return{...size(width*scale,height*scale),part:whole};
+}
+function middleOf9(v){
+  // The middle one of nine numbers, by the shortest known row of comparisons. Changes v.
+  const s=(a,b)=>{if(v[a]>v[b]){const t=v[a];v[a]=v[b];v[b]=t}};
+  s(1,2);s(4,5);s(7,8);s(0,1);s(3,4);s(6,7);s(1,2);s(4,5);s(7,8);s(0,3);
+  s(5,8);s(4,7);s(3,6);s(1,4);s(2,5);s(4,7);s(4,2);s(6,4);s(4,2);
+  return v[4];
+}
+function retouch(px,width,height,denoise,sharpen){
+  // px: the RGBA bytes of a picture, changed in place. Noise: every value goes
+  // the given part of the way (0 to 1) to the middle value of the 3 x 3 pixels
+  // around it. Edges: every value moves away from the mean of those nine. The
+  // outermost pixels and the transparency stay as they are.
+  const nine=new Int16Array(9),pass=change=>{
+    const old=px.slice();
+    for(let y=1;y<height-1;y++)for(let x=1;x<width-1;x++)for(let ch=0;ch<3;ch++){
+      const at=(y*width+x)*4+ch;let i=0,sum=0;
+      for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++)sum+=nine[i++]=old[at+(dy*width+dx)*4];
+      px[at]=change(old[at],sum);          // px is clamped to 0..255 by its type
+    }};
+  if(denoise>0)pass(v=>v+(middleOf9(nine)-v)*denoise);
+  if(sharpen>0)pass((v,sum)=>v+(v-sum/9)*sharpen*2);
+}
 function isAnimated(b){
   // True for a GIF with more than one picture, an animated PNG, an animated
   // WebP and an AVIF sequence. The app shrinks a picture by drawing it once,
@@ -471,19 +570,42 @@ function webmFacts(b){
   if(sawTracks&&!soundTracks)facts.channels=0;
   return facts;
 }
+function hasSoundTrack(b){
+  // Whether a video file says that it has a sound track; null when it cannot
+  // be read. A kind of sound that the browser or the phone does not know is
+  // not shown to the app at all, and a copy would lose it without a word.
+  const channels=webmFacts(b).channels;
+  if(channels!==null)return channels>0;
+  // MP4, MOV and 3GP are boxes in boxes. The last of these says what a track holds.
+  const way=["moov","trak","mdia","hdlr"],four=at=>String.fromCharCode(...b.subarray(at,at+4)),
+    number=at=>((b[at]<<24)|(b[at+1]<<16)|(b[at+2]<<8)|b[at+3])>>>0;
+  let tracks=0,sounds=0,steps=0;
+  const walk=(at,end,deep)=>{
+    while(at+8<=end&&++steps<100000){
+      let size=number(at),head=8;
+      if(size===1){if(at+16>end)return;size=number(at+8)*4294967296+number(at+12);head=16}
+      else if(size===0)size=end-at;                            // it goes on to the end
+      if(size<head)return;                                     // damaged
+      const stop=Math.min(end,at+size);
+      if(four(at+4)===way[deep]){
+        if(deep<3)walk(at+head,stop,deep+1);
+        else if(at+head+12<=stop){tracks++;if(four(at+head+8)==="soun")sounds++}
+      }
+      at+=size;
+    }
+  };
+  walk(0,b.length,0);
+  return tracks?sounds>0:null;
+}
 function recordedVideoReductions(v){
   // What a video that the browser played and recorded again does not carry,
   // in plain sentences. `v.facts` is what the recorded file itself says.
   const list=["the video is played and recorded again; its quality is not measured in the app",
     "the picture is "+v.width+" x "+v.height+" pixels (the original is "+v.originalWidth+" x "+
-    v.originalHeight+"), at up to 30 frames a second"];
+    v.originalHeight+"), at up to "+(v.fps||30)+" frames a second"];
   const kept=v.facts?v.facts.channels:null,had=v.soundChannels||null;
-  if(!v.canHandOver)
-    list.push("sound is not carried: this browser cannot pass the sound of a video on to the app");
-  else if(!v.soundTracks)
-    list.push("no sound is recorded: this browser found no sound track in the video");
-  else if(kept===0)
-    list.push("sound is not carried: the recorder wrote no sound track");
+  if(!v.soundTracks)
+    list.push("no sound is recorded: no sound track was found in the video");
   else if(kept&&had&&kept<had)
     list.push("the sound is recorded again with a lossy codec, as "+kept+" channel"+(kept===1?"":"s")+
       " where the original has "+had+": the channels are mixed down");
@@ -491,6 +613,8 @@ function recordedVideoReductions(v){
     list.push("the sound is recorded again with a lossy codec; the original has "+had+
       " channels, and the app could not read how many the recording keeps");
   else list.push("the sound is recorded again with a lossy codec");
+  if(v.soundTracks&&v.early)
+    list.push("the sound can come about a tenth of a second before the picture");
   if(v.facts&&v.facts.length===false)
     list.push("the recorded file does not state how long it is: a player may show no length for it");
   list.push("other tracks and tags are not carried");
@@ -503,7 +627,7 @@ function addSummary(added,keptExact,notAdded,cancelled){
   if(added)said.push(added+" item(s) sealed into your library ✓");
   const tell=(list,many)=>{if(list.length===1)said.push(list[0]);
     else if(list.length>1)said.push(list.length+" "+many+"; the first: "+list[0])};
-  tell(keptExact,"pictures were kept exact");
+  tell(keptExact,"files were kept exact");
   tell(notAdded,"files were not added");
   if(cancelled)said.push("Cancelled: the files after that were not added");
   return said.join(" · ");
@@ -540,58 +664,103 @@ async function imagePsnrDb(originalBmp, candidateBlob, width, height){
   }catch(e){return null;}
 }
 async function shrinkImage(file,bytes){
-  // Quality gate: Smart >= 30 dB, Max >= 24 dB measured PSNR vs the
-  // original at output dimensions. Candidates failing the gate are
+  // Quality gate: Smart >= 30 dB, Max and Advanced >= 24 dB measured PSNR vs
+  // the original at output dimensions. Candidates failing the gate are
   // rejected (recorded in the decision), never silently accepted;
   // if none pass, return null and the file is held exact, declared.
-  const floorDb=packMode==="max"?24:30;
+  const a=advanced(),floorDb=a||packMode==="max"?24:30;
   try{
     if(isAnimated(bytes)){
       lastShrinkError="the picture is an animation; a shrunk copy would keep only its first frame";
       return null;}
     const bmp=await createImageBitmap(file);
-    const maxEdge=(window.KP26_ADVANCED&&KP26_ADVANCED.active)?Math.max(KP26_ADVANCED.width,KP26_ADVANCED.height):packMode==="max"?1280:1920;
-    const scale=Math.min(1,maxEdge/Math.max(bmp.width,bmp.height));
-    const canvas=document.createElement("canvas");
-    canvas.width=Math.max(1,Math.round(bmp.width*scale));
-    canvas.height=Math.max(1,Math.round(bmp.height*scale));
-    canvas.getContext("2d").drawImage(bmp,0,0,canvas.width,canvas.height);
-    const qualities=(window.KP26_ADVANCED&&KP26_ADVANCED.active)?[KP26_ADVANCED.quality/100,Math.max(0.1,KP26_ADVANCED.quality/100-0.14)]:packMode==="max"?[0.68,0.5,0.38]:[0.82,0.68];
-    let best=null,written=0,reached=0;const trials=[];
-    for(const q of qualities){
-      const blob=await new Promise(r=>canvas.toBlob(r,"image/webp",q));
-      // A browser that cannot write WebP hands back a PNG instead. That is
-      // not the candidate that was asked for, and it is not stored as one.
-      if(!blob||blob.type!=="image/webp")continue;
+    const maxEdge=packMode==="max"?1280:1920,small=Math.min(1,maxEdge/Math.max(bmp.width,bmp.height));
+    const box=a?fitBox(bmp.width,bmp.height,a):{width:Math.max(1,Math.round(bmp.width*small)),
+      height:Math.max(1,Math.round(bmp.height*small)),part:{x:0,y:0,w:bmp.width,h:bmp.height}};
+    const type="image/"+(a?a.img:"webp"),kindName={webp:"WebP",jpeg:"JPEG",png:"PNG"}[type.slice(6)],
+      limit=limitBytes(a),white=!!a&&(a.alpha==="flatten"||a.img==="jpeg");
+    const drawn=scale=>{
+      // The picture as it was asked for: cut, sized, filled, cleaned.
+      const canvas=document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(box.width*scale));
+      canvas.height=Math.max(1,Math.round(box.height*scale));
+      const pen=canvas.getContext("2d");
+      if(white){pen.fillStyle="#fff";pen.fillRect(0,0,canvas.width,canvas.height)}
+      if(a)pen.imageSmoothingQuality="high";
+      const p=box.part;
+      pen.drawImage(bmp,p.x,p.y,p.w,p.h,0,0,canvas.width,canvas.height);
+      if(a&&(a.denoise||a.sharpen)){
+        const image=pen.getImageData(0,0,canvas.width,canvas.height);
+        retouch(image.data,canvas.width,canvas.height,a.denoise/100,a.sharpen/100);
+        pen.putImageData(image,0,0);}
+      return canvas;};
+    let written=0,reached=0,overLimit=0;const trials=[];
+    const attempt=async(canvas,q)=>{
+      const blob=await new Promise(r=>canvas.toBlob(r,type,q));
+      // A browser that cannot write this format hands back a PNG instead. That
+      // is not the candidate that was asked for, and it is not stored as one.
+      if(!blob||blob.type!==type)return null;
       written++;
-      const psnr=await imagePsnrDb(bmp,blob,canvas.width,canvas.height);
-      trials.push({q,bytes:blob.size,psnr_db:psnr});
+      // Measured against the picture that was asked for: a cut or a cleaned
+      // picture is what the person wanted, not a loss of the format.
+      const psnr=await imagePsnrDb(a?canvas:bmp,blob,canvas.width,canvas.height);
+      if(trials.length<64)trials.push({q:+q.toFixed(3),bytes:blob.size,psnr_db:psnr});
       const passes=psnr!==null&&psnr>=floorDb;
       if(passes)reached++;
-      if(passes&&blob.size<file.size&&(!best||blob.size<best.blob.size))
-        best={blob,q,psnr};
+      if(blob.size>limit)overLimit++;
+      return{blob,q,psnr,passes,canvas};};
+    const better=(x,best)=>x&&x.passes&&x.blob.size<file.size&&x.blob.size<=limit&&(!best||x.blob.size<best.blob.size)?x:best;
+    let best=null;
+    if(!a){
+      const canvas=drawn(1);
+      for(const q of packMode==="max"?[0.68,0.5,0.38]:[0.82,0.68])best=better(await attempt(canvas,q),best);
+    }else for(let scale=1;!best;scale*=0.8){
+      // First as it was set. Over the size limit: a lower quality, the highest
+      // that fits and still passes the gate, and only then fewer pixels.
+      const canvas=drawn(scale),first=await attempt(canvas,a.quality/100);
+      best=better(first,null);
+      if(best||!first||first.blob.size<=limit||Math.max(canvas.width,canvas.height)<64)break;
+      if(a.img==="png")continue;
+      for(let low=0.05,high=a.quality/100,i=0;i<5&&high>low;i++){
+        const q=(low+high)/2,t=await attempt(canvas,q);
+        if(!t)break;
+        if(t.blob.size<=limit){low=q;if(better(t,null))best=t}else high=q;
+      }
     }
-    // What the shrunk copy does not carry. Tags are lost with every picture
-    // that a browser draws and writes again; the profile and the size depend
-    // on the picture.
-    const reductions=["tags such as camera data, date and place are not carried"];
-    const profile=ownColourProfile(bytes);
-    if(profile!==false)reductions.push((profile
-      ?"the picture's own colour profile is not carried"
-      :"a colour profile of the picture's own, if it has one, is not carried")+
-      ": the colours are converted to sRGB, the standard colour space of the web, and colours that sRGB cannot hold are lost");
-    if(canvas.width!==bmp.width||canvas.height!==bmp.height)
-      reductions.push("the picture is made smaller: "+canvas.width+" x "+canvas.height+
-        " pixels instead of "+bmp.width+" x "+bmp.height);
-    if(best)return{data:new Uint8Array(await best.blob.arrayBuffer()),ext:"webp",
-      strategy:"webp-q"+Math.round(best.q*100)+"-trial"+qualities.length+" ("+packMode+")",
-      exact:false,quality_db:best.psnr,quality_floor_db:floorDb,
-      quality_measured:true,quality_trials:trials,reductions,
-      output_width:canvas.width,output_height:canvas.height};
-    lastShrinkError=!written?"this browser cannot write WebP pictures"
-      :reached?"no WebP candidate that reached "+floorDb+" dB was smaller than the file itself"
-      :"image quality gate: no WebP candidate reached "+floorDb+
-      " dB PSNR (trials: "+trials.map(x=>"q"+x.q+"="+(x.psnr_db===null?"unmeasured":x.psnr_db+"dB")).join(", ")+")";
+    if(best){
+      const canvas=best.canvas,p=box.part;
+      // What the shrunk copy does not carry. Tags are lost with every picture
+      // that a browser draws and writes again; the profile and the size depend
+      // on the picture.
+      const reductions=["tags such as camera data, date and place are not carried, nor is anything else inside the file, such as the film of a motion photo"];
+      const profile=ownColourProfile(bytes);
+      if(profile!==false)reductions.push((profile
+        ?"the picture's own colour profile is not carried"
+        :"a colour profile of the picture's own, if it has one, is not carried")+
+        ": the colours are converted to sRGB, the standard colour space of the web, and colours that sRGB cannot hold are lost");
+      if(p.w<bmp.width||p.h<bmp.height)
+        reductions.push("the picture is cut to another shape: only the middle "+Math.round(p.w)+" x "+Math.round(p.h)+
+          " of "+bmp.width+" x "+bmp.height+" pixels is kept");
+      if(a&&a.fit==="stretch"&&Math.abs(canvas.width/canvas.height*bmp.height/bmp.width-1)>0.01)
+        reductions.push("the picture is stretched to another shape");
+      if(canvas.width!==bmp.width||canvas.height!==bmp.height)
+        reductions.push("the picture is made "+(canvas.width*canvas.height>p.w*p.h?"larger":"smaller")+": "+canvas.width+" x "+canvas.height+
+          " pixels instead of "+bmp.width+" x "+bmp.height);
+      if(white)reductions.push("see-through parts, if the picture has any, are filled with white");
+      if(a&&a.denoise)reductions.push("noise is removed ("+a.denoise+" %): fine detail is softer");
+      if(a&&a.sharpen)reductions.push("edges are sharpened ("+a.sharpen+" %)");
+      return{data:new Uint8Array(await best.blob.arrayBuffer()),ext:type==="image/jpeg"?"jpg":type.slice(6),
+        strategy:a?(type==="image/png"?"png":type.slice(6)+"-q"+Math.round(best.q*100))+" (advanced)"
+          :"webp-q"+Math.round(best.q*100)+"-trial"+(packMode==="max"?3:2)+" ("+packMode+")",
+        exact:false,quality_db:best.psnr,quality_floor_db:floorDb,
+        quality_measured:true,quality_trials:trials,reductions,
+        ...(a?{quality_note:"PSNR against the picture as it was asked for: at the new size, after any cutting, filling and cleaning"}:{}),
+        output_width:canvas.width,output_height:canvas.height};}
+    lastShrinkError=!written?"this browser cannot write "+kindName+" pictures"
+      :!reached?"image quality gate: no "+kindName+" candidate reached "+floorDb+
+        " dB PSNR (trials: "+trials.slice(0,6).map(x=>"q"+x.q+"="+(x.psnr_db===null?"unmeasured":x.psnr_db+"dB")).join(", ")+")"
+      :overLimit===written?"no "+kindName+" picture that reached "+floorDb+" dB came under the limit of "+a.target+" MB"
+      :"no "+kindName+" candidate that reached "+floorDb+" dB was smaller than the file itself";
   }catch(e){lastShrinkError="image shrink failed: "+e.message;}
   return null;
 }
@@ -614,13 +783,18 @@ function b64encodeChunk(u8){
     bin+=String.fromCharCode.apply(null,u8.subarray(i,i+step));
   return btoa(bin);
 }
-async function shrinkVideoNative(file){
-  const bridge=window.KP26Android;
+async function shrinkVideoNative(file,named){
+  // named: whether the file says that it has a sound track (hasSoundTrack).
+  const bridge=window.KP26Android,a=advanced();
   if(!bridge){lastShrinkError="native bridge missing (browser mode)";return null;}
+  // The phone's own encoder writes MP4 and keeps the whole picture or
+  // stretches it. What else was asked for is done by the page's recorder.
+  if(a&&(a.vid==="webm"||a.fit==="cover"||!bridge.finishShrinkWith)){
+    lastShrinkError="the phone's encoder cannot do these settings";return null;}
   if(!bridge.beginShrink||!bridge.finishShrink){
     lastShrinkError="native bridge methods hidden: "+Object.keys(bridge).join(",");
     toast("Native shrink unavailable: "+lastShrinkError);return null;}
-  const id="v"+Date.now().toString(36);
+  const id="v"+Date.now().toString(36),limit=limitBytes(a);
   try{
     if(!bridge.beginShrink(id))return null;
     const CHUNK=512*1024;
@@ -629,11 +803,18 @@ async function shrinkVideoNative(file){
       if(!bridge.appendChunk(id,b64encodeChunk(part)))throw new Error("upload chunk failed");
       progress(Math.round(off/file.size*20),"Sending video to native shrinker…");
     }
-    for(const ratio of (packMode==='max'?[18,10]:[35,18])){
+    // Smart and Max: a part of the original's bitrate. Advanced: the bitrate
+    // that was set, and once more with less when the limit was missed.
+    let bitrate=a?a.vbit*1000:0,over=0;
+    for(const ratio of a?[0,0,0]:packMode==='max'?[18,10]:[35,18]){
       const size=await new Promise((resolve,reject)=>{
         nativeShrinkWaiters[id]={resolve,reject};
-        bridge.finishShrink(id,ratio);
+        if(a)bridge.finishShrinkWith(id,JSON.stringify({bitrate,width:a.width,height:a.height,fps:a.fps,
+          stretch:a.fit==="stretch",grow:a.upscale==="allow",limit:Number.isFinite(limit)?limit:0}));
+        else bridge.finishShrink(id,ratio);
       });
+      if(size>limit){over=size;bitrate=Math.max(60000,Math.round(bitrate*limit/size*0.85));
+        toast("Over the limit, once more with a lower bitrate…");continue;}
       if(size>0&&size<file.size){
         const out=new Uint8Array(size);
         for(let off=0;off<size;off+=CHUNK){
@@ -641,16 +822,21 @@ async function shrinkVideoNative(file){
           const bin=atob(b64);
           for(let i=0;i<bin.length;i++)out[off+i]=bin.charCodeAt(i);
         }
+        if(named&&hasSoundTrack(out)===false)throw new Error("the phone does not know the sound of this video");
         bridge.cleanupShrink(id);
         return{data:out,ext:"mp4",
-          strategy:"native-mediacodec-avc-"+ratio+"pct (720p max)",exact:false,quality_db:null,quality_measured:false,quality_note:"video PSNR not measured in-app; perceptual transcode declared, not quality-gated",
+          strategy:a?"native-mediacodec-avc (advanced)":"native-mediacodec-avc-"+ratio+"pct (720p max)",exact:false,quality_db:null,quality_measured:false,quality_note:"video PSNR not measured in-app; perceptual transcode declared, not quality-gated",
           reductions:["the video is encoded again; its quality is not measured in the app",
-            "the longer side of the picture is at most 1,280 pixels",
+            a?"the picture is at most "+a.width+" x "+a.height+" pixels, at up to "+a.fps+" pictures a second"+
+              (a.fit==="stretch"?", stretched to that shape where the original is larger":"")
+             :"the longer side of the picture is at most 1,280 pixels",
             "one video track and one sound track are kept, the sound as it is; other tracks and tags are not carried"]};
       }
+      if(a){lastShrinkError="the phone's new video was not smaller than the original";break;}
       toast("Video already small — trying max shrink…");
     }
     bridge.cleanupShrink(id);
+    if(over)lastShrinkError="the new video stayed over the limit of "+a.target+" MB";
     return null;
   }catch(e){
     try{bridge.cleanupShrink(id)}catch(_){}
@@ -658,74 +844,183 @@ async function shrinkVideoNative(file){
     return null;
   }
 }
-async function shrinkVideo(file){
-  return new Promise(resolve=>{
-    // The address carries a video type or none. So it is never a page of
-    // text or HTML, whatever type the picked file claims to have.
-    const type=/^video\/[\w.+-]+$/.test(file.type||"")?file.type:"";
-    const url=URL.createObjectURL(new Blob([file],{type}));
-    const video=document.createElement('video');
+const VIDEO_TYPES={webm:['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'],
+  mp4:['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1.42E01E,opus','video/mp4']};
+function videoType(format){
+  // The first type this browser can record, or undefined.
+  const list=format==="webm"||format==="mp4"?VIDEO_TYPES[format]:[...VIDEO_TYPES.webm,'video/mp4'];
+  return window.MediaRecorder&&list.find(c=>MediaRecorder.isTypeSupported(c));
+}
+function videoRates(a,fileBytes,seconds,factor){
+  // Bits a second for the picture and for the sound. A size limit lowers
+  // both: the sound gets at most a quarter, and a tenth stays free.
+  const s=Math.max(1,seconds);
+  if(!a)return{picture:Math.max(400000,Math.min(2500000,Math.floor(fileBytes*8/s*(packMode==='max'?0.18:0.35)))),sound:96000};
+  const all=limitBytes(a)*8*0.9/s,sound=Math.min(a.abit*1000,all/4);
+  return{picture:Math.round(Math.min(a.vbit*1000,all-sound)*factor),sound:Math.round(sound)};
+}
+async function shrinkVideo(file,named){
+  // Over a size limit the video is recorded again with a lower bitrate, twice at most.
+  const a=advanced(),limit=limitBytes(a);let factor=1,shrunk=null;
+  for(let round=0;round<3;round++){
+    shrunk=await recordVideo(file,named,a,factor);
+    if(!shrunk||shrunk.data.length<=limit)return shrunk;
+    factor*=limit/shrunk.data.length*0.85;
+  }
+  lastShrinkError="the new video stayed over the limit of "+a.target+" MB";
+  return null;
+}
+async function soundInStep(video){
+  // The sound of a playing video, taken through the page's own sound path: so
+  // it stays in step with the picture. Nothing of it is heard. Null while the
+  // browser does not let this page play sound; it may wait for a first tap.
+  let audio=null;
+  try{
+    audio=new AudioContext({sampleRate:SOUND_RATE});
+    await Promise.race([audio.resume(),new Promise((_,no)=>setTimeout(no,1000))]);
+    const out=audio.createMediaStreamDestination();
+    audio.createMediaElementSource(video).connect(out);
+    return{track:out.stream.getAudioTracks()[0],close:()=>{audio.close().catch(()=>{})}};
+  }catch(e){if(audio)audio.close().catch(()=>{});return null}
+}
+async function recordVideo(file,named,a,factor,straight){
+  // Plays the video, draws every picture and records that with the sound, so
+  // it takes as long as the video lasts. Null when it cannot be done or when
+  // the copy would not be whole; lastShrinkError says why.
+  // The address carries a video type or none. So it is never a page of
+  // text or HTML, whatever type the picked file claims to have.
+  const type=/^video\/[\w.+-]+$/.test(file.type||"")?file.type:"";
+  const url=URL.createObjectURL(new Blob([file],{type})),video=document.createElement('video');
+  const cannot=why=>{lastShrinkError=why;return null};
+  const once=(from,name)=>new Promise(r=>from.addEventListener(name,r,{once:true}));
+  let over=false,lamp=null,sound=null,look=null,fail;
+  const failed=new Promise((_,no)=>{fail=why=>no({why})});failed.catch(()=>{});
+  const orFail=what=>Promise.race([what,failed]);
+  try{
+    video.onerror=()=>fail("this browser cannot read the video (format not supported here, or the file is damaged)");
     video.muted=true;video.playsInline=true;video.src=url;
-    video.onloadedmetadata=async()=>{
-      try{
-        const scale=Math.min(1,1280/Math.max(video.videoWidth,1));
-        const canvas=document.createElement('canvas');
-        canvas.width=Math.round(video.videoWidth*scale/2)*2;
-        canvas.height=Math.round(video.videoHeight*scale/2)*2;
-        const ctx=canvas.getContext('2d');
-        const stream=canvas.captureStream(30);
-        // The sound comes from the playing video. A browser that cannot hand
-        // it over records the picture alone, and the copy says so.
-        let soundTracks=0,firstSound=null,canHandOver=false;
-        try{const vs=video.captureStream?video.captureStream():null;
-          if(vs){canHandOver=true;vs.getAudioTracks().forEach(t=>{stream.addTrack(t);
-            if(!soundTracks++)firstSound=t})}}catch(e){}
-        // How many channels the sound of the original has: the browser knows
-        // it only once the video plays, so it is asked on the way and at the end.
-        let soundChannels=null;
-        const askChannels=()=>{try{const c=firstSound&&firstSound.getSettings().channelCount;
-          if(c>0&&(soundChannels===null||c>soundChannels))soundChannels=c}catch(e){}};
-        if(!window.MediaRecorder){lastShrinkError="this browser cannot record video (no MediaRecorder)";resolve(null);return;}
-        const candidates=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'];
-        const mime=candidates.find(c=>MediaRecorder.isTypeSupported(c));
-        if(!mime){lastShrinkError="this browser has no video encoder the app can use";resolve(null);return;}
-        const targetBps=Math.max(400000,Math.min(2500000,
-          Math.floor(file.size*8/Math.max(1,video.duration)*(packMode==='max'?0.18:0.35))));
-        const rec=new MediaRecorder(stream,{mimeType:mime,
-          videoBitsPerSecond:(window.KP26_ADVANCED&&KP26_ADVANCED.active?KP26_ADVANCED.vbit*1000:targetBps),audioBitsPerSecond:(window.KP26_ADVANCED&&KP26_ADVANCED.active?KP26_ADVANCED.abit*1000:96000)});
-        const chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
-        rec.onstop=async()=>{
-          askChannels();
-          URL.revokeObjectURL(url);
-          const blob=new Blob(chunks,{type:'video/webm'});
-          if(blob.size>0&&blob.size<file.size){
-            const data=new Uint8Array(await blob.arrayBuffer());
-            resolve({data,ext:mime.includes('mp4')?'mp4':'webm',
-              strategy:'browser-recode-'+Math.round(targetBps/1000)+'kbps',exact:false,quality_db:null,quality_measured:false,quality_note:'video PSNR not measured in-app; perceptual recode declared, not quality-gated',
-              reductions:recordedVideoReductions({width:canvas.width,height:canvas.height,
-                originalWidth:video.videoWidth,originalHeight:video.videoHeight,
-                soundTracks,soundChannels,canHandOver,facts:webmFacts(data)})});
-          }else{lastShrinkError=blob.size>0?"the browser's re-encode was not smaller than the original":"the browser's re-encode produced nothing";resolve(null);}
-        };
-        const draw=()=>{if(video.ended||video.paused){if(rec.state!=='inactive')rec.stop();return;}
-          if(soundChannels===null)askChannels();
-          ctx.drawImage(video,0,0,canvas.width,canvas.height);
-          progress(Math.min(99,Math.round(video.currentTime/video.duration*100)),
-            'Shrinking video '+Math.round(video.currentTime)+'s / '+
-            Math.round(video.duration)+'s');
-          requestAnimationFrame(draw);};
-        // Start both tracks from the same zero: rewind, paint frame 0
-        // into the canvas before recording, then play and draw.
-        if(video.currentTime>0)await new Promise(r=>{video.onseeked=()=>r();video.currentTime=0;});
-        ctx.drawImage(video,0,0,canvas.width,canvas.height);
-        rec.start(500);
-        await video.play();
-        draw();
-      }catch(e){URL.revokeObjectURL(url);lastShrinkError="browser video shrink failed: "+e.message;resolve(null);}
+    await orFail(once(video,"loadedmetadata"));
+    if(video.duration===Infinity){             // a recording that does not say how long it is: go to its end
+      video.currentTime=1e7;await orFail(once(video,"seeked"))}
+    const wide=video.videoWidth,high=video.videoHeight,seconds=video.duration,scale=Math.min(1,1280/wide);
+    // A browser plays the sound of a file even when it cannot read the picture.
+    if(!wide||!high)return cannot("this browser cannot show the picture of this file: it does not know the format, or the file holds sound only");
+    if(!(seconds>0&&seconds<Infinity))return cannot("this browser cannot tell how long the video is");
+    const box=a?fitBox(wide,high,a):{width:wide*scale,height:high*scale,part:{x:0,y:0,w:wide,h:high}};
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(2,Math.round(box.width/2)*2);
+    canvas.height=Math.max(2,Math.round(box.height/2)*2);
+    const ctx=canvas.getContext('2d'),p=box.part,fps=a?a.fps:30;
+    const paint=()=>ctx.drawImage(video,p.x,p.y,p.w,p.h,0,0,canvas.width,canvas.height);
+    if(!window.MediaRecorder)return cannot("this browser cannot record video (no MediaRecorder)");
+    const mime=videoType(a?a.vid:"auto");
+    if(!mime)return cannot(a&&a.vid!=="auto"?"this browser cannot write "+(a.vid==="mp4"?"MP4":"WebM")+" videos"
+      :"this browser has no video encoder the app can use");
+    const rates=videoRates(a,file.size,seconds,factor);
+    if(rates.picture<50000)return cannot("a limit of "+a.target+" MB is too small for a video of "+Math.round(seconds)+" seconds");
+    const stream=canvas.captureStream(fps);
+    // A video keeps its sound, or it is not made smaller. Straight from the
+    // player the sound comes about a tenth of a second early: that way is taken
+    // only when the better one is closed.
+    const handsOver=!!video.captureStream,ears=handsOver?video.captureStream().getAudioTracks():[];
+    if(!ears.length&&(named||named===null&&!handsOver))return cannot("this browser cannot "+
+      (handsOver?"read the sound of this video":"hand over the sound of a video")+", and the copy would be silent");
+    if(ears.length&&!straight)sound=await soundInStep(video);
+    if(sound){stream.addTrack(sound.track);video.muted=false}else ears.forEach(t=>stream.addTrack(t));
+    // How many channels the sound of the original has: the browser knows it
+    // only once the video plays, so it is asked on the way and at the end.
+    let soundChannels=null;
+    const askChannels=()=>{const c=ears.length?ears[0].getSettings().channelCount:0;if(c>soundChannels)soundChannels=c};
+    const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:rates.picture,audioBitsPerSecond:rates.sound});
+    const isMp4=mime.includes('mp4'),chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
+    rec.onerror=()=>fail("the browser's recorder stopped before the end");
+    // A page that is not seen draws nothing. So the screen is kept on, and when
+    // the page is left, the video and the recorder wait until it is back.
+    // And when the sound stalls for a moment, a browser lets the picture run
+    // ahead of it. The clock of the video stands still then, while the picture
+    // is of a later moment. The two go on from where the sound was, and each
+    // time the sound gets twice as long to come.
+    let waits=false,turns=false,away=false,left=0,waited=0,seen=0,moved=0,shows=0,patience=50;
+    const ahead=()=>video.currentTime===seen&&shows>seen+0.1;
+    const watch=(_,frame)=>{shows=frame.mediaTime;if(!over)video.requestVideoFrameCallback(watch)};
+    if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(watch);
+    const percent=()=>Math.min(99,Math.round(video.currentTime/seconds*100))||0;
+    const keepOn=()=>{if(navigator.wakeLock)navigator.wakeLock.request("screen").then(l=>{if(over)l.release();else lamp=l}).catch(()=>{})};
+    const turn=async()=>{
+      if(turns||over)return;
+      turns=true;
+      if(!waits&&(document.hidden||ahead())){waits=true;left=performance.now();video.pause();rec.pause()}
+      if(waits&&document.hidden){away=true;progress(percent(),'The video goes on when this page is seen again')}
+      if(waits&&!document.hidden){
+        if(ahead()){shows=0;video.currentTime=seen;await orFail(once(video,"seeked"))}
+        if(away)keepOn();
+        away=false;waited+=performance.now()-left;rec.resume();
+        if(!video.ended)await video.play();
+        waits=false;moved=performance.now();
+      }
+      turns=false;
+      if(document.hidden!==waits)await turn();
     };
-    video.onerror=()=>{URL.revokeObjectURL(url);
-      lastShrinkError="this browser cannot read the video (format not supported here, or the file is damaged)";resolve(null);};
-  });
+    look=()=>turn().catch(e=>fail(e.why||"the video did not go on: "+e.message));
+    video.onpause=()=>{if(!waits&&!video.ended&&!document.hidden)fail("the video was stopped from outside while it was recorded")};
+    if(document.hidden){progress(0,'The video starts when this page is seen again');await once(document,"visibilitychange")}
+    // Both tracks start from the same zero: rewind, paint the first picture
+    // before the recording starts, then play and draw.
+    if(video.currentTime>0){video.currentTime=0;await orFail(once(video,"seeked"))}
+    paint();keepOn();rec.start(500);
+    const began=performance.now();let at=0,still=0,stands=began,back=0;
+    moved=began;
+    await orFail(video.play());
+    document.addEventListener("visibilitychange",look);look();
+    await orFail(new Promise(done=>{
+      const draw=()=>{
+        if(over)return;
+        if(video.ended&&!waits){done();return}
+        const now=performance.now(),t=video.currentTime;
+        if(t!==seen)stands=now;else if(now-stands>20000&&!away)fail("the video did not go on");
+        if(away)stands=now;
+        if(waits||t!==seen)moved=now;
+        else if(ahead()&&now-moved>patience){patience*=2;back=t;look()}
+        if(t>back+1)patience=50;
+        if(!waits){
+          if(soundChannels===null)askChannels();
+          if(!ahead())paint();
+          seen=t;still=Math.max(still,t-at);at=t;
+          progress(percent(),'Shrinking video '+Math.round(t)+'s / '+Math.round(seconds)+'s')}
+        requestAnimationFrame(draw)};
+      draw()}));
+    document.removeEventListener("visibilitychange",look);
+    const took=(performance.now()-began-waited)/1000,written=once(rec,"stop");
+    await new Promise(r=>setTimeout(r,100));   // the last of the sound is still on its way
+    askChannels();rec.stop();await orFail(written);
+    // The copy must be whole: every part drawn, and as long as the original.
+    if(still>1)return cannot("the picture stood still for "+still.toFixed(1)+" seconds while the video was recorded");
+    if(Math.abs(took-seconds)>1+seconds*0.02)return cannot("the video did not play evenly while it was recorded: it took "+
+      took.toFixed(1)+" seconds instead of "+seconds.toFixed(1));
+    const data=new Uint8Array(await new Blob(chunks).arrayBuffer());
+    if(!data.length||data.length>=file.size)return cannot(data.length?"the browser's re-encode was not smaller than the original"
+      :"the browser's re-encode produced nothing");
+    if(ears.length&&hasSoundTrack(data)===false)return cannot("the browser's recorder wrote no sound");
+    const reductions=recordedVideoReductions({width:canvas.width,height:canvas.height,
+      originalWidth:wide,originalHeight:high,fps,
+      soundTracks:ears.length,soundChannels,early:!sound,facts:webmFacts(data)});
+    if(p.w<wide||p.h<high)reductions.push("the picture is cut to another shape: only the middle "+
+      Math.round(p.w)+" x "+Math.round(p.h)+" pixels of it is kept");
+    if(a&&a.fit==="stretch"&&Math.abs(canvas.width/canvas.height*high/wide-1)>0.02)
+      reductions.push("the picture is stretched to another shape");
+    return{data,ext:isMp4?'mp4':'webm',
+      strategy:'browser-recode-'+Math.round(rates.picture/1000)+'kbps'+(a?' (advanced)':''),exact:false,quality_db:null,quality_measured:false,quality_note:'video PSNR not measured in-app; perceptual recode declared, not quality-gated',
+      reductions};
+  }catch(e){
+    // To play with sound, even unheard, can be forbidden where playing without it is not.
+    if(sound&&e&&e.name==="NotAllowedError")return recordVideo(file,named,a,factor,true);
+    return cannot(e&&e.why||"browser video shrink failed: "+(e&&e.message));
+  }finally{
+    over=true;if(look)document.removeEventListener("visibilitychange",look);
+    if(lamp)lamp.release().catch(()=>{});
+    video.onpause=video.onerror=null;video.pause();
+    if(sound)sound.close();URL.revokeObjectURL(url);
+  }
 }
 async function shrinkFileGzip(file){
   if(!window.CompressionStream)return null;
@@ -823,48 +1118,89 @@ async function sealContainer(manifest,payload){
      data:new TextEncoder().encode(canonicalDeep(integrity))},
   ]);
 }
-// Audio recode for Smart/Max. Exact mode never reaches here: it stays
-// bit-for-bit gzip. Smart keeps stereo up to 96 kbit/s AAC; Max is
-// mono up to 40 kbit/s. Both are capped below the source bitrate so
-// an already-small file still shrinks, and both are quality-gated by
-// decoding the result and measuring SNR against the original.
-function audioTarget(file,mode,duration,channels,sampleRate){
-  const srcBps=duration>0?file.size*8/duration:0;
-  if(mode==="max")return{channels:1,sampleRate:Math.min(sampleRate,32000),
+// A smaller sound for Smart, Max and Advanced. Exact mode never reaches here.
+// Smart keeps stereo at up to 96 kbit/s, Max is mono at up to 40 kbit/s, both
+// below the bitrate of the file. The result is decoded again and compared with
+// the original; under the limit (Smart 15 dB, Max and Advanced 8 dB) the file is
+// kept as it is.
+const SOUND_RATE=48000;          // the sound is worked on with so many samples a second
+const MAX_SOUND_SECONDS=15*60;   // both sounds lie in memory for the comparison
+function audioTarget(file,mode,duration,channels){
+  const srcBps=duration>0?file.size*8/duration:0,a=advanced(),two=Math.min(Math.max(channels,1),2);
+  if(a){
+    const most=duration>0?limitBytes(a)*8*0.95/duration:Infinity;
+    return{channels:a.channels==="mono"?1:two,sampleRate:+a.rate,
+      bitrate:Math.round(Math.min(a.abit*1000,most)),format:a.aud};
+  }
+  if(mode==="max")return{channels:1,sampleRate:SOUND_RATE,format:"auto",
     bitrate:Math.round(Math.max(24000,Math.min(40000,srcBps?srcBps*0.45:40000)))};
-  const ch=Math.min(Math.max(channels,1),2);
-  return{channels:ch,sampleRate:Math.min(sampleRate,44100),
-    bitrate:(window.KP26_ADVANCED&&KP26_ADVANCED.active)?KP26_ADVANCED.abit*1000:Math.round(Math.max(32000,Math.min(ch>1?96000:64000,srcBps?srcBps*0.72:96000)))};
+  return{channels:two,sampleRate:SOUND_RATE,format:"auto",
+    bitrate:Math.round(Math.max(32000,Math.min(two>1?96000:64000,srcBps?srcBps*0.72:96000)))};
 }
 async function decodeAudioBlob(blob){
   const Ctx=window.AudioContext||window.webkitAudioContext;
   if(!Ctx)throw new Error("Web Audio is not available in this browser");
-  const ctx=new Ctx();
+  const ctx=new Ctx({sampleRate:SOUND_RATE});
   try{return await ctx.decodeAudioData(await blob.arrayBuffer());}
   finally{if(ctx.close)ctx.close().catch(()=>{});}
 }
-function audioMono(buffer){
-  const n=buffer.length,out=new Float32Array(n);
-  for(let c=0;c<buffer.numberOfChannels;c++){
-    const d=buffer.getChannelData(c);
-    for(let i=0;i<n;i++)out[i]+=d[i]/buffer.numberOfChannels;
-  } return out;
+function oneChannel(buffer){
+  // Reads any sample of a sound as one channel; before and after it is silence.
+  // Nothing is copied: a long sound takes enough memory as it is.
+  const channels=[],n=buffer.length;
+  for(let c=0;c<buffer.numberOfChannels;c++)channels.push(buffer.getChannelData(c));
+  return i=>{if(i<0||i>=n)return 0;let v=0;for(const d of channels)v+=d[i];return v/channels.length};
+}
+function startOf(a,b,n,rate){
+  // How many samples later the copy b starts than the original a. Looked at are
+  // the first second and the two loudest ones, up to a quarter of a second
+  // either way: first in steps of three samples, then sample by sample.
+  const S=3,reach=Math.ceil(rate/4/S),size=2*rate;let from=0,loud=-1;
+  for(let s=0;s===0||s+size<=n;s+=rate/2){let e=0;
+    for(let i=s;i<s+size;i+=22)e+=a(i)**2;if(e>loud){loud=e;from=s}}
+  const windows=[[0,rate],[Math.max(from,rate),from+size]].filter(w=>w[1]>w[0]).map(([at,end])=>{
+    const count=Math.floor((end-at)/S);
+    return{at,end,x:Float32Array.from({length:count},(_,i)=>a(at+i*S)),
+      y:Float32Array.from({length:count+2*reach},(_,i)=>b(at+(i-reach)*S))}});
+  let whole=0;for(const w of windows)for(let i=0;i<w.x.length;i+=5)whole+=w.x[i]**2;
+  const miss=[];
+  for(let s=0;s<=2*reach;s++){let e=0;
+    for(const w of windows)for(let i=0;i<w.x.length;i+=5){const d=w.x[i]-w.y[i+s];e+=d*d}
+    miss.push(e)}
+  // Each low point, with how low it would go between two steps. An even tone
+  // fits again after every wave: of places that fit alike the nearest counts.
+  const low=[];
+  for(let s=0;s<miss.length;s++){
+    const m=miss[s],l=s?miss[s-1]:m,r=s+1<miss.length?miss[s+1]:m,bend=l-2*m+r;
+    if(m<=l&&m<=r)low.push([(s-reach)*S,bend>0?m-(l-r)**2/(8*bend):m]);
+  }
+  const least=low.reduce((v,p)=>Math.min(v,p[1]),Infinity);
+  const near=low.filter(p=>p[1]<=least+whole/1000).sort((p,q)=>Math.abs(p[0])-Math.abs(q[0]))[0][0];
+  let best=Infinity,start=near;
+  for(let k=near-S;k<=near+S;k++){let e=0;
+    for(const w of windows)for(let i=w.at;i<w.end;i+=7)e+=(a(i)-b(i+k))**2;
+    if(e<best){best=e;start=k}}
+  return start;
 }
 function audioQuality(original,decoded,mode){
-  const a=audioMono(original),b=audioMono(decoded);
-  const rate=16000,n=Math.floor(Math.min(original.duration,decoded.duration)*rate);
-  let sig=0,err=0,ra=0,rb=0;
-  const sample=(buf,data,t)=>{const p=t*buf.sampleRate,i=Math.min(data.length-2,Math.max(0,Math.floor(p)));
-    return data[i]+(data[i+1]-data[i])*(p-i);};
-  for(let i=0;i<n;i++){const t=i/rate,x=sample(original,a,t),y=sample(decoded,b,t);
-    sig+=x*x;err+=(x-y)*(x-y);ra+=x*x;rb+=y*y;}
-  const snr=err>0?10*Math.log10(sig/err):99;
-  const floor=mode==="max"?8:15;
+  // How close the copy is to the original, both as one channel. A copy starts
+  // a moment later, because an encoder needs a run-up. Compared as they lie, two
+  // equal sounds then look like two different ones. So the start is found first.
+  // Then every third sample is compared.
+  const rate=original.sampleRate;
+  if(decoded.sampleRate!==rate)throw new Error("the copy was read with another number of samples a second");
+  const a=oneChannel(original),b=oneChannel(decoded),n=Math.min(original.length,decoded.length),shift=startOf(a,b,n,rate);
+  let sig=0,err=0,rb=0;
+  for(let i=Math.max(0,-shift),end=Math.min(original.length,decoded.length-shift);i<end;i+=3){
+    const x=a(i),y=b(i+shift);sig+=x*x;err+=(x-y)*(x-y);rb+=y*y}
+  const snr=err>0?(sig>0?10*Math.log10(sig/err):-99):99;
+  const floor=mode!=="smart"?8:15;
   const durDiff=Math.abs(original.duration-decoded.duration);
-  const rmsRatio=ra>0?Math.sqrt(rb/ra):0;
+  const rmsRatio=sig>0?Math.sqrt(rb/sig):(rb>0?99:1);
   return{quality_db:Math.round(snr*10)/10,quality_floor_db:floor,
-    quality_measured:"audio SNR dB",duration_s:Math.round(decoded.duration*100)/100,
+    quality_measured:true,duration_s:Math.round(decoded.duration*100)/100,
     duration_diff_s:Math.round(durDiff*1000)/1000,rms_ratio:Math.round(rmsRatio*1000)/1000,
+    shift_ms:Math.round(shift/rate*10000)/10,
     ok:snr>=floor&&durDiff<=0.35&&rmsRatio>=0.5&&rmsRatio<=2};
 }
 const ADTS_RATES=[96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350];
@@ -875,20 +1211,44 @@ function adtsHeader(frameBytes,sampleRate,channels){
   h[3]=((channels&3)<<6)|(len>>11);h[4]=(len>>3)&0xff;
   h[5]=((len&7)<<5)|0x1f;h[6]=0xfc;return h;
 }
-async function encodeAacAdts(buffer,bitrate,onProgress){
-  if(typeof AudioEncoder==="undefined"||typeof AudioData==="undefined")throw new Error("WebCodecs audio encoding is not available");
-  const config={codec:"mp4a.40.2",sampleRate:buffer.sampleRate,
-    numberOfChannels:buffer.numberOfChannels,bitrate};
-  const support=await AudioEncoder.isConfigSupported(config);
-  if(!support||!support.supported)throw new Error("AAC encoding is not supported by this browser");
-  const parts=[];let failure=null;
-  const encoder=new AudioEncoder({output:chunk=>{
-      const data=new Uint8Array(chunk.byteLength);chunk.copyTo(data);
-      parts.push(adtsHeader(data.length,buffer.sampleRate,buffer.numberOfChannels),data);},
-    error:e=>{failure=e;}});
+async function preparedSound(buffer,target){
+  // The sound with the wanted channels. Fewer samples a second hold lower tones
+  // only: what lies above is taken out first, or it would come back as a false tone.
+  const cut=target.sampleRate<SOUND_RATE;
+  if(!cut&&buffer.numberOfChannels===target.channels)return buffer;
+  const late=cut?255:0,ctx=new OfflineAudioContext(target.channels,buffer.length+late,buffer.sampleRate);
+  const src=ctx.createBufferSource();src.buffer=buffer;
+  if(cut){
+    const taps=late*2+1,wave=new Float32Array(taps),f=(target.sampleRate/2-300)/buffer.sampleRate;let sum=0;
+    for(let i=0;i<taps;i++){const x=i-late,w=0.42-0.5*Math.cos(2*Math.PI*i/(taps-1))+0.08*Math.cos(4*Math.PI*i/(taps-1));
+      sum+=wave[i]=(x===0?2*f:Math.sin(2*Math.PI*f*x)/(Math.PI*x))*w}
+    const filter=ctx.createConvolver(),shape=ctx.createBuffer(1,taps,buffer.sampleRate);
+    shape.copyToChannel(wave.map(v=>v/sum),0);
+    filter.normalize=false;filter.buffer=shape;src.connect(filter);filter.connect(ctx.destination);
+  }else src.connect(ctx.destination);
+  src.start();
+  const made=await ctx.startRendering();
+  if(!cut)return made;
+  const out=new AudioBuffer({length:buffer.length,numberOfChannels:made.numberOfChannels,sampleRate:buffer.sampleRate});
+  for(let c=0;c<out.numberOfChannels;c++)out.copyToChannel(made.getChannelData(c).subarray(late),c);
+  return out;
+}
+function everyNth(buffer,n){
+  // The same sound with one of n samples; only for a sound that was cut for it.
+  const out=new AudioBuffer({length:Math.ceil(buffer.length/n),numberOfChannels:buffer.numberOfChannels,sampleRate:buffer.sampleRate/n});
+  for(let c=0;c<out.numberOfChannels;c++){const from=buffer.getChannelData(c);out.copyToChannel(Float32Array.from({length:out.length},(_,i)=>from[i*n]),c)}
+  return out;
+}
+async function encodePackets(buffer,config,frame,take,onProgress){
+  // Runs a sound through the browser's own encoder and hands each packet to `take`.
+  if(typeof AudioEncoder==="undefined"||typeof AudioData==="undefined")throw new Error("this browser has no sound encoder for pages");
+  const support=await AudioEncoder.isConfigSupported(config).catch(()=>null);
+  if(!support||!support.supported)throw new Error("not supported by this browser");
+  let failure=null;
+  const encoder=new AudioEncoder({error:e=>{failure=e},output:(chunk,meta)=>{
+    const data=new Uint8Array(chunk.byteLength);chunk.copyTo(data);take(data,meta)}});
   encoder.configure(config);
-  const frame=1024;
-  for(let off=0;off<buffer.length;off+=frame){
+  for(let off=0;off<buffer.length&&!failure;off+=frame){
     const n=Math.min(frame,buffer.length-off);
     const planar=new Float32Array(n*buffer.numberOfChannels);
     for(let c=0;c<buffer.numberOfChannels;c++)
@@ -898,90 +1258,141 @@ async function encodeAacAdts(buffer,bitrate,onProgress){
       timestamp:Math.round(off*1000000/buffer.sampleRate),data:planar});
     encoder.encode(data);data.close();
     if(onProgress&&(off%(frame*50)===0))onProgress(Math.round(off*100/buffer.length));
-    while(encoder.encodeQueueSize>20)await new Promise(r=>setTimeout(r,10));
+    while(encoder.encodeQueueSize>20&&!failure)       // the event comes also while the page is out of sight
+      await new Promise(r=>{encoder.addEventListener("dequeue",r,{once:true});setTimeout(r,1000)});
   }
-  await encoder.flush();encoder.close();
+  if(!failure)await encoder.flush();
+  if(encoder.state!=="closed")encoder.close();
   if(failure)throw failure;
+}
+async function encodeAacAdts(buffer,bitrate,onProgress){
+  const parts=[];
+  await encodePackets(buffer,{codec:"mp4a.40.2",sampleRate:buffer.sampleRate,
+    numberOfChannels:buffer.numberOfChannels,bitrate},1024,
+    data=>parts.push(adtsHeader(data.length,buffer.sampleRate,buffer.numberOfChannels),data),onProgress);
   return new Blob(parts,{type:"audio/aac"});
 }
-async function encodeAudioRecorder(buffer,bitrate){
+const OGG_CRC=(()=>{const t=new Uint32Array(256);
+  for(let i=0;i<256;i++){let r=i<<24;for(let k=0;k<8;k++)r=r&0x80000000?(r<<1)^0x04C11DB7:r<<1;t[i]=r>>>0}return t})();
+function oggPage(packets,flags,position,number){
+  // One page of an Ogg file (RFC 3533) with whole packets. position: the
+  // sample at which the page ends. The file has one stream, with the number 1.
+  const lacing=[];
+  for(const p of packets){let left=p.length;while(left>=255){lacing.push(255);left-=255}lacing.push(left)}
+  const body=packets.reduce((n,p)=>n+p.length,0),page=new Uint8Array(27+lacing.length+body),v=new DataView(page.buffer);
+  page.set([0x4F,0x67,0x67,0x53,0,flags]);
+  v.setUint32(6,position%4294967296,true);v.setUint32(10,Math.floor(position/4294967296),true);
+  v.setUint32(14,1,true);v.setUint32(18,number,true);
+  page[26]=lacing.length;page.set(lacing,27);
+  let at=27+lacing.length;for(const p of packets){page.set(p,at);at+=p.length}
+  let crc=0;for(const b of page)crc=((crc<<8)^OGG_CRC[((crc>>>24)^b)&255])>>>0;
+  v.setUint32(22,crc,true);
+  return page;
+}
+async function encodeOpusOgg(buffer,bitrate,onProgress){
+  // Opus in an Ogg file (RFC 7845). The buffer has 48,000 samples a second.
+  // Each packet holds 20 ms. `skip` is the encoder's run-up: a player leaves it out.
+  const channels=buffer.numberOfChannels,packets=[];let skip=312;
+  await encodePackets(buffer,{codec:"opus",sampleRate:48000,numberOfChannels:channels,bitrate},960,(data,meta)=>{
+    const head=meta&&meta.decoderConfig&&meta.decoderConfig.description;
+    if(head){const h=new Uint8Array(head instanceof ArrayBuffer?head:head.buffer,head.byteOffset||0,head.byteLength);
+      if(h.length>=12&&String.fromCharCode(...h.subarray(0,8))==="OpusHead")skip=h[10]|(h[11]<<8)}
+    packets.push(data)},onProgress);
+  if(!packets.length)throw new Error("the encoder gave nothing");
+  const text=s=>[...s].map(c=>c.charCodeAt(0)),maker=text("KP26 Shrink OS");
+  const pages=[oggPage([Uint8Array.from([...text("OpusHead"),1,channels,skip&255,skip>>8,0x80,0xBB,0,0,0,0,0])],2,0,0),
+    oggPage([Uint8Array.from([...text("OpusTags"),maker.length,0,0,0,...maker,0,0,0,0])],0,0,1)];
+  const end=skip+buffer.length;
+  for(let i=0;i<packets.length;i+=25){          // half a second on a page
+    const last=i+25>=packets.length,done=Math.min(packets.length,i+25)*960;
+    pages.push(oggPage(packets.slice(i,i+25),last?4:0,last?Math.min(done,end):done,pages.length));
+  }
+  return new Blob(pages,{type:"audio/ogg"});
+}
+async function encodeAudioRecorder(buffer,bitrate,format,onProgress){
+  // The slow way, for browsers without the encoder above: the sound is played,
+  // without a speaker, and recorded.
   if(typeof MediaRecorder==="undefined")throw new Error("MediaRecorder is not available");
-  const mimes=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm"];
+  const opus=["audio/webm;codecs=opus","audio/ogg;codecs=opus"],aac=["audio/mp4;codecs=mp4a.40.2"];
+  const mimes=format==="aac"?aac:format==="opus"?opus:[...opus,...aac,"audio/mp4","audio/webm"];
   const mime=mimes.find(m=>MediaRecorder.isTypeSupported(m));
   if(!mime)throw new Error("no supported audio recording format");
   const Ctx=window.AudioContext||window.webkitAudioContext;
   const ctx=new Ctx({sampleRate:buffer.sampleRate});
+  let watch=0;
+  const atMost=(what,ms,why)=>{let t;return Promise.race([what,new Promise((_,no)=>{t=setTimeout(()=>no(new Error(why)),ms)})]).finally(()=>clearTimeout(t))};
   try{
+    // A browser may hold its player back until the person has tapped the page.
+    const held="the browser did not start its sound player";
+    if(ctx.state==="suspended")await atMost(ctx.resume(),3000,held);
     const dest=ctx.createMediaStreamDestination();
     const src=ctx.createBufferSource();src.buffer=buffer;src.connect(dest);
     const rec=new MediaRecorder(dest.stream,{mimeType:mime,audioBitsPerSecond:bitrate});
     const parts=[];rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
     const done=new Promise((resolve,reject)=>{rec.onstop=resolve;rec.onerror=e=>reject(e.error||new Error("audio recording failed"));});
-    rec.start(500);src.start();
-    await new Promise(r=>{src.onended=r;});
-    await new Promise(r=>setTimeout(r,150));rec.stop();await done;
+    rec.start(500);src.start();const began=ctx.currentTime;
+    if(onProgress)watch=setInterval(()=>onProgress(Math.min(99,Math.round((ctx.currentTime-began)*100/buffer.duration))),500);
+    await atMost(new Promise(r=>{src.onended=r;}),buffer.duration*1000+20000,held);
+    await new Promise(r=>setTimeout(r,150));rec.stop();await atMost(done,20000,"the browser's recorder did not finish");
     const ext=mime.includes("ogg")?"ogg":mime.includes("mp4")?"m4a":"webm";
-    return{blob:new Blob(parts,{type:mime.split(";")[0]}),ext,mime:mime.split(";")[0]};
-  }finally{if(ctx.close)ctx.close().catch(()=>{});}
+    return{blob:new Blob(parts,{type:mime.split(";")[0]}),ext,codec:mime.includes("mp4a")?"AAC":mime.includes("mp4")?"MP4 sound":"Opus"};
+  }finally{clearInterval(watch);if(ctx.close)ctx.close().catch(()=>{});}
 }
-async function shrinkAudioNative(file,mode,onProgress){
-  const bridge=window.KP26Android;
-  if(!bridge||typeof bridge.finishAudioShrink!=="function")return null;
-  const id="a"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-  if(!bridge.beginShrink(id))return null;
-  const buf=new Uint8Array(await file.arrayBuffer());
-  const CH=256*1024;
-  for(let off=0;off<buf.length;off+=CH){
-    if(!bridge.writeShrinkChunk(id,btoa(String.fromCharCode(...buf.subarray(off,Math.min(buf.length,off+CH))))))return null;
-    if(onProgress)onProgress(Math.round(off*20/buf.length));
-  }
-  const done=new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>reject(new Error("native audio recode timed out")),30*60*1000);
-    window.onNativeShrinkProgress=(got,pct)=>{if(got===id&&onProgress)onProgress(20+Math.round(pct*0.75));};
-    window.onNativeShrink=(got,ok,size,error)=>{if(got!==id)return;clearTimeout(timer);
-      if(ok)resolve(size);else reject(new Error(error||"native audio recode failed"));};
+function soundLength(file){
+  // Seconds, read from the file's head by the browser's player; null when it cannot tell.
+  return new Promise(done=>{
+    const url=URL.createObjectURL(file),player=new Audio();
+    const end=v=>{URL.revokeObjectURL(url);player.removeAttribute("src");clearTimeout(late);done(v)};
+    const late=setTimeout(()=>end(null),8000);
+    player.preload="metadata";
+    player.onloadedmetadata=()=>end(Number.isFinite(player.duration)?player.duration:null);
+    player.onerror=()=>end(null);
+    player.src=url;
   });
-  bridge.finishAudioShrink(id,mode);
-  const size=await done;
-  const parts=[];let got=0;
-  while(got<size){const b64=bridge.readResultChunk(id,got,Math.min(CH,size-got));
-    if(!b64)throw new Error("native audio result could not be read");
-    const bin=atob(b64);const chunk=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)chunk[i]=bin.charCodeAt(i);parts.push(chunk);got+=chunk.length;
-    if(onProgress)onProgress(95+Math.round(got*5/size));}
-  let meta={};try{meta=JSON.parse(bridge.shrinkMeta(id)||"{}");}catch(e){} if(bridge.cleanupShrink)bridge.cleanupShrink(id);
-  return{blob:new Blob(parts,{type:"audio/mp4"}),ext:"m4a",mime:"audio/mp4",meta};
 }
 async function shrinkAudio(file,mode,onProgress){
-  const original=await decodeAudioBlob(file);
-  const target=audioTarget(file,mode,original.duration,original.numberOfChannels,original.sampleRate);
-  let encoded=null,lastError=null;
-  try{encoded=await shrinkAudioNative(file,mode,onProgress);}catch(e){lastError=e;}
-  if(!encoded){
-    const frames=Math.ceil(original.duration*target.sampleRate);
-    const offline=new OfflineAudioContext(target.channels,frames,target.sampleRate);
-    const src=offline.createBufferSource();src.buffer=original;src.connect(offline.destination);src.start();
-    const rendered=await offline.startRendering();
-    try{const blob=await encodeAacAdts(rendered,target.bitrate,onProgress);
-      encoded={blob,ext:"aac",mime:"audio/aac",meta:{codec:"aac"}};}
-    catch(e){lastError=e;const rec=await encodeAudioRecorder(rendered,target.bitrate);
-      encoded={blob:rec.blob,ext:rec.ext,mime:rec.mime,meta:{codec:rec.ext}};}
+  // Tries the ways this device has, the quick ones first, and takes the first
+  // result that is smaller, close enough and not over the limit.
+  const long=await soundLength(file);
+  if(long>MAX_SOUND_SECONDS)throw new Error("the sound is longer than "+MAX_SOUND_SECONDS/60+
+    " minutes; the app cannot compare so much at once");
+  const original=await decodeAudioBlob(file),a=advanced(),limit=limitBytes(a);
+  const target=audioTarget(file,mode,original.duration,original.numberOfChannels);
+  if(target.bitrate<6000)throw new Error("a limit of "+a.target+" MB is too small for "+Math.round(original.duration)+" seconds of sound");
+  const f=target.format,why=[],wave=await preparedSound(original,target),fewer=SOUND_RATE/target.sampleRate,ways=[];
+  const aac=async w=>({blob:await encodeAacAdts(w,target.bitrate,onProgress),ext:"aac",codec:"AAC"});
+  if(f!=="opus"&&fewer>1)ways.push(()=>aac(everyNth(wave,fewer)));
+  if(f!=="opus")ways.push(()=>aac(wave));
+  if(f!=="aac")ways.push(async()=>({blob:await encodeOpusOgg(wave,target.bitrate,onProgress),ext:"ogg",codec:"Opus"}));
+  ways.push(()=>encodeAudioRecorder(wave,target.bitrate,f,onProgress));
+  for(const way of ways){
+    let made,q;
+    try{
+      made=await way();
+      // Some encoders know a few bitrates only and take a far higher one than asked.
+      if(made.blob.size*8>original.duration*target.bitrate*1.4+32768)throw new Error(made.codec+" came out larger than asked");
+      if(made.blob.size>limit)throw new Error(made.codec+" came out over the limit of "+a.target+" MB");
+      if(made.blob.size>=file.size)throw new Error(made.codec+" was not smaller than the file");
+      q=audioQuality(original,await decodeAudioBlob(made.blob),mode);
+      if(!q.ok)throw new Error(made.codec+" reached "+q.quality_db+" dB of "+q.quality_floor_db+" dB"+
+        (q.duration_diff_s>0.35?" and another length":""));
+    }catch(e){why.push(e&&e.message?e.message:String(e));continue}
+    return{data:new Uint8Array(await made.blob.arrayBuffer()),ext:made.ext,
+      strategy:"audio-recode-"+mode+" ("+made.codec+")",exact:false,
+      quality_db:q.quality_db,quality_floor_db:q.quality_floor_db,quality_measured:true,
+      quality_note:"SNR of the decoded copy against the original, both as one channel; the start was lined up first ("+q.shift_ms+" ms)",
+      reductions:["the sound is encoded again with a lossy codec ("+made.codec+"), at about "+
+          Math.round(made.blob.size*8/original.duration/1000)+" kbit/s",
+        ...(target.channels<original.numberOfChannels?["the "+original.numberOfChannels+" channels are mixed down to "+target.channels]:[]),
+        ...(fewer>1?["tones above "+(target.sampleRate/2-300)+" Hz are cut off"]:[]),
+        "tags and a cover picture are not carried"]};
   }
-  const decoded=await decodeAudioBlob(encoded.blob);
-  const q=audioQuality(original,decoded,mode);
-  if(!q.ok)throw new Error("audio quality gate failed: SNR "+q.quality_db+" dB (floor "+q.quality_floor_db+"), duration difference "+q.duration_diff_s+" s");
-  const data=new Uint8Array(await encoded.blob.arrayBuffer());
-  return{data,ext:encoded.ext,mime:encoded.mime,strategy:"audio-recode-"+mode,exact:false,
-    quality_db:q.quality_db,quality_floor_db:q.quality_floor_db,quality_measured:q.quality_measured,
-    quality_trials:1,reductions:["audio bitrate to "+Math.round(target.bitrate/1000)+" kbit/s",
-      target.channels+" channel(s) at "+target.sampleRate+" Hz"],
-    audio_codec:(encoded.meta&&encoded.meta.codec)||encoded.ext,
-    audio_bitrate_bps:target.bitrate,audio_sample_rate_hz:target.sampleRate,
-    audio_channels:target.channels,audio_duration_s:q.duration_s};
+  throw new Error([...new Set(why)].join("; ")||"no way to encode sound here");
 }
 async function packFile(file){
   if(!plainName(file.name))
     throw new Error("its name has characters a container cannot hold (a control character, / or \\, or a drive-style start such as C:). Rename the file and add it again");
-  const original=new Uint8Array(await file.arrayBuffer());
+  const original=new Uint8Array(await file.arrayBuffer()),a=advanced();
   lastShrinkError="";               // the reason belongs to this file only
   const kind=kindOf(file.name,file.type||"");
   const typed=/\.([A-Za-z0-9]{1,16})$/.exec(file.name);
@@ -1000,7 +1411,8 @@ async function packFile(file){
   }
   if(packMode!=="exact"&&kind==="video"){
     toast('Shrinking video in app…');
-    const shrunk=(await shrinkVideoNative(file))||(await shrinkVideo(file));
+    const named=hasSoundTrack(original),
+      shrunk=(await shrinkVideoNative(file,named))||(await shrinkVideo(file,named));
     if(shrunk){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
                exact=false;mode=packMode;quality=shrunk;}
     else{mode="failed-shrink";
@@ -1009,19 +1421,18 @@ async function packFile(file){
       document.getElementById('errBox').style.display='block';
       toast('FAILED-SHRINK: '+reason);}
   }
-    if(packMode!=="exact"&&kind==="audio"){
-      toast("Shrinking audio ("+packMode+")...");
-      let shrunk=null;
-      try{shrunk=await shrinkAudio(file,packMode,pct=>toast("Shrinking audio... "+pct+"%"));}
-      catch(e){lastShrinkError=e&&e.message?e.message:String(e);}
-      if(shrunk&&shrunk.data.length<file.size){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
-        exact=false;mode=packMode;quality=shrunk;}
-      else{mode="failed-shrink";
-        const reason=lastShrinkError||"recoded audio was not smaller";
-        document.getElementById("errText").textContent="Reason: "+reason+"\nFile: "+file.name+" ("+file.size+" bytes)";
-        document.getElementById("errBox").style.display="block";
-        toast("FAILED-SHRINK: "+reason);}
-    }
+  if(packMode!=="exact"&&kind==="audio"){
+    progress(1,"Making the sound smaller\u2026");
+    let shrunk=null;
+    try{shrunk=await shrinkAudio(file,packMode,pct=>progress(Math.max(1,pct),"Making the sound smaller "+pct+"%"));}
+    catch(e){lastShrinkError=e&&e.message?e.message:String(e);}
+    if(shrunk&&shrunk.data.length<payload.length){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
+      exact=false;mode=packMode;quality=shrunk;}
+    else{
+      if(shrunk)lastShrinkError="the file packed without loss is smaller than the lossy copy";
+      toast("Held exact: "+lastShrinkError);}
+  }
+  const over=payload.length>limitBytes(a),date=a?dateOfFile(file,a):null;
   const manifest={
     format:"kp26shrink/2",original_name:file.name,kind,mode,
     original_bytes:original.length,original_sha256:await sha256hex(original),
@@ -1043,13 +1454,18 @@ async function packFile(file){
     contract:{level:exact?"Level 1 — EXACT":"Level 2 — PERCEPTUAL",
       guarantee:exact?"bit-identical reconstruction; original SHA-256 must match"
         :(quality.quality_measured
-          ?"perceptual; measured PSNR "+quality.quality_db+" dB >= "+quality.quality_floor_db+" dB floor at output dimensions; hashes recorded"
+          ?"perceptual; measured "+(kind==="audio"?"SNR ":"PSNR ")+quality.quality_db+" dB >= "+quality.quality_floor_db+" dB floor"+
+            (kind==="audio"?"":" at output dimensions")+"; hashes recorded"
           :"perceptual, declared; quality NOT measured in-app (quality_db null, never claimed); hashes of original and payload recorded")},
     decision:strategy+" selected in KP26 Shrink OS; seal verified on open."
       +(packMode==="exact"||!exact?""
         :kind==="image"||kind==="video"||kind==="audio"
         ?" Shrink attempted, fallback reason: "+(lastShrinkError||"already at max / not smaller")+"."
-        :" The app has no lossy way for this kind of file: it is kept exact in every mode."),
+        :" The app has no lossy way for this kind of file: it is kept exact in every mode.")
+      +(over?" The size limit of "+a.target+" MB was not reached.":""),
+    // The Advanced page: what was set, and the date of the file if it was wished.
+    ...(a?{advanced_settings:settingsFor(kind,a)}:{}),
+    ...(date?{original_modified_at:date}:{}),
     tool_version:"kp26-shrink-os/"+APP_VERSION,created_at:new Date().toISOString(),
   };
   return{manifest,container:await sealContainer(manifest,payload),payload};
@@ -1190,18 +1606,22 @@ function fill(node,...kids){
 const prefs={get(k){try{return localStorage.getItem(k)}catch(e){return null}},
              set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let packMode=prefs.get("kp26-mode")||"smart";
-if(!["exact","smart","max"].includes(packMode))packMode="smart";
+if(!["exact","smart","max","advanced"].includes(packMode))packMode="smart";
 let tapped=false;  // phones refuse to vibrate before the first tap
 for(const ev of ["pointerdown","keydown"])
   addEventListener(ev,()=>{tapped=true},{capture:true,passive:true});
 function setMode(m,quiet){packMode=m;prefs.set("kp26-mode",m);
-  for(const[id,mode]of[["modeExact","exact"],["modeSmart","smart"],["modeMax","max"]]){
+  for(const[id,mode]of[["modeExact","exact"],["modeSmart","smart"],["modeMax","max"],["modeAdvanced","advanced"]]){
     $(id).classList.toggle("active",m===mode);
     $(id).setAttribute("aria-pressed",m===mode?"true":"false");
   }
+  $("modeAdvanced").setAttribute("aria-expanded",m==="advanced"?"true":"false");
+  $("advancedPanel").hidden=m!=="advanced";
   $("modeNote").textContent=m==="exact"?"Exact keeps the original file itself. You can always download it again."
-    :(m==="max"?"Max":"Smart")+" keeps a smaller copy of a photo or video, NOT the original. Keep the original yourself, or add it in Exact mode too. Sound and other files are always kept exact.";
-  if(!quiet)toast(m==="exact"?"Exact: identical to original":m==="max"?"Max shrink: smallest, declared":"Smart shrink: balanced, declared");}
+    :(m==="max"?"Max":m==="advanced"?"Advanced":"Smart")+" keeps a smaller copy of a photo, a video or a sound, NOT the original"+
+      (m==="advanced"?", made with your own settings below":"")+". Keep the original yourself, or add it in Exact mode too. Other files are always kept exact.";
+  if(!quiet)toast(m==="exact"?"Exact: identical to original":m==="max"?"Max shrink: smallest, declared"
+    :m==="advanced"?"Advanced: your own settings, declared":"Smart shrink: balanced, declared");}
 function toast(msg){const t=$("toast");msg=String(msg);
   if(msg.length>280)msg=msg.slice(0,279)+"…";   // a message, not a page: it must never cover the screen
   t.textContent=msg;t.classList.add("show");
@@ -1302,9 +1722,12 @@ function storedLike(manifest){
 }
 function alreadyHeld(sha,kind,mode){
   // Is there an item that already is what this would become? An original
-  // counts once. A smaller copy may stand beside its original, once per mode.
-  if(originalIn(sha,views,null)&&(mode==="exact"||(kind!=="image"&&kind!=="video")))return true;
-  return mode!=="exact"&&views.some(v=>!v.bundle&&v.sha===sha&&v.mode===mode&&!v.exact);
+  // counts once. A smaller copy may stand beside its original, once per mode,
+  // and in Advanced once for each set of settings.
+  if(originalIn(sha,views,null)&&(mode==="exact"||!["image","video","audio"].includes(kind)))return true;
+  const asSet=v=>mode!=="advanced"||
+    canonicalDeep(v.files[0].advanced_settings||{})===canonicalDeep(settingsFor(kind,own));
+  return mode!=="exact"&&views.some(v=>!v.refused&&!v.bundle&&v.sha===sha&&v.mode===mode&&!v.exact&&asSet(v));
 }
 async function addFiles(fileList,asContainers){
   let added=0,cancelled=false,show=null;cancelFlag=false;
@@ -1330,8 +1753,10 @@ async function addFiles(fileList,asContainers){
         const opened=await openKp26(container);
         if(!opened.verification.ok)throw new Error("the new seal did not verify: "+opened.verification.failures.join("; "));
         await saveItem(manifest,container,opened);
-        if(manifest.kind==="image"&&manifest.fallback_to_exact===true&&lastShrinkError)
-          keptExact.push(file.name+" was kept exact: "+lastShrinkError);
+        const a=advanced(),over=manifest.payload_bytes>limitBytes(a);
+        if((manifest.kind==="image"||manifest.kind==="audio")&&manifest.fallback_to_exact===true&&lastShrinkError)
+          keptExact.push(file.name+" was kept exact"+(over?", over your limit of "+a.target+" MB":"")+": "+lastShrinkError);
+        else if(over)keptExact.push(file.name+" is over your limit of "+a.target+" MB: this kind of file can only be packed without loss");
       }
       added++;
       views=(await dbAll()).map(viewOf);
@@ -1512,7 +1937,7 @@ async function showDetail(v){
     v.group==="audio"?el("audio",{src:url,controls:true}):
     el("div",{class:"empty"},ICONS.file+" "+v.name);
   const quality=typeof m.quality_db==="number"
-    ?m.quality_db+" dB"+(m.quality_measured===true?" measured PSNR":", measured when it was packed")+
+    ?m.quality_db+" dB"+(m.quality_measured===true?(v.group==="audio"?" measured SNR":" measured PSNR"):", measured when it was packed")+
       (typeof m.quality_floor_db==="number"?" (floor "+m.quality_floor_db+" dB)":"")+
       (typeof m.segment_min_db==="number"?", worst part "+m.segment_min_db+" dB":"")+
       (m.provenance&&m.provenance.parent_strategy!=="stored-raw"?" — measured against the previous shrunk copy, not the original":"")
@@ -1547,6 +1972,7 @@ async function showDetail(v){
       row("Contract",m.contract&&typeof m.contract.level==="string"?m.contract.level:(m.mode||"")),
       row("Strategy",m.strategy||""),
       row("Size",fmtBytes(m.original_bytes)+" → "+fmtBytes(m.payload_bytes)+" (×"+v.ratio+")"),
+      typeof m.original_modified_at==="string"&&row("Date of the original",m.original_modified_at.slice(0,40).replace("T"," ").replace(/(:\d\d)\.\d+Z$/,"$1 UTC")),
       row("What comes back",comesBack(m)),
       Array.isArray(m.reductions)&&m.reductions.length>0&&row("Not carried",m.reductions.join("; ")),
       m.fallback_to_exact===true&&row("Shrink","asked for; the file was kept exact instead (the reason is in Decision)"),
@@ -1663,6 +2089,117 @@ drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
 $("modeExact").onclick=()=>setMode("exact");
 $("modeSmart").onclick=()=>setMode("smart");
 $("modeMax").onclick=()=>setMode("max");
+$("modeAdvanced").onclick=()=>setMode("advanced");
+/* ---------- the Advanced page ----------
+   One card for each setting of OWN_NUMBERS and OWN_CHOICES. A number can be
+   typed, stepped, slid or picked. The settings and the saved sets stay on
+   this device. */
+const amount=n=>n.toLocaleString("en-GB",{maximumFractionDigits:1});
+function ownInWords(group,s){
+  // What is set now, in one line for the head of each group.
+  if(group==="all")return(s.limit==="on"?"no copy above "+s.target+" MB":"no size limit")+
+    (s.date==="keep"?", with the date of the file":s.date==="own"&&s.ownDate?", dated "+s.ownDate.replace("T"," "):", without a date");
+  if(group==="size")return(s.fit==="contain"?"at most ":s.fit==="cover"?"cut to fill ":"stretched to ")+s.width+" x "+s.height+" pixels"+
+    (s.upscale==="allow"?", smaller ones made larger":"");
+  if(group==="photo")return(s.img==="png"?"PNG, no loss":(s.img==="jpeg"?"JPEG":"WebP")+" at "+s.quality+" %")+
+    (s.denoise?", noise removed "+s.denoise+" %":"")+(s.sharpen?", sharpened "+s.sharpen+" %":"")+
+    (s.alpha==="flatten"||s.img==="jpeg"?", see-through parts white":"");
+  const minute=k=>"about "+amount(k*60/8/1000)+" MB a minute";
+  if(group==="video")return(s.vid==="auto"?"":s.vid==="mp4"?"MP4, ":"WebM, ")+amount(s.vbit)+" kbit/s, at most "+s.fps+
+    " pictures a second, "+minute(s.vbit+s.abit)+" with sound";
+  return(s.aud==="auto"?"":s.aud==="aac"?"AAC, ":"Opus, ")+s.abit+" kbit/s, "+(s.channels==="mono"?"one channel, ":"")+
+    (s.rate==="48000"?"":amount(+s.rate)+" samples a second, ")+minute(s.abit);
+}
+(()=>{
+  const panel=$("advancedPanel"),shown={},heads={};
+  const change=(k,v)=>{own=ownSettings({...own,[k]:v});show()};
+  const button=(id,text,cls)=>el("button",{type:"button",id,class:cls||"secondary"},text);
+  const card=(k,words,...inside)=>el("div",{class:"ownCard"},el("label",{for:"own-"+k},words),inside);
+  const forNumber=([k,,words,low,high,step,unit,picks])=>{
+    const typed=el("input",{type:"number",id:"own-"+k,min:low,max:high,step:"any",inputmode:"numeric"}),
+      slide=el("input",{type:"range",min:low,max:high,step,"aria-label":words+", slider"}),
+      less=el("button",{type:"button",class:"secondary","aria-label":words+": less"},"\u2212"),
+      more=el("button",{type:"button",class:"secondary","aria-label":words+": more"},"+"),
+      pick=el("select",{"aria-label":words+": pick a value"},el("option",{value:""},"Pick\u2026"),picks.map(([v,w])=>el("option",{value:v},w)));
+    typed.onchange=()=>change(k,typed.value);
+    slide.oninput=()=>change(k,slide.value);
+    less.onclick=()=>change(k,own[k]-step);more.onclick=()=>change(k,own[k]+step);
+    pick.onchange=()=>{if(pick.value!=="")change(k,pick.value)};
+    shown[k]=()=>{typed.value=slide.value=own[k];less.disabled=own[k]<=low;more.disabled=own[k]>=high;
+      pick.value=picks.some(p=>p[0]===own[k])?own[k]:""};
+    return card(k,words,el("div",{class:"ownRow"},less,typed,el("span",null,unit),more,pick),slide,
+      el("div",{class:"ownLimits"},amount(low)+" to "+amount(high)+(unit?" "+unit:"")));
+  };
+  const forChoice=([k,,words,list])=>{
+    const pick=el("select",{id:"own-"+k},list.map(([v,w])=>el("option",{value:v},w)));
+    pick.onchange=()=>change(k,pick.value);
+    shown[k]=()=>{pick.value=own[k]};
+    if(k!=="date")return card(k,words,pick);
+    const day=el("input",{type:"datetime-local",id:"own-ownDate","aria-label":"The date to write"});
+    day.onchange=()=>change("ownDate",day.value);
+    shown.ownDate=()=>{day.value=own.ownDate;day.hidden=own.date!=="own"};
+    return card(k,words,pick,day);
+  };
+  const HINTS={size:"Counts for photos and videos.",
+    photo:"A smaller copy never carries camera data, date, place or a colour profile. A photo that cannot be made smaller is kept as it is, with all of that inside.",
+    video:window.KP26Android?"The sound of a video is kept as it is by the phone's own encoder."
+      :"The video is played once while it is recorded again, so it takes as long as it runs, and it waits while this page is out of sight. Its sound uses the sound bitrate below.",
+    sound:"For sound files. The copy is decoded and compared with the original, and kept only at 8 dB or better."};
+  const group=(g,words)=>{
+    heads[g]=el("span",{class:"ownNow"});
+    return el("details",{class:"ownGroup",id:"own-group-"+g},el("summary",null,words+": ",heads[g]),
+      HINTS[g]&&el("p",{class:"small"},HINTS[g]),
+      el("div",{class:"ownGrid"},OWN_CHOICES.filter(c=>c[1]===g).map(forChoice),OWN_NUMBERS.filter(n=>n[1]===g).map(forNumber)));
+  };
+  // Saved sets of settings: a list of [name, settings].
+  const sets=()=>{try{const l=JSON.parse(prefs.get("kp26-own-sets")||"[]");
+    return Array.isArray(l)?l.filter(s=>Array.isArray(s)&&typeof s[0]==="string"&&s[0]).slice(0,200):[]}catch(e){return[]}};
+  const name=el("input",{type:"text",id:"advName",maxlength:60,placeholder:"Name, for example Email under 10 MB","aria-label":"Name of the set"}),
+    list=el("select",{id:"advList","aria-label":"Saved sets"}),said=el("p",{id:"advMsg",class:"small",role:"status"});
+  const say=t=>{said.textContent=t};
+  const keep=(l,now)=>{prefs.set("kp26-own-sets",JSON.stringify(l));listSets(now)};
+  const listSets=now=>{const l=sets();
+    fill(list,l.length?l.map(([n])=>el("option",{value:n},n)):el("option",{value:""},"No saved sets yet"));
+    if(now!==undefined&&l.some(s=>s[0]===now))list.value=now};
+  const chosen=()=>{const l=sets(),i=l.findIndex(s=>s[0]===list.value);if(i<0)say("Pick a saved set first.");return[l,i]};
+  const free=(l,n)=>{let t=n+" copy",i=2;while(l.some(s=>s[0]===t))t=n+" copy "+i++;return t};
+  const act={
+    advCreate:["Save as new","",()=>{const n=name.value.trim(),l=sets();
+      if(!n)return say("Give the set a name first.");
+      if(l.some(s=>s[0]===n))return say("There is a set with this name. Use \u201cOverwrite\u201d.");
+      keep([...l,[n,own]],n);say("Saved: "+n)}],
+    advLoad:["Load","secondary",()=>{const[l,i]=chosen();if(i<0)return;own=ownSettings(l[i][1]);name.value=l[i][0];show();say("Loaded: "+l[i][0])}],
+    advUpdate:["Overwrite","secondary",()=>{const[l,i]=chosen();if(i<0)return;l[i]=[l[i][0],own];keep(l,l[i][0]);say("Overwritten: "+l[i][0])}],
+    advDup:["Duplicate","secondary",()=>{const[l,i]=chosen();if(i<0)return;const n=free(l,l[i][0]);keep([...l,[n,l[i][1]]],n);say("Duplicated as: "+n)}],
+    advDel:["Delete","secondary",()=>{const[l,i]=chosen();if(i<0)return;const[gone]=l.splice(i,1);keep(l);say("Deleted: "+gone[0])}],
+    advReset:["Back to the start values","secondary",()=>{own=ownSettings(null);show();say("Back to the start values.")}],
+    advExport:["Copy as text","secondary",async()=>{const t=JSON.stringify(own,null,1);
+      try{await navigator.clipboard.writeText(t);say("Copied.")}catch(e){say(t)}}]};
+  const add=button("advAdd","\uff0b Add to library with these settings","");
+  add.onclick=()=>$("fileInput").click();
+  fill(panel,el("p",{class:"small"},"Tap a line to change it."),
+    group("all","Every file"),group("size","Size of photos and videos"),group("photo","Photos"),group("video","Videos"),group("sound","Sound"),
+    el("details",{class:"ownGroup",id:"own-group-sets"},el("summary",null,"Saved sets"),
+      el("div",{class:"ownRow"},name),el("div",{class:"ownRow"},list),
+      el("div",{class:"ownRow"},Object.entries(act).map(([id,[text,cls,run]])=>{const b=button(id,text,cls);b.onclick=run;return b})),said),
+    el("div",{class:"ownRow"},add));
+  const show=()=>{for(const k of Object.keys(shown))shown[k]();
+    for(const g of Object.keys(heads))heads[g].textContent=ownInWords(g,own);
+    prefs.set("kp26-own",JSON.stringify(own))};
+  try{own=ownSettings(JSON.parse(prefs.get("kp26-own")||"null"))}catch(e){}
+  listSets();show();
+  // A format that this browser cannot write is shown, but cannot be picked.
+  const no=(k,v)=>{const o=[...$("own-"+k).options].find(x=>x.value===v);if(o){o.disabled=true;o.textContent+=" (not in this browser)"}};
+  (async()=>{
+    const c=document.createElement("canvas");c.width=c.height=2;c.getContext("2d");
+    for(const v of["webp","jpeg"]){const b=await new Promise(r=>c.toBlob(r,"image/"+v,0.8));if(!b||b.type!=="image/"+v)no("img",v)}
+    for(const v of["webm","mp4"])if(!videoType(v)&&!(v==="mp4"&&window.KP26Android))no("vid",v);
+    const enc=async codec=>{try{return(await AudioEncoder.isConfigSupported({codec,sampleRate:48000,numberOfChannels:2,bitrate:96000})).supported}catch(e){return false}};
+    const rec=t=>!!window.MediaRecorder&&MediaRecorder.isTypeSupported(t);
+    if(!await enc("mp4a.40.2")&&!rec("audio/mp4;codecs=mp4a.40.2"))no("aud","aac");
+    if(!await enc("opus")&&!rec("audio/webm;codecs=opus")&&!rec("audio/ogg;codecs=opus"))no("aud","opus");
+  })();
+})();
 setMode(packMode,true);
 $("sortSel").onchange=e=>{sortMode=e.target.value;refresh()};
 $("cancelBtn").onclick=()=>{cancelFlag=true;progress(null);toast("Cancelling…")};
@@ -1860,171 +2397,3 @@ async function runDiagnostics(){
 const _diagBtn=document.getElementById("diagBtn");
 if(_diagBtn)_diagBtn.onclick=runDiagnostics;
 runDiagnostics().catch(()=>{});
-
-/* Advanced interface (v1.3.1): normal page unchanged; the Advanced page
-   appears only when Advanced is selected in the existing mode row.
-   Same colours/logo/design: reuses .modeBtn, .caps and .secondary.
-   Built with DOM nodes only, like the rest of the UI. */
-(function(){
-"use strict";
-const row=document.querySelector(".modeRow"),note=document.getElementById("modeNote");
-if(!row||!note||document.getElementById("modeAdvanced"))return;
-const clamp=(v,a,b)=>Math.min(b,Math.max(a,+v||a));
-const F=[
-["target","Target size",1,500,1,"MB",[[1,"1 MB"],[5,"5 MB"],[10,"10 MB"],[16,"16 MB messaging"],[25,"25 MB email"],[100,"100 MB"]]],
-["quality","Quality",1,100,1,"%",[[50,"50 small"],[62,"62 Max"],[75,"75"],[82,"82 Smart"],[90,"90 high"],[100,"100 maximum"]]],
-["width","Resolution max width",16,7680,16,"px",[[320,"320"],[640,"640"],[864,"864"],[1280,"1280 720p"],[1920,"1920 1080p"],[2560,"2560 1440p"],[3840,"3840 4K"]]],
-["height","Resolution max height",16,4320,8,"px",[[240,"240"],[480,"480"],[720,"720"],[1080,"1080"],[1440,"1440"],[2160,"2160 4K"]]],
-["vbit","Video bitrate",100,50000,100,"kbps",[[400,"400 tiny"],[800,"800"],[1200,"1200 Max"],[2500,"2500 Smart"],[5000,"5000 HD"],[12000,"12000 4K"]]],
-["abit","Audio bitrate",8,512,8,"kbps",[[32,"32 speech"],[48,"48 Max"],[96,"96 Smart"],[128,"128"],[192,"192"],[320,"320 high"]]],
-["fps","Frame rate cap",1,120,1,"fps",[[12,"12"],[24,"24 film"],[25,"25"],[30,"30"],[60,"60"],[120,"120"]]],
-["passes","Encoding passes",1,5,1,"",[[1,"1 fast"],[2,"2 balanced"],[3,"3"],[5,"5 best fit"]]],
-["denoise","Denoise",0,100,5,"%",[[0,"Off"],[25,"Light"],[50,"Medium"],[80,"Strong"]]],
-["sharpen","Sharpen after resize",0,100,5,"%",[[0,"Off"],[25,"Light"],[50,"Medium"],[80,"Strong"]]],
-["sampleMB","Estimate sample input",10,10000,10,"MB",[[10,"10 MB"],[100,"100 MB"],[1000,"1 GB"]]],
-["duration","Estimate duration",10,86400,10,"s",[[30,"30 s"],[60,"1 min"],[600,"10 min"],[3600,"1 hour"]]]];
-const SEL=[
-["targetOn","Target size",[["true","On enforce cap"],["false","Off quality-led"]]],
-["aspect","Aspect ratio",[["true","Lock aspect ratio"],["false","Free width x height"]]],
-["fit","Fit within box",[["contain","Contain no crop"],["cover","Cover crop to fill"],["stretch","Stretch may distort"]]],
-["img","Image format",[["auto","Auto WebP"],["webp","WebP"],["avif","AVIF"],["jpeg","JPEG"],["png","PNG lossless"]]],
-["vid","Video format",[["auto","Auto"],["webm","WebM VP9/Opus"],["mp4","MP4 H.264/AAC"]]],
-["aud","Audio format",[["auto","Auto Opus"],["opus","Opus"],["aac","AAC"],["mp3","MP3"]]],
-["channels","Audio channels",[["original","Original"],["stereo","Stereo"],["mono","Mono"]]],
-["sampleRate","Audio sample rate",[["original","Original"],["48000","48 kHz"],["44100","44.1 kHz"],["32000","32 kHz"],["16000","16 kHz speech"]]],
-["timestamp","Timestamp",[["preserve","Preserve original timestamp"],["file","Use file modified time"],["now","Use sealing time (now)"],["custom","Custom timestamp below"]]],
-["meta","Metadata",[["strip","Strip EXIF/location"],["keep","Keep metadata"]]],
-["alpha","Transparency",[["preserve","Preserve alpha"],["flatten","Flatten"]]],
-["colour","Colour profile",[["preserve","Preserve ICC"],["srgb","Convert to sRGB"]]],
-["upscale","Upscaling",[["never","Never upscale"],["allow","Allow up to box"]]]];
-const DEF={target:10,quality:82,width:1920,height:1080,vbit:2500,abit:96,fps:30,passes:2,denoise:0,sharpen:25,sampleMB:100,duration:60,targetOn:true,aspect:true,fit:"contain",img:"auto",vid:"auto",aud:"auto",channels:"original",sampleRate:"original",timestamp:"preserve",timestampCustom:"",meta:"strip",alpha:"preserve",colour:"preserve",upscale:"never"};
-let S={...DEF};
-try{S={...DEF,...JSON.parse(localStorage.getItem("kp26-advanced-v1")||"{}")}}catch(e){}
-S.active=false;window.KP26_ADVANCED=S;
-function mk(tag,cls,text,parent,attrs){const n=el(tag,cls?{class:cls}:null,text||null);
-if(attrs)Object.keys(attrs).forEach(k=>n.setAttribute(k,attrs[k]));
-if(parent)parent.appendChild(n);return n}
-function grid(parent){const g=mk("div",null,null,parent);
-g.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px";return g}
-function card(parent){const c=mk("div",null,null,parent);
-c.style.cssText="background:var(--panel);border:1px solid #ffffff14;border-radius:14px;padding:12px";return c}
-function flexRow(parent){const r=mk("div",null,null,parent);
-r.style.cssText="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap";return r}
-const btn=mk("button","modeBtn","⚙ Advanced",row,{id:"modeAdvanced",type:"button","aria-expanded":"false"});
-const panel=mk("section","caps",null,null,{id:"advancedPanel"});panel.hidden=true;
-note.after(panel);
-mk("h2",null,"⚙ Advanced",panel).style.color="#f5b942";
-mk("p",null,"All facilities: minus/plus, slider, direct entry, limits and select/choose presets. Values clamp to limits.",panel).style.fontSize="12px";
-const advGrid=grid(panel);
-const inputs={};
-F.forEach(f=>{const c=card(advGrid);
-const lab=mk("label",null,f[1],c,{for:"adv-n-"+f[0]});lab.style.fontWeight="700";
-const r1=flexRow(c);
-const minus=mk("button","secondary","−",r1,{type:"button","aria-label":"Decrease "+f[1]});
-const num=mk("input",null,null,r1,{type:"number",id:"adv-n-"+f[0],min:f[2],max:f[3],step:f[4]});
-num.style.width="88px";mk("span",null,f[5],r1);
-const plus=mk("button","secondary","+",r1,{type:"button","aria-label":"Increase "+f[1]});
-const r2=flexRow(c);
-const range=mk("input",null,null,r2,{type:"range",id:"adv-r-"+f[0],min:f[2],max:f[3],step:f[4],"aria-label":f[1]+" slider"});
-range.style.cssText="flex:1;accent-color:var(--gold)";
-const sel=mk("select",null,null,r2,{id:"adv-s-"+f[0],"aria-label":"Choose "+f[1]+" preset"});
-mk("option",null,"Choose…",sel,{value:""});
-f[7].forEach(o=>mk("option",null,o[1],sel,{value:o[0]}));
-const lim=mk("div",null,"Limits "+f[2]+"–"+f[3]+" "+f[5]+" · step "+f[4],c);
-lim.style.cssText="font-size:12px;color:var(--muted)";
-inputs[f[0]]={num,range,sel,minus,plus};
-minus.addEventListener("click",()=>{S[f[0]]=+S[f[0]]-f[4];sync()});
-plus.addEventListener("click",()=>{S[f[0]]=+S[f[0]]+f[4];sync()});
-num.addEventListener("input",e=>{S[f[0]]=e.target.value;sync()});
-range.addEventListener("input",e=>{S[f[0]]=e.target.value;sync()});
-sel.addEventListener("change",e=>{if(e.target.value){S[f[0]]=e.target.value;sync()}})});
-mk("h3",null,"Choose formats, timestamp and audio",panel).style.cssText="color:#f5b942;margin-top:14px";
-const advSel=grid(panel);const selects={};
-SEL.forEach(s=>{const c=card(advSel);
-const lab=mk("label",null,s[1],c,{for:"adv-x-"+s[0]});lab.style.fontWeight="700";
-const r=flexRow(c);const sel=mk("select",null,null,r,{id:"adv-x-"+s[0]});sel.style.width="100%";
-s[2].forEach(o=>mk("option",null,o[1],sel,{value:o[0]}));
-selects[s[0]]=sel;
-sel.addEventListener("change",e=>{
-S[s[0]]=e.target.value==="true"?true:e.target.value==="false"?false:e.target.value;sync()})});
-const tsRow=flexRow(panel);
-mk("label",null,"Custom timestamp",tsRow,{for:"advTs"});
-const ts=mk("input",null,null,tsRow,{type:"datetime-local",id:"advTs"});
-ts.addEventListener("change",e=>{S.timestampCustom=e.target.value;sync()});
-mk("h3",null,"Presets: create, read, update, delete",panel).style.cssText="color:#f5b942;margin-top:14px";
-const pRow=flexRow(panel);
-const pName=mk("input",null,null,pRow,{id:"advName",placeholder:"Preset name, e.g. Email under 10 MB"});
-pName.style.cssText="flex:1;min-width:150px";
-const pList=mk("select",null,null,pRow,{id:"advList","aria-label":"Saved presets"});
-const bRow=flexRow(panel);
-function pBtn(id,label,cls){return mk("button",cls||null,label,bRow,{type:"button",id})}
-const bCreate=pBtn("advCreate","＋ Create");
-const bLoad=pBtn("advLoad","Load / read","secondary");
-const bUpdate=pBtn("advUpdate","Update selected","secondary");
-const bDup=pBtn("advDup","Duplicate","secondary");
-const bDel=pBtn("advDel","Delete","secondary");
-const bReset=pBtn("advReset","Reset defaults","secondary");
-const bExport=pBtn("advExport","Export JSON","secondary");
-const msg=mk("p",null,"",panel,{id:"advMsg",role:"status"});
-msg.style.cssText="font-size:12px;margin-top:6px";
-mk("h3",null,"Effective settings and estimate",panel).style.cssText="color:#f5b942;margin-top:14px";
-const summary=mk("pre",null,"",panel,{id:"advSummary"});
-summary.style.cssText="white-space:pre-wrap;font-size:12px;margin-top:8px";
-function save(){try{const{active,...rest}=S;
-localStorage.setItem("kp26-advanced-v1",JSON.stringify(rest))}catch(e){}}
-function sync(){
-F.forEach(f=>{const k=f[0],i=inputs[k];S[k]=clamp(S[k],f[2],f[3]);
-i.num.value=S[k];i.range.value=S[k];
-i.minus.disabled=S[k]<=f[2];i.plus.disabled=S[k]>=f[3]});
-SEL.forEach(s=>{selects[s[0]].value=String(S[s[0]])});
-ts.value=S.timestampCustom||"";
-const est=S.targetOn?S.target+" MB (target cap)":(((S.vbit+S.abit)*S.duration/8)/1024).toFixed(2)+" MB from bitrates";
-summary.textContent=JSON.stringify({...S,estimatedOutput:est,
-estimatedSaving:Math.max(0,100-(parseFloat(est)/S.sampleMB*100)).toFixed(1)+"%"},null,2);
-save();}
-const KEY="kp26-advanced-presets-v1";
-const loadAll=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){return{}}};
-const saveAll=o=>localStorage.setItem(KEY,JSON.stringify(o));
-const say=t=>{msg.textContent=t};
-function refreshList(sel){const o=loadAll();pList.replaceChildren();
-const names=Object.keys(o);
-if(!names.length)mk("option",null,"No presets yet",pList,{value:""});
-names.forEach(n=>mk("option",null,n,pList,{value:n}));
-if(sel)pList.value=sel}
-bCreate.onclick=()=>{const n=pName.value.trim();
-if(!n)return say("Name the preset first.");const o=loadAll();
-if(o[n])return say("That name exists; use Update selected.");
-const{active,...rest}=S;o[n]={...rest};saveAll(o);refreshList(n);say("Created preset "+n+".")};
-bLoad.onclick=()=>{const o=loadAll(),n=pList.value;
-if(!o[n])return say("Choose a saved preset.");
-Object.assign(S,o[n]);pName.value=n;sync();say("Loaded "+n+".")};
-bUpdate.onclick=()=>{const o=loadAll(),n=pList.value;
-if(!o[n])return say("Choose a preset to update.");
-const{active,...rest}=S;o[n]={...rest};saveAll(o);say("Updated "+n+".")};
-bDup.onclick=()=>{const o=loadAll(),n=pList.value;
-if(!o[n])return say("Choose a preset to duplicate.");
-let c=n+" copy",i=2;while(o[c])c=n+" copy "+(i++);
-o[c]={...o[n]};saveAll(o);refreshList(c);say("Duplicated as "+c+".")};
-bDel.onclick=()=>{const o=loadAll(),n=pList.value;
-if(!o[n])return say("Choose a preset to delete.");
-delete o[n];saveAll(o);refreshList();say("Deleted "+n+".")};
-bReset.onclick=()=>{const active=S.active;Object.assign(S,{...DEF,active});
-sync();say("Reset to Smart defaults.")};
-bExport.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S,null,2));
-say("Settings JSON copied.")}catch(e){say("Copy blocked; JSON is shown below.")}};
-let switching=false;function show(on){if(on){S.active=true;panel.hidden=false;btn.setAttribute("aria-expanded","true");if(!switching){switching=true;try{const smart=document.getElementById("modeSmart");if(smart)smart.click();}finally{switching=false;}}S.active=true;panel.hidden=false;btn.setAttribute("aria-expanded","true");
-S.active=true;panel.hidden=false;
-row.querySelectorAll(".modeBtn").forEach(b=>b.classList.toggle("active",b===btn));
-btn.setAttribute("aria-expanded","true");
-note.textContent="Advanced — target size, quality, resolution, bitrate, timestamp and audio under your control.";}
-else{S.active=false;panel.hidden=true;
-btn.classList.remove("active");btn.setAttribute("aria-expanded","false")}
-sync();}
-btn.addEventListener("click",()=>{
-if(panel.hidden)show(true);
-else{const smart=document.getElementById("modeSmart");if(smart)smart.click();}});
-["modeExact","modeSmart","modeMax"].forEach(id=>{
-const b=document.getElementById(id);
-if(b)b.addEventListener("click",()=>show(false))});
-refreshList();sync();
-})();

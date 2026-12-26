@@ -90,6 +90,17 @@ These are the AI assistant's choices for the wish in row 19. The author can chan
 | 40 | A second release? | The author's word: "let me know if all perfect we do release". Number v1.2.1, the number of the app. |
 | 41 | With an Android app file? | Yes. The author's word: "All to the max even Android .apk". It is built on GitHub and signed there with the author's key, which is kept as a secret of the repository and which the AI assistant cannot read. The number became 1.2.1, because the app changed for it (A5, A17) |
 
+## 26 December 2026: the repair of the Advanced page, of sounds and of videos
+
+These choices were made by the AI assistant while it wrote the repair (app 1.3.2, engine 0.5.6). They are put to the author with the pull request, and the author can change each of them.
+
+| # | Question | Choice |
+|---|---|---|
+| 42 | Which settings does the Advanced page show? | Only those that change the file, each tried in a real browser. What a page in a browser cannot do is left out: a second encoding pass, AVIF and MP3 files, and tags or a colour profile in a new file |
+| 43 | How good must an Advanced copy be? | As good as one of Max: 24 dB for a photo and 8 dB for a sound. A photo is compared with the picture that was asked for, at its new size and shape |
+| 44 | A copy of a video that is not whole, or that has lost its sound (A24, A25, A27) | It is refused, and the file is kept exact with the reason. The price: a browser that hands over no sound makes only videos without a sound smaller |
+| 45 | A video whose picture starts later than its sound (E22) | The copy shows the first picture from the start, so that both stay together, and the container says so. The gap could be written as an "edit list", but Android 10 and older do not read one. For the same reason the Python tool puts silence before a sound that starts later, in an MP4 |
+
 ## Open: waiting for the author
 
 Each of these changes what the tools do or what the published numbers are. So none of them is done without the author's word. The recommendation is the AI assistant's.

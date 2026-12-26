@@ -6,7 +6,8 @@
 # Publishes a release: the tag, the notes from docs/RELEASE_v<version>.md and the Android app file. It is started
 # by hand only, from main. The Android app is signed with the author's key, which is kept as two secrets of this
 # repository (KP26_KEYSTORE_BASE64, KP26_KEYSTORE_PASSWORD). The run stops when the key is not the one whose
-# fingerprint android/SIGNER.txt names, so an app file with another signature is never given out.
+# fingerprint android/SIGNER.txt names, so an app file with another signature is never given out. It also stops
+# when a secret is missing: v1.3.0 and v1.3.1 went out without the Android app, because the run only warned.
 name: release
 on:
   workflow_dispatch:
@@ -58,10 +59,16 @@ jobs:
           KP26_KEYSTORE_BASE64: ${{ secrets.KP26_KEYSTORE_BASE64 }}
           KP26_KEYSTORE_PASSWORD: ${{ secrets.KP26_KEYSTORE_PASSWORD }}
         run: |
-          [ -n "$KP26_KEYSTORE_BASE64" ] || { echo "::warning::KP26_KEYSTORE_BASE64 is not set; publishing the bundle without a signed APK"; mkdir -p out; git archive --format=zip -o "out/kp26-shrink-$VERSION.zip" HEAD; cp SHA256SUMS.txt out/; (cd out && sha256sum * | sed "s#.*/#  #" | tee SHA256.txt); exit 0; }
+          for name in KP26_KEYSTORE_BASE64 KP26_KEYSTORE_PASSWORD; do
+            [ -n "${!name}" ] || { echo "::error::The secret $name is missing (Settings, Secrets and variables, Actions). Nothing is published."; exit 1; }
+          done
           export KP26_KEYSTORE="$RUNNER_TEMP/kp26.keystore" ANDROID_SDK="$ANDROID_HOME" PATH="$JAVA_HOME_17_X64/bin:$PATH"
           trap 'rm -f "$KP26_KEYSTORE"' EXIT
           (umask 077; printf %s "$KP26_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KP26_KEYSTORE")
+          # Pasted text often ends with a line break. That is no part of the password.
+          KP26_KEYSTORE_PASSWORD="$(printf %s "$KP26_KEYSTORE_PASSWORD" | tr -d '\r\n')"
+          keytool -list -keystore "$KP26_KEYSTORE" -storepass:env KP26_KEYSTORE_PASSWORD > /dev/null \
+            || { echo "::error::The secret KP26_KEYSTORE_PASSWORD does not open the key. Nothing is published."; exit 1; }
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34" > /dev/null
           bash android/build-apk.sh
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs android/KP26-Shrink-OS.apk \

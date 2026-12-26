@@ -76,16 +76,24 @@ do. See that page for the rules a container must keep.
 
 ## Scope
 
-Honest scope v1.2.1: image shrink is WebP with a measured PSNR gate
+Honest scope v1.3.2: image shrink is WebP with a measured PSNR gate
 (Smart >=30 dB, Max >=24 dB vs original at output dimensions,
 transparency counted; failing candidates rejected, held exact
 declared). A moving picture is always held exact. Video shrink (native
 MediaCodec on Android, browser recode otherwise) is perceptual and
-declared, but video PSNR is not measured in-app (quality_db null). A
+declared, but video PSNR is not measured in-app (quality_db null). The
+browser plays a video, unheard, and records it in real time: it keeps the
+screen on, waits while the page is hidden, and refuses a copy that is not
+whole. The Android app copies the sound packet by packet. Both refuse a
+copy without a sound when the file itself says that it has one. A
 shrunk copy lists what it does not carry (`reductions`), and a shrink
 that ended exact is recorded (`fallback_to_exact`). Smart and Max keep
 no original.
-Audio recodes in Smart/Max (AAC, source-capped, quality-gated) and is gzip exact in Exact; other files gzip exact; Download restores stored bytes + name,
+A sound is encoded again (AAC or Opus, below its own bitrate), decoded,
+lined up with the original and compared as one channel (Smart >=15 dB,
+Max >=8 dB SNR), and otherwise held exact. Advanced takes the person's
+own settings, with the gates of Max; `tests/app_in_browser.mjs` changes
+every one of them. Other files are gzip exact; Download restores stored bytes + name,
 SHA-256 checked, and never past the size the manifest declares.
 Open/verify-all checks the layout of the container and recomputes all
 entry hashes and the Merkle root. The

@@ -1,12 +1,119 @@
+## On `main` and on the website, in no release yet (2026-12-26: app v1.3.2, engine v0.5.6-intelligent)
+
+**The Advanced page works now.** In app 1.3.0 and 1.3.1 a tap on its
+button did nothing: the script stopped while it built the page (A20).
+Behind the button, 18 of the 25 settings changed nothing (A21).
+
+- The page is rebuilt and shows only settings that change the file: size
+  limit, date, largest width and height, shape (whole, cut or stretched),
+  making small pictures larger; for photos the format, quality,
+  see-through parts, noise and sharpness; for videos the format, bitrate
+  and pictures a second; for sounds the format, bitrate, channels and
+  samples a second. Settings can be saved as sets.
+- Left out is what a page in a browser cannot do: a second encoding pass,
+  AVIF and MP3 files, and carrying tags or a colour profile over to a new
+  file. The two fields for an estimate are gone as well.
+- The container lists the settings it was made with, and the date of the
+  file if that is wished (`advanced_settings`, `original_modified_at`).
+- In the Android app the phone's own encoder takes the settings for videos.
+
+**Sounds get smaller now.** Since app 1.2.3 every sound in Smart and Max
+ended in the red FAILED box and was kept as it is (A22). A copy starts a
+few milliseconds later than the original, and the two were compared
+without lining them up.
+
+- The start is found first, to the very sample. Then the copy is compared,
+  and it is kept from 15 dB (Smart) or 8 dB (Max and Advanced) up.
+- A sound that is kept as it is no longer opens the red box. The message
+  at the end says why.
+- The app writes AAC, or Opus in an Ogg file. The Android app does the
+  same. Its own second way for sounds was never reached and is removed.
+- A sound of more than 15 minutes is kept as it is (A23).
+
+**Picture and sound of a smaller video stay together, and no part is
+missing.** All three programs had faults here, each one its own.
+
+- *The Python tool (E22).* Engines 0.5.4 and 0.5.5 moved the picture and
+  the sound to zero, each by itself. When a picture starts 1.5 seconds
+  after its sound, the two then came 1.5 seconds apart. The check compared
+  how long each of them is, and did not see it. Engine 0.5.6 leaves every
+  moment where it was, as 0.5.3 did. The check now compares when picture
+  and sound start and end, in Matroska files too. In an MP4 both start at
+  once, with the first picture or with silence, because Android 10 and
+  older do not read the note that one of them starts later. Newer versions
+  of ffmpeg (seen with 8.0 and 9.0) write that note when nothing is said.
+- *The Android app (A24).* On Android 11 and newer the sound of a video
+  could be lost as a whole. The sound of many files starts with a short
+  lead-in before time zero, and the app took that for the end. The app
+  files of v1.1.0 and v1.2.1 hold this code. The new code keeps every
+  packet of the sound, counts them, and refuses a copy without them. It
+  comes to a phone with the next Android app file.
+- *The app in the browser (A25).* The sound came about a tenth of a second
+  early. When the page was left, the picture stood still and the sound
+  went on. When the phone stopped the video, or the file broke off, the
+  part up to there was kept as the copy. Now the two are in step, the
+  screen stays on, the video waits until the page is back, and a copy that
+  is not whole is refused. When the sound stalls for a moment, the browser
+  lets the picture run ahead of it. Both go on from where the sound was then.
+- *A sound that the app is not told of (A27).* A browser and a phone say
+  nothing of a kind of sound they do not know, such as AC-3 or PCM, which
+  many films and cameras have. Safari, also on the iPhone, and Firefox
+  before version 149 hand over no sound of a video at all. The copy was
+  silent then, and only its details said so. Now the app asks the file
+  itself whether it has a sound, and refuses a copy without it. The video
+  is kept exact, and the app says why.
+- *A correction to the entry of v1.2.2 below.* It calls it a fault that a
+  copy holds its first picture while the sound plays, and says that the
+  offset between the two is kept. An MP4 file shows the first picture until
+  the second one is due, and that is what keeps picture and sound together.
+  The offset was not kept. The container now says when the first picture is
+  held for more than a tenth of a second.
+
+**The buttons stay where they are while the page opens (A26).** The six
+numbers at the top came a moment after the rest and pushed everything
+below them down. A quick tap could land beside its button. Their places
+are kept from the start now.
+
+**A smaller photo says one thing more that it leaves out:** whatever else is
+inside the file, such as the short film of a motion photo.
+
+**The name of a sound candidate tells its bitrate.** Since engine 0.5.5
+Opus and MP3 get at most 45 % (`tiny`: 32 %) of the bitrate of the
+original. The MP3 one was called `mp3-64k` all the same. Now it is called
+what it is, such as `mp3-57k`.
+
+**How it is tried from now on**
+- `tests/app_in_browser.mjs` opens the app in Chrome, taps, types, picks
+  files and looks at the files that come out. It changes every setting of
+  the Advanced page, and it runs on every change. The tests of 1.2.3 and
+  1.3.0 only looked for words in the source, and all the words were there.
+- Films with a white flash and a beep at the same moment show whether
+  picture and sound stay together: in the Python tests, in the browser and
+  on the virtual phones. In some of them the picture starts late, or the
+  first part was cut away.
+- The test on virtual phones compares the sound of every video packet by
+  packet, and the pictures moment by moment. Before, it only asked whether
+  there is a sound track. It also makes three videos with settings of its
+  own, and a sound.
+- No file of the repository may hold hidden control characters.
+- The workflow `release` stops when the signing key is missing. It only
+  warned before, so v1.3.0 and v1.3.1 have no Android app file (P8).
+
 ## [1.3.1] - 2026-12-26
 
 Documentation only: the package description now records the Advanced interface (v1.3.0) and that kp26-shrink is published on PyPI. No code changes.
 
-## Release v1.2.2 - 2026-12-26
+## [1.3.0] - 2026-12-26
 
-## Unreleased v1.2.3 (app v1.2.3, engine v0.5.5-intelligent)
+*This entry was missing and was written later on the same day.* The Advanced
+button and its page, which did not work (see the top of this list), and the
+Python package `kp26-shrink` on PyPI. The notes are in `docs/RELEASE_v1.3.0.md`.
+
+## v1.2.3, released with v1.3.0 (2026-12-26: app v1.2.3, engine v0.5.5-intelligent)
 
 - Audio now recodes in Smart and Max on Android (native AAC-LC .m4a), browser (WebCodecs AAC .aac, MediaRecorder Opus/MP4 fallback) and Python/ffmpeg (source-capped Opus/MP3/AAC). Exact remains gzip exact. Smart: stereo, up to 44.1 kHz, AAC capped at 96 kbit/s; Max: mono, up to 32 kHz, AAC capped at 40 kbit/s; both also capped below source bitrate and kept only if smaller and decoded SNR/duration/RMS checks pass, otherwise the exact payload is held and declared. Tags/cover art are not preserved in Smart/Max. All three modes now apply to audio, image and video.
+
+## v1.2.2, released with v1.3.0 (2026-12-26)
 
 ### The repair
 
