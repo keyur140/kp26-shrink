@@ -314,21 +314,24 @@ async function films(page){
 async function together(page){
   // Tried alone, because a busy computer draws its pictures late.
   const was=inStep(file("flash.webm"));
+  // Each copy differs by a picture or two, and its sound is about 0.03 s late on average. People notice a sound that
+  // comes 0.045 s too early or 0.125 s too late (ITU-R BT.1359). Up to app 1.3.1 it came about 0.1 s too early.
+  const inTime=now=>now.late-was.late>-0.07&&now.late-was.late<0.1;
   let r=await own(page,{},"flash.webm"),now=r.m&&!r.m.exact_reconstruction?inStep(r.path):null;
-  ok("video: the flash and the beep come together as in the original",now&&Math.abs(now.late-was.late)<0.07&&!r.m.reductions.some(x=>/tenth of a second/.test(x)),{was,now,r:short(r)});
+  ok("video: the flash and the beep come together as in the original",now&&inTime(now)&&!r.m.reductions.some(x=>/tenth of a second/.test(x)),{was,now,r:short(r)});
   await page.run("window.LAMPS=[];Object.defineProperty(navigator,'wakeLock',{value:{request:async()=>{const l={on:true,release:async()=>{l.on=false}};LAMPS.push(l);return l}}})");
   const going=own(page,{vbit:2400},"flash.webm");
   await page.until("the video to run",()=>page.run('/^Shrinking video 1s/.test($("progressText").textContent)'));
   await page.window("minimized");await sleep(1500);const said=await page.run('$("progressText").textContent');await page.window("normal");
   r=await going;now=r.m&&!r.m.exact_reconstruction?inStep(r.path):null;
   ok("video: when the page is left, the video waits: no picture is missing, and the two still come together",
-    /goes on when/.test(said)&&now&&now.stands<0.5&&now.length<4.6&&Math.abs(now.late-was.late)<0.07,{was,now,said,r:short(r)});
+    /goes on when/.test(said)&&now&&now.stands<0.5&&now.length<4.6&&inTime(now),{was,now,said,r:short(r)});
   const lamps=await page.run("LAMPS.map(l=>l.on)");
   ok("video: the screen is asked to stay on, once more after the break, and is let go at the end",lamps.length===2&&!lamps[1],lamps);
   // The sound stalls for 0.6 s, just before the flash. The browser lets the picture run on meanwhile.
   await page.run("window.AudioContext=class extends AudioContext{constructor(o){super(o);setTimeout(()=>this.suspend(),1750);setTimeout(()=>this.resume(),2350)}}");
   r=await own(page,{vbit:2350},"flash.webm");now=r.m&&!r.m.exact_reconstruction?inStep(r.path):null;
-  ok("video: when the sound stalls, the picture does not run ahead of it",now&&now.beep>2.3&&Math.abs(now.late-was.late)<0.07,{was,now,r:short(r)});
+  ok("video: when the sound stalls, the picture does not run ahead of it",now&&now.beep>2.3&&inTime(now),{was,now,r:short(r)});
 }
 async function sounds(page){
   const base=await own(page,{},"song.wav");let s=base.m?stream(base.path,"a:0"):{};
