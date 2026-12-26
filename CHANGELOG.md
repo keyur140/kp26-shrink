@@ -38,7 +38,10 @@ missing.** All three programs had faults here, each one its own.
   after its sound, the two then came 1.5 seconds apart. The check compared
   how long each of them is, and did not see it. Engine 0.5.6 leaves every
   moment where it was, as 0.5.3 did. The check now compares when picture
-  and sound start and end, in Matroska files too.
+  and sound start and end, in Matroska files too. In an MP4 both start at
+  once, with the first picture or with silence, because Android 10 and
+  older do not read the note that one of them starts later. Newer versions
+  of ffmpeg (seen with 8.0 and 9.0) write that note when nothing is said.
 - *The Android app (A24).* On Android 11 and newer the sound of a video
   could be lost as a whole. The sound of many files starts with a short
   lead-in before time zero, and the app took that for the end. The app

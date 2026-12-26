@@ -1022,8 +1022,8 @@ def drift_between(was, now):
     """How far picture and sound of a copy are apart, in milliseconds, next to
     the original: how much sooner or later the sound ends, seen from the
     picture, or how much is missing at the beginning. A picture that starts
-    later than its sound may be shown from the start in the copy: ffmpeg
-    fills an MP4 that way, and both stay together."""
+    later than its sound may be shown from the start in the copy: an MP4 is
+    filled that way (see video_candidates), and both stay together."""
     moved = abs((now[1][1] - now[0][1]) - (was[1][1] - was[0][1]))
     missing = max(n[0] - w[0] for n, w in zip(now, was))
     return round(max(moved, missing) * 1000, 1)
@@ -1106,6 +1106,14 @@ def video_candidates(src, mode, tmp):
                 for name, _, _, _, ext in specs]
     spans = spans_shown(src, picture_at, sound_at) if has_audio else None
     streams_kept = ["-map", f"0:{picture_at}"] + (["-map", f"0:{sound_at}"] if has_audio else [])
+    # When the picture or the sound starts later than the other, an MP4 can
+    # only say so in an "edit list", which Android 10 and older do not read:
+    # there the two would come apart. So both start at once in an MP4, with
+    # the first picture or with silence. This is asked for here, because older
+    # versions of ffmpeg fill in the picture by themselves and newer ones do not.
+    from_start = {"mp4": ["-vf", f"fps={fps}:start_time=0"]}
+    if spans and spans[1][0] >= 0.1:
+        from_start["mp4"] += ["-af", "aresample=async=1:first_pts=0"]
     out = []
     for name, codec, extra, audio_args, ext in specs:
         enc = tmp / f"cand_{name.replace('+','_')}.{ext}"
@@ -1114,7 +1122,7 @@ def video_candidates(src, mode, tmp):
             # Speed gate: a strategy that takes >240s on one file is recorded
             # as a failed candidate, not allowed to hang the toolkit.
             subprocess.run(["ffmpeg", "-y", "-i", str(src), *streams_kept,
-                            "-vf", f"fps={fps}",
+                            *from_start.get(ext, ["-vf", f"fps={fps}"]),
                             "-c:v", codec, *extra, *audio_args, str(enc)],
                            check=True, capture_output=True, timeout=240)
         except subprocess.TimeoutExpired:

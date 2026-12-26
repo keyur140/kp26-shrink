@@ -62,12 +62,12 @@ def cut_film(path, away=1.3, **how):
     return path
 
 
-def flash_and_beep(path):
+def flash_and_beep(path, *options):
     """The moments, in seconds, at which the white flash and the beep of a film come."""
-    seen = ffmpeg("-copyts", "-i", path, "-map", "0:v:0", "-vf", "scale=8:8,format=gray,showinfo",
+    seen = ffmpeg("-copyts", *options, "-i", path, "-map", "0:v:0", "-vf", "scale=8:8,format=gray,showinfo",
                   "-f", "null", "-").stderr
     flash = next(float(m[1]) for m in re.finditer(r"pts_time:([\d.-]+).*?mean:\[(\d+)", seen) if int(m[2]) > 215)
-    heard = ffmpeg("-copyts", "-i", path, "-map", "0:a:0", "-af",
+    heard = ffmpeg("-copyts", *options, "-i", path, "-map", "0:a:0", "-af",
                    "aformat=channel_layouts=mono,asetnsamples=n=240:p=0,astats=metadata=1:reset=1,"
                    "ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-", "-f", "null", "-").stdout
     parts = re.findall(r"pts_time:([\d.-]+)\s+\S*RMS_level=([\d.-]+|-?inf|nan)", heard)
@@ -113,6 +113,9 @@ class TestPictureAndSound(unittest.TestCase):
                     copy.write_bytes(c["data"])
                     now = flash_and_beep(copy)
                     self.assertAlmostEqual(now[1] - now[0], beep - flash, delta=0.03)
+                    if c["ext"] == "mp4":   # also on a phone that does not read an "edit list"
+                        now = flash_and_beep(copy, "-ignore_editlist", 1)
+                        self.assertAlmostEqual(now[1] - now[0], beep - flash, delta=0.06)
                     self.assertLess(c["checks"]["av_drift_ms"], 60)
                     self.assertTrue(c["passes_gate"], c["checks"])
                     # An MP4 shows the first picture until the second one is due. That is said.

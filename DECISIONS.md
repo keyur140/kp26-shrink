@@ -99,7 +99,7 @@ These choices were made by the AI assistant while it wrote the repair (app 1.3.2
 | 42 | Which settings does the Advanced page show? | Only those that change the file, each tried in a real browser. What a page in a browser cannot do is left out: a second encoding pass, AVIF and MP3 files, and tags or a colour profile in a new file |
 | 43 | How good must an Advanced copy be? | As good as one of Max: 24 dB for a photo and 8 dB for a sound. A photo is compared with the picture that was asked for, at its new size and shape |
 | 44 | A copy of a video that is not whole, or that has lost its sound (A24, A25, A27) | It is refused, and the file is kept exact with the reason. The price: a browser that hands over no sound makes only videos without a sound smaller |
-| 45 | A video whose picture starts later than its sound (E22) | The copy shows the first picture from the start, so that both stay together, and the container says so. The gap could be written as an "edit list", but Android 10 and older do not read one |
+| 45 | A video whose picture starts later than its sound (E22) | The copy shows the first picture from the start, so that both stay together, and the container says so. The gap could be written as an "edit list", but Android 10 and older do not read one. For the same reason the Python tool puts silence before a sound that starts later, in an MP4 |
 
 ## Open: waiting for the author
 

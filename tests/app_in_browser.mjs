@@ -10,7 +10,7 @@
 //   node tests/app_in_browser.mjs [FOLDER FOR THE FILES]
 // Needs Node 22, Chrome or Chromium (its path in CHROME, if it is not found),
 // ffmpeg, ffprobe and Python 3. Nothing is installed or loaded from outside.
-import {execFileSync,spawn} from "node:child_process";
+import {execFileSync,spawn,spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
 import {createReadStream,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,statSync,writeFileSync} from "node:fs";
 import http from "node:http";
@@ -81,12 +81,9 @@ function grain(path){ // how much neighbours differ: noise and sharp edges raise
   for(let y=5;y<s.height-5;y+=3)for(let x=5;x<s.width-5;x+=2){const i=(y*s.width+x)*4;sum+=Math.abs(p[i]-p[i+4]);n++}
   return sum/n;
 }
-function loudness(path,filter){ // mean volume in dB after a filter
-  const said=spawnText("ffmpeg",["-i",path,"-af",(filter?filter+",":"")+"volumedetect","-f","null","-"]);
-  return+/mean_volume: (-?[\d.]+) dB/.exec(said)[1];
-}
-function spawnText(name,args){try{execFileSync(name,args,{encoding:"utf8",stdio:["ignore","ignore","pipe"]});}catch(e){return String(e.stderr)}
-  return execFileSync("sh",["-c",'"$0" "$@" 2>&1 >/dev/null',name,...args],{encoding:"utf8"})}
+const readThrough=(...how)=>spawnSync("ffmpeg",[...how,"-f","null","-"],{encoding:"utf8"}).stderr; // what ffmpeg says while it reads a file to its end
+const loudness=(path,filter)=> // mean volume in dB after a filter
+  +/mean_volume: (-?[\d.]+) dB/.exec(readThrough("-i",path,"-af",(filter?filter+",":"")+"volumedetect"))[1];
 
 // ---------- the browser ----------
 function findChrome(){
@@ -140,8 +137,14 @@ class Page{
     await this.send("Page.navigate",{url});
     await this.until("the page to be ready",()=>this.run("document.readyState==='complete'&&typeof showDetail==='function'&&!!($('grid').firstChild||$('empty').firstChild)"));
   }
-  async run(js){
-    const r=await this.send("Runtime.evaluate",{expression:js,awaitPromise:true,returnByValue:true,userGesture:true});
+  async run(js){return this.answer(await this.send("Runtime.evaluate",{expression:js,awaitPromise:true,returnByValue:true,userGesture:true}))}
+  async call(work,...values){
+    // Runs a function in the page. The values go in as values: they never become a part of the code.
+    const page=await this.send("Runtime.evaluate",{expression:"globalThis"});
+    return this.answer(await this.send("Runtime.callFunctionOn",{objectId:page.result.objectId,functionDeclaration:String(work),
+      arguments:values.map(value=>({value})),awaitPromise:true,returnByValue:true,userGesture:true}));
+  }
+  answer(r){
     if(r.exceptionDetails)throw new Error((r.exceptionDetails.exception&&r.exceptionDetails.exception.description||r.exceptionDetails.text).slice(0,400));
     return r.result.value;
   }
@@ -154,32 +157,32 @@ class Page{
     // A tap in the middle of the thing. It must be there, be seen and lie on top.
     let last=null;
     const at=await this.until("a free place on "+css,async()=>{
-      last=await this.run(`(()=>{const n=document.querySelector(${JSON.stringify(css)});if(!n)return{no:"it is not there"};
+      last=await this.call(css=>{const n=document.querySelector(css);if(!n)return{no:"it is not there"};
         n.scrollIntoView({block:"center",behavior:"instant"});const r=n.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,top=document.elementFromPoint(x,y);
-        return r.width>0&&top&&(top===n||n.contains(top))?{x,y}:{no:(top?"covered by "+top.tagName+" "+(top.id||top.className):"out of sight")+" at "+[x,y,r.width,innerWidth,innerHeight,scrollY]}})()`);
+        return r.width>0&&top&&(top===n||n.contains(top))?{x,y}:{no:(top?"covered by "+top.tagName+" "+(top.id||top.className):"out of sight")+" at "+[x,y,r.width,innerWidth,innerHeight,scrollY]}},css);
       return last.no?null:last},10000).catch(e=>{throw new Error(e.message+" "+JSON.stringify(last))});
     for(const type of["mousePressed","mouseReleased"])
       await this.send("Input.dispatchMouseEvent",{type,x:at.x,y:at.y,button:"left",clickCount:1});
     await sleep(30);
   }
   async type(css,text){
-    await this.tap(css);await this.run(`document.querySelector(${JSON.stringify(css)}).select()`);
+    await this.tap(css);await this.call(css=>document.querySelector(css).select(),css);
     await this.send("Input.insertText",{text:String(text)});
     for(const type of["keyDown","keyUp"])await this.send("Input.dispatchKeyEvent",{type,key:"Tab",code:"Tab",windowsVirtualKeyCode:9});
   }
   async choose(css,value){
     // The list of a <select> opens outside the page, so the choice is made as the browser makes it.
-    const done=await this.run(`(()=>{const s=document.querySelector(${JSON.stringify(css)}),o=[...s.options].find(o=>o.value===${JSON.stringify(String(value))});
-      if(!o||o.disabled||!s.getClientRects().length)return false;s.value=o.value;for(const t of["input","change"])s.dispatchEvent(new Event(t,{bubbles:true}));return true})()`);
+    const done=await this.call((css,value)=>{const s=document.querySelector(css),o=[...s.options].find(o=>o.value===value);
+      if(!o||o.disabled||!s.getClientRects().length)return false;s.value=o.value;for(const t of["input","change"])s.dispatchEvent(new Event(t,{bubbles:true}));return true},css,String(value));
     if(!done)throw new Error("cannot choose "+value+" in "+css);
   }
   async openGroups(){for(const g of["all","size","photo","video","sound","sets"])
-    if(!await this.run(`document.getElementById("own-group-${g}").open`))await this.tap("#own-group-"+g+" summary")}
+    if(!await this.call(id=>document.getElementById(id).open,"own-group-"+g))await this.tap("#own-group-"+g+" summary")}
   async set(settings){
     // Every setting is put in by hand: a number is typed, a choice is picked.
     for(const[k,v]of Object.entries(settings))
       if(typeof v==="number")await this.type("#own-"+k,v);
-      else if(k==="ownDate")await this.run(`(()=>{const n=document.getElementById("own-ownDate");if(!n.getClientRects().length)throw new Error("the date cannot be seen");n.value=${JSON.stringify(v)};n.dispatchEvent(new Event("change"))})()`);
+      else if(k==="ownDate")await this.call(day=>{const n=document.getElementById("own-ownDate");if(!n.getClientRects().length)throw new Error("the date cannot be seen");n.value=day;n.dispatchEvent(new Event("change"))},v);
       else await this.choose("#own-"+k,v);
   }
   async add(name,button="#addBtn"){
@@ -191,9 +194,9 @@ class Page{
     await this.until(name+" to be done",()=>this.run('$("progress").style.display==="none"&&!!$("toast").textContent'),120000);
     const said=await this.run('$("toast").textContent'),box=await this.run('getComputedStyle($("errBox")).display!=="none"');
     if(box)await this.tap("#errOk");
-    const item=await this.run(`dbAll().then(async l=>{const i=l.find(i=>!${JSON.stringify(before)}.includes(i.id));if(!i)return null;
+    const item=await this.call(before=>dbAll().then(async l=>{const i=l.find(i=>!before.includes(i.id));if(!i)return null;
       const o=await openKp26(i.container),b64=async b=>{const u=new Uint8Array(await b.arrayBuffer());let s="";for(let k=0;k<u.length;k+=32768)s+=String.fromCharCode.apply(null,u.subarray(k,k+32768));return btoa(s)};
-      return{ok:o.verification.ok,m:o.manifest,payload:await b64(new Blob([o.payload])),kp26:await b64(i.container)}})`);
+      return{ok:o.verification.ok,m:o.manifest,payload:await b64(new Blob([o.payload])),kp26:await b64(i.container)}}),before);
     if(!item)return{said,box,m:null};
     const n=Page.count=(Page.count||0)+1,path=file("out-"+n+"."+item.m.payload_ext),box26=file("out-"+n+".kp26");
     writeFileSync(path,Buffer.from(item.payload,"base64"));writeFileSync(box26,Buffer.from(item.kp26,"base64"));
@@ -244,8 +247,8 @@ async function photos(page){
   const small=await own(page,{width:640,height:640},"small.bmp"),s2=small.m?stream(small.path,"v:0"):{};
   ok("smaller pictures: made larger only when asked",s.width===640&&s.height===400&&s2.width===320&&s2.height===200,{s,s2,a:short(r),b:short(small)});
   const clear=await own(page,{},"clear.png");r=await own(page,{alpha:"flatten"},"clear.png");
-  const seen=x=>x.m?page.run(`dbAll().then(async l=>{const i=l.find(i=>i.manifest.payload_sha256===${JSON.stringify(x.m.payload_sha256)}),o=await openKp26(i.container),b=await createImageBitmap(new Blob([o.payload]));
-    const c=document.createElement("canvas");c.width=b.width;c.height=b.height;const p=c.getContext("2d");p.drawImage(b,0,0);return[...p.getImageData(600,400,1,1).data]})`):null;
+  const seen=x=>x.m?page.call(sha=>dbAll().then(async l=>{const i=l.find(i=>i.manifest.payload_sha256===sha),o=await openKp26(i.container),b=await createImageBitmap(new Blob([o.payload]));
+    const c=document.createElement("canvas");c.width=b.width;c.height=b.height;const p=c.getContext("2d");p.drawImage(b,0,0);return[...p.getImageData(600,400,1,1).data]}),x.m.payload_sha256):null;
   const before=await seen(clear),after=await seen(r);
   ok("see-through parts: kept, or filled with white",before&&after&&Math.abs(before[3]-128)<12&&after[3]===255,{before,after});
   r=await own(page,{denoise:80},"photo.jpg");const g=grain(base.path);
@@ -330,7 +333,7 @@ async function sounds(page){
   ok("sound bitrate: 32 gives less than half of 96",r.m&&!r.m.exact_reconstruction&&r.size<base.size*0.55,[base.size,r.size]);
   r=await own(page,{aud:"opus"},"song.wav");
   ok("sound format: Opus",r.m&&readFileSync(r.path).subarray(0,4).toString()==="OggS"&&stream(r.path,"a:0").codec_name==="opus",short(r));
-  if(r.m){const said=spawnText("ffmpeg",["-v","warning","-i",r.path,"-f","null","-"]),length=+probe(r.path,"-show_entries","format=duration").format.duration;
+  if(r.m){const said=readThrough("-v","warning","-i",r.path),length=+probe(r.path,"-show_entries","format=duration").format.duration;
     ok("sound: the Ogg file is without fault and as long as the original",said.trim()===""&&Math.abs(length-8)<0.02,{said,length})}
   if(await page.run(`!![...$("own-aud").options].find(o=>o.value==="aac"&&!o.disabled)`)){
     r=await own(page,{aud:"aac"},"song.wav");
