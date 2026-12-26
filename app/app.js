@@ -10,7 +10,7 @@
    carries a content security policy that allows scripts and styles from these
    files only, so there is no script and no style inside index.html itself. */
 "use strict";
-const APP_VERSION="1.3.1";
+const APP_VERSION="1.3.2";
 // Phones with Android 8 and 9 can have a browser part from before 2019, which
 // cannot read a file this way yet.
 if(!Blob.prototype.arrayBuffer)
@@ -2012,9 +2012,7 @@ bReset.onclick=()=>{const active=S.active;Object.assign(S,{...DEF,active});
 sync();say("Reset to Smart defaults.")};
 bExport.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S,null,2));
 say("Settings JSON copied.")}catch(e){say("Copy blocked; JSON is shown below.")}};
-function show(on){
-if(on){const smart=document.getElementById("modeSmart");
-if(smart)smart.click();
+let switching=false;function show(on){if(on){S.active=true;panel.hidden=false;btn.setAttribute("aria-expanded","true");if(!switching){switching=true;try{const smart=document.getElementById("modeSmart");if(smart)smart.click();}finally{switching=false;}}S.active=true;panel.hidden=false;btn.setAttribute("aria-expanded","true");
 S.active=true;panel.hidden=false;
 row.querySelectorAll(".modeBtn").forEach(b=>b.classList.toggle("active",b===btn));
 btn.setAttribute("aria-expanded","true");
