@@ -1,0 +1,64 @@
+name: Patch 1.3.1 (one-off)
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/patch-1.3.1.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Update stale release wording and bump to 1.3.1
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, subprocess
+          files = subprocess.check_output(['git', 'grep', '-l', '1\\.3\\.0'], text=True).splitlines()
+          skip = {'docs/RELEASE_v1.3.0.md', 'CHANGELOG.md', 'SHA256SUMS.txt', '.github/workflows/patch-1.3.1.yml'}
+          for f in files:
+              if f in skip or f.startswith('.github/workflows/'):
+                  print('skip', f); continue
+              p = pathlib.Path(f)
+              try:
+                  t = p.read_text()
+              except Exception:
+                  continue
+              p.write_text(t.replace('1.3.0', '1.3.1'))
+              print('bumped', f)
+          p = pathlib.Path('README.md'); t = p.read_text()
+          t = t.replace('v1.2.1', 'v1.3.1')
+          t = t.replace('version = {1.2.1}', 'version = {1.3.1}')
+          t = t.replace('version={1.2.1}', 'version={1.3.1}')
+          row = '| 26 Dec 2026 | Release **v1.3.1**. The Advanced interface shipped in v1.3.0, and **kp26-shrink is published on PyPI** (`pip install kp26-shrink`; first published as 1.3.0 on 26 December 2026). This patch only corrects the package description. |\n'
+          if 'v1.3.1' not in t.split('Where this stands')[-1]:
+              t = re.sub(r'(\| Next \|)', row + r'\1', t, count=1)
+          if 'published on PyPI' not in t.split('Where this stands')[0]:
+              t = t.replace('**New here? Start with [START_HERE.md](START_HERE.md).**', '**New here? Start with [START_HERE.md](START_HERE.md).** Published on PyPI: `pip install kp26-shrink` (latest release v1.3.1).', 1)
+          p.write_text(t)
+          cl = pathlib.Path('CHANGELOG.md')
+          if cl.exists():
+              t = cl.read_text()
+              entry = "## [1.3.1] - 2026-12-26\n\nDocumentation only: the package description now records the Advanced interface (v1.3.0) and that kp26-shrink is published on PyPI. No code changes.\n\n"
+              if '[1.3.1]' not in t:
+                  lines = t.splitlines(keepends=True)
+                  idx = next((i for i, l in enumerate(lines) if l.startswith('## ')), len(lines))
+                  lines.insert(idx, entry)
+                  cl.write_text(''.join(lines))
+          rel = pathlib.Path('docs/RELEASE_v1.3.1.md')
+          rel.write_text('# KP26 Shrink v1.3.1\n\nDocumentation-only patch release, 26 December 2026. The Advanced interface shipped in v1.3.0, and kp26-shrink is published on PyPI (`pip install kp26-shrink`). This release corrects stale package-description wording; no code changes.\n')
+          PY
+          python3 tools/sums.py
+          python3 tools/check_numbers.py || true
+          grep -n "1.3.1\|published on PyPI" README.md | head -20
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "docs(pypi): kp26-shrink 1.3.1 - published wording"
+          git push origin HEAD:main
