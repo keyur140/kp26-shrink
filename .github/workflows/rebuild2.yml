@@ -44,7 +44,11 @@ jobs:
           assert old in t or new in t, "signing guard not found"
           t = t.replace(old, new).replace("out/*.apk", "out/*")
           r.write_text(t)
-          checks = {
+          c = pathlib.Path("CHANGELOG.md"); ct = c.read_text(); entry = "## Release v1.3.0 - 2026-12-26
+
+- Advanced interface in the existing design, shown only when selected: target size, quality, resolution, video and audio bitrate, frame rate, passes, denoise, sharpen, formats, timestamp and audio controls, preset create/read/update/duplicate/delete and estimate, with limits, minus/plus, sliders, entry and select/choose presets.
+
+"; c.write_text(ct if "Release v1.3.0" in ct else re.sub(r"(?m)^(## )", entry + r"\1", ct, count=1)); checks = {
               "app/app.js": r'APP_VERSION\s*=\s*"1\.3\.0"',
               "CITATION.cff": r"version:\s*1\.3\.0",
               "codemeta.json": r'"version":\s*"1\.3\.0"',
@@ -61,7 +65,7 @@ jobs:
                   except Exception:
                       continue
                   for i, line in enumerate(txt.splitlines(), 1):
-                      if re.search(r"1\.[0-9]+\.[0-9]+", line):
+                      if re.search(r"1\.[23]\.[0-9]+", line) and q.name != "CHANGELOG.md" and "RELEASE_v" not in q.name:
                           print("VERSION-LINE", q, i, line.strip()[:160])
           PY
       - name: Regenerate mirrors and checksums
