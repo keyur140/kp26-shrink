@@ -2005,3 +2005,172 @@ if(b)b.addEventListener("click",()=>{S.active=false;panel.hidden=true;
 btn.classList.remove("on");btn.setAttribute("aria-expanded","false");sync()})});
 refreshList();sync();
 })();
+/* Advanced interface (v1.3.0): normal page unchanged; the Advanced page
+   appears only when Advanced is selected in the existing mode row.
+   Same colours/logo/design: reuses .modeBtn, .caps and .secondary.
+   Built with DOM nodes only, like the rest of the UI. */
+(function(){
+"use strict";
+const row=document.querySelector(".modeRow"),note=document.getElementById("modeNote");
+if(!row||!note||document.getElementById("modeAdvanced"))return;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,+v||a));
+const F=[
+["target","Target size",1,500,1,"MB",[[1,"1 MB"],[5,"5 MB"],[10,"10 MB"],[16,"16 MB messaging"],[25,"25 MB email"],[100,"100 MB"]]],
+["quality","Quality",1,100,1,"%",[[50,"50 small"],[62,"62 Max"],[75,"75"],[82,"82 Smart"],[90,"90 high"],[100,"100 maximum"]]],
+["width","Resolution max width",16,7680,16,"px",[[320,"320"],[640,"640"],[864,"864"],[1280,"1280 720p"],[1920,"1920 1080p"],[2560,"2560 1440p"],[3840,"3840 4K"]]],
+["height","Resolution max height",16,4320,8,"px",[[240,"240"],[480,"480"],[720,"720"],[1080,"1080"],[1440,"1440"],[2160,"2160 4K"]]],
+["vbit","Video bitrate",100,50000,100,"kbps",[[400,"400 tiny"],[800,"800"],[1200,"1200 Max"],[2500,"2500 Smart"],[5000,"5000 HD"],[12000,"12000 4K"]]],
+["abit","Audio bitrate",8,512,8,"kbps",[[32,"32 speech"],[48,"48 Max"],[96,"96 Smart"],[128,"128"],[192,"192"],[320,"320 high"]]],
+["fps","Frame rate cap",1,120,1,"fps",[[12,"12"],[24,"24 film"],[25,"25"],[30,"30"],[60,"60"],[120,"120"]]],
+["passes","Encoding passes",1,5,1,"",[[1,"1 fast"],[2,"2 balanced"],[3,"3"],[5,"5 best fit"]]],
+["denoise","Denoise",0,100,5,"%",[[0,"Off"],[25,"Light"],[50,"Medium"],[80,"Strong"]]],
+["sharpen","Sharpen after resize",0,100,5,"%",[[0,"Off"],[25,"Light"],[50,"Medium"],[80,"Strong"]]],
+["sampleMB","Estimate sample input",10,10000,10,"MB",[[10,"10 MB"],[100,"100 MB"],[1000,"1 GB"]]],
+["duration","Estimate duration",10,86400,10,"s",[[30,"30 s"],[60,"1 min"],[600,"10 min"],[3600,"1 hour"]]]];
+const SEL=[
+["targetOn","Target size",[["true","On enforce cap"],["false","Off quality-led"]]],
+["aspect","Aspect ratio",[["true","Lock aspect ratio"],["false","Free width x height"]]],
+["fit","Fit within box",[["contain","Contain no crop"],["cover","Cover crop to fill"],["stretch","Stretch may distort"]]],
+["img","Image format",[["auto","Auto WebP"],["webp","WebP"],["avif","AVIF"],["jpeg","JPEG"],["png","PNG lossless"]]],
+["vid","Video format",[["auto","Auto"],["webm","WebM VP9/Opus"],["mp4","MP4 H.264/AAC"]]],
+["aud","Audio format",[["auto","Auto Opus"],["opus","Opus"],["aac","AAC"],["mp3","MP3"]]],
+["channels","Audio channels",[["original","Original"],["stereo","Stereo"],["mono","Mono"]]],
+["sampleRate","Audio sample rate",[["original","Original"],["48000","48 kHz"],["44100","44.1 kHz"],["32000","32 kHz"],["16000","16 kHz speech"]]],
+["timestamp","Timestamp",[["preserve","Preserve original timestamp"],["file","Use file modified time"],["now","Use sealing time (now)"],["custom","Custom timestamp below"]]],
+["meta","Metadata",[["strip","Strip EXIF/location"],["keep","Keep metadata"]]],
+["alpha","Transparency",[["preserve","Preserve alpha"],["flatten","Flatten"]]],
+["colour","Colour profile",[["preserve","Preserve ICC"],["srgb","Convert to sRGB"]]],
+["upscale","Upscaling",[["never","Never upscale"],["allow","Allow up to box"]]]];
+const DEF={target:10,quality:82,width:1920,height:1080,vbit:2500,abit:96,fps:30,passes:2,denoise:0,sharpen:25,sampleMB:100,duration:60,targetOn:true,aspect:true,fit:"contain",img:"auto",vid:"auto",aud:"auto",channels:"original",sampleRate:"original",timestamp:"preserve",timestampCustom:"",meta:"strip",alpha:"preserve",colour:"preserve",upscale:"never"};
+let S={...DEF};
+try{S={...DEF,...JSON.parse(localStorage.getItem("kp26-advanced-v1")||"{}")}}catch(e){}
+S.active=false;window.KP26_ADVANCED=S;
+function mk(tag,cls,text,parent,attrs){const n=el(tag,cls||null,text||null);
+if(attrs)Object.keys(attrs).forEach(k=>n.setAttribute(k,attrs[k]));
+if(parent)parent.appendChild(n);return n}
+function grid(parent){const g=mk("div",null,null,parent);
+g.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px";return g}
+function card(parent){const c=mk("div",null,null,parent);
+c.style.cssText="background:var(--panel);border:1px solid #ffffff14;border-radius:14px;padding:12px";return c}
+function flexRow(parent){const r=mk("div",null,null,parent);
+r.style.cssText="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap";return r}
+const btn=mk("button","modeBtn","⚙ Advanced",row,{id:"modeAdvanced",type:"button","aria-expanded":"false"});
+const panel=mk("section","caps",null,null,{id:"advancedPanel"});panel.hidden=true;
+note.after(panel);
+mk("h2",null,"⚙ Advanced",panel).style.color="#f5b942";
+mk("p",null,"All facilities: minus/plus, slider, direct entry, limits and select/choose presets. Values clamp to limits.",panel).style.fontSize="12px";
+const advGrid=grid(panel);
+const inputs={};
+F.forEach(f=>{const c=card(advGrid);
+const lab=mk("label",null,f[1],c,{for:"adv-n-"+f[0]});lab.style.fontWeight="700";
+const r1=flexRow(c);
+const minus=mk("button","secondary","−",r1,{type:"button","aria-label":"Decrease "+f[1]});
+const num=mk("input",null,null,r1,{type:"number",id:"adv-n-"+f[0],min:f[2],max:f[3],step:f[4]});
+num.style.width="88px";mk("span",null,f[5],r1);
+const plus=mk("button","secondary","+",r1,{type:"button","aria-label":"Increase "+f[1]});
+const r2=flexRow(c);
+const range=mk("input",null,null,r2,{type:"range",id:"adv-r-"+f[0],min:f[2],max:f[3],step:f[4],"aria-label":f[1]+" slider"});
+range.style.cssText="flex:1;accent-color:var(--gold)";
+const sel=mk("select",null,null,r2,{id:"adv-s-"+f[0],"aria-label":"Choose "+f[1]+" preset"});
+mk("option",null,"Choose…",sel,{value:""});
+f[7].forEach(o=>mk("option",null,o[1],sel,{value:o[0]}));
+const lim=mk("div",null,"Limits "+f[2]+"–"+f[3]+" "+f[5]+" · step "+f[4],c);
+lim.style.cssText="font-size:12px;color:var(--muted)";
+inputs[f[0]]={num,range,sel,minus,plus};
+minus.addEventListener("click",()=>{S[f[0]]=+S[f[0]]-f[4];sync()});
+plus.addEventListener("click",()=>{S[f[0]]=+S[f[0]]+f[4];sync()});
+num.addEventListener("input",e=>{S[f[0]]=e.target.value;sync()});
+range.addEventListener("input",e=>{S[f[0]]=e.target.value;sync()});
+sel.addEventListener("change",e=>{if(e.target.value){S[f[0]]=e.target.value;sync()}})});
+mk("h3",null,"Choose formats, timestamp and audio",panel).style.cssText="color:#f5b942;margin-top:14px";
+const advSel=grid(panel);const selects={};
+SEL.forEach(s=>{const c=card(advSel);
+const lab=mk("label",null,s[1],c,{for:"adv-x-"+s[0]});lab.style.fontWeight="700";
+const r=flexRow(c);const sel=mk("select",null,null,r,{id:"adv-x-"+s[0]});sel.style.width="100%";
+s[2].forEach(o=>mk("option",null,o[1],sel,{value:o[0]}));
+selects[s[0]]=sel;
+sel.addEventListener("change",e=>{
+S[s[0]]=e.target.value==="true"?true:e.target.value==="false"?false:e.target.value;sync()})});
+const tsRow=flexRow(panel);
+mk("label",null,"Custom timestamp",tsRow,{for:"advTs"});
+const ts=mk("input",null,null,tsRow,{type:"datetime-local",id:"advTs"});
+ts.addEventListener("change",e=>{S.timestampCustom=e.target.value;sync()});
+mk("h3",null,"Presets: create, read, update, delete",panel).style.cssText="color:#f5b942;margin-top:14px";
+const pRow=flexRow(panel);
+const pName=mk("input",null,null,pRow,{id:"advName",placeholder:"Preset name, e.g. Email under 10 MB"});
+pName.style.cssText="flex:1;min-width:150px";
+const pList=mk("select",null,null,pRow,{id:"advList","aria-label":"Saved presets"});
+const bRow=flexRow(panel);
+function pBtn(id,label,cls){return mk("button",cls||null,label,bRow,{type:"button",id})}
+const bCreate=pBtn("advCreate","＋ Create");
+const bLoad=pBtn("advLoad","Load / read","secondary");
+const bUpdate=pBtn("advUpdate","Update selected","secondary");
+const bDup=pBtn("advDup","Duplicate","secondary");
+const bDel=pBtn("advDel","Delete","secondary");
+const bReset=pBtn("advReset","Reset defaults","secondary");
+const bExport=pBtn("advExport","Export JSON","secondary");
+const msg=mk("p",null,"",panel,{id:"advMsg",role:"status"});
+msg.style.cssText="font-size:12px;margin-top:6px";
+mk("h3",null,"Effective settings and estimate",panel).style.cssText="color:#f5b942;margin-top:14px";
+const summary=mk("pre",null,"",panel,{id:"advSummary"});
+summary.style.cssText="white-space:pre-wrap;font-size:12px;margin-top:8px";
+function save(){try{const{active,...rest}=S;
+localStorage.setItem("kp26-advanced-v1",JSON.stringify(rest))}catch(e){}}
+function sync(){
+F.forEach(f=>{const k=f[0],i=inputs[k];S[k]=clamp(S[k],f[2],f[3]);
+i.num.value=S[k];i.range.value=S[k];
+i.minus.disabled=S[k]<=f[2];i.plus.disabled=S[k]>=f[3]});
+SEL.forEach(s=>{selects[s[0]].value=String(S[s[0]])});
+ts.value=S.timestampCustom||"";
+const est=S.targetOn?S.target+" MB (target cap)":(((S.vbit+S.abit)*S.duration/8)/1024).toFixed(2)+" MB from bitrates";
+summary.textContent=JSON.stringify({...S,estimatedOutput:est,
+estimatedSaving:Math.max(0,100-(parseFloat(est)/S.sampleMB*100)).toFixed(1)+"%"},null,2);
+save();}
+const KEY="kp26-advanced-presets-v1";
+const loadAll=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){return{}}};
+const saveAll=o=>localStorage.setItem(KEY,JSON.stringify(o));
+const say=t=>{msg.textContent=t};
+function refreshList(sel){const o=loadAll();pList.replaceChildren();
+const names=Object.keys(o);
+if(!names.length)mk("option",null,"No presets yet",pList,{value:""});
+names.forEach(n=>mk("option",null,n,pList,{value:n}));
+if(sel)pList.value=sel}
+bCreate.onclick=()=>{const n=pName.value.trim();
+if(!n)return say("Name the preset first.");const o=loadAll();
+if(o[n])return say("That name exists; use Update selected.");
+const{active,...rest}=S;o[n]={...rest};saveAll(o);refreshList(n);say("Created preset "+n+".")};
+bLoad.onclick=()=>{const o=loadAll(),n=pList.value;
+if(!o[n])return say("Choose a saved preset.");
+Object.assign(S,o[n]);pName.value=n;sync();say("Loaded "+n+".")};
+bUpdate.onclick=()=>{const o=loadAll(),n=pList.value;
+if(!o[n])return say("Choose a preset to update.");
+const{active,...rest}=S;o[n]={...rest};saveAll(o);say("Updated "+n+".")};
+bDup.onclick=()=>{const o=loadAll(),n=pList.value;
+if(!o[n])return say("Choose a preset to duplicate.");
+let c=n+" copy",i=2;while(o[c])c=n+" copy "+(i++);
+o[c]={...o[n]};saveAll(o);refreshList(c);say("Duplicated as "+c+".")};
+bDel.onclick=()=>{const o=loadAll(),n=pList.value;
+if(!o[n])return say("Choose a preset to delete.");
+delete o[n];saveAll(o);refreshList();say("Deleted "+n+".")};
+bReset.onclick=()=>{const active=S.active;Object.assign(S,{...DEF,active});
+sync();say("Reset to Smart defaults.")};
+bExport.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S,null,2));
+say("Settings JSON copied.")}catch(e){say("Copy blocked; JSON is shown below.")}};
+function show(on){
+if(on){const smart=document.getElementById("modeSmart");
+if(smart)smart.click();
+S.active=true;panel.hidden=false;
+row.querySelectorAll(".modeBtn").forEach(b=>b.classList.toggle("active",b===btn));
+btn.setAttribute("aria-expanded","true");
+note.textContent="Advanced — target size, quality, resolution, bitrate, timestamp and audio under your control.";}
+else{S.active=false;panel.hidden=true;
+btn.classList.remove("active");btn.setAttribute("aria-expanded","false")}
+sync();}
+btn.addEventListener("click",()=>{
+if(panel.hidden)show(true);
+else{const smart=document.getElementById("modeSmart");if(smart)smart.click();}});
+["modeExact","modeSmart","modeMax"].forEach(id=>{
+const b=document.getElementById(id);
+if(b)b.addEventListener("click",()=>show(false))});
+refreshList();sync();
+})();
