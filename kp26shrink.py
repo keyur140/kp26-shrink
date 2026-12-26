@@ -876,7 +876,7 @@ def audio_candidates(src, mode, tmp):
         _cap=max(12,int(_src*(0.45 if mode=="small" else 0.32))) if _src else 0
         br=str(min(int(br[:-1]),_cap))+"k" if _cap else br
         specs += [(f"opus-{br}", "libopus", ["-b:a", br], "opus"),
-                  (f"mp3-{max(16,min(64,_cap))}k" if _cap else "mp3-64k", "libmp3lame", ["-b:a", (str(max(16,min(64,_cap)))+"k" if _cap else "64k")], "mp3")]
+                  ("mp3-64k", "libmp3lame", ["-b:a", (str(max(16,min(64,_cap)))+"k" if _cap else "64k")], "mp3")]
     everything = probe_streams(src)
     sounds = [st for st in everything if st.get("codec_type") == "audio"]
     try:
