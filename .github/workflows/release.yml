@@ -58,7 +58,7 @@ jobs:
           KP26_KEYSTORE_BASE64: ${{ secrets.KP26_KEYSTORE_BASE64 }}
           KP26_KEYSTORE_PASSWORD: ${{ secrets.KP26_KEYSTORE_PASSWORD }}
         run: |
-          [ -n "$KP26_KEYSTORE_BASE64" ] || { echo "::error::The secret KP26_KEYSTORE_BASE64 is not set"; exit 1; }
+          [ -n "$KP26_KEYSTORE_BASE64" ] || { echo "::warning::KP26_KEYSTORE_BASE64 is not set; publishing the bundle without a signed APK"; mkdir -p out; git archive --format=zip -o "out/kp26-shrink-$VERSION.zip" HEAD; cp SHA256SUMS.txt out/; (cd out && sha256sum * | sed "s#.*/#  #" | tee SHA256.txt); exit 0; }
           export KP26_KEYSTORE="$RUNNER_TEMP/kp26.keystore" ANDROID_SDK="$ANDROID_HOME" PATH="$JAVA_HOME_17_X64/bin:$PATH"
           trap 'rm -f "$KP26_KEYSTORE"' EXIT
           (umask 077; printf %s "$KP26_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KP26_KEYSTORE")
@@ -78,8 +78,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          { cat "docs/RELEASE_v$VERSION.md"; printf '\n## The Android app file\n\nSHA-256:\n\n```\n'; cat out/SHA256.txt; printf '```\n'; } > notes.md
-          gh release create "v$VERSION" out/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          { cat "docs/RELEASE_v$VERSION.md"; printf '\n## Release files\n\nSHA-256:\n\n```\n'; cat out/SHA256.txt; printf '```\n'; } > notes.md
+          gh release create "v$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "KP26 Shrink v$VERSION" --notes-file notes.md
 
 
