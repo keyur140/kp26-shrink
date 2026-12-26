@@ -279,7 +279,7 @@ public class MainActivity extends Activity {
         private final MainActivity act;
         private final WebView webView;
         private final Map<String, File> shrinkIn = new ConcurrentHashMap<>();
-        private final \1
+        private final Map<String, File> shrinkOut = new ConcurrentHashMap<>();
         private final java.util.Map<String, String> shrinkMeta = new java.util.concurrent.ConcurrentHashMap<>();
         public Bridge(MainActivity act, WebView webView) {
             this.act = act; this.webView = webView;
@@ -542,16 +542,16 @@ public class MainActivity extends Activity {
             new Thread(() -> { try {
                 AudioTranscoder.Result r = AudioTranscoder.transcode(in, out, mode, pct -> {
                     final int p2 = pct;
-                    runOnUiThread(() -> webView.evaluateJavascript(
-                        "window.onNativeShrinkProgress&&onNativeShrinkProgress(\\"" + id + "\\"," + p2 + ")", null));
+                    act.runOnUiThread(() -> webView.evaluateJavascript(
+                        "window.onNativeShrinkProgress&&onNativeShrinkProgress(\"" + id + "\"," + p2 + ")", null));
                 });
                 shrinkMeta.put(id, "{\"codec\":\"aac\",\"bitrate\":" + r.bitrate + ",\"sampleRate\":" + r.sampleRate + ",\"channels\":" + r.channels + ",\"durationUs\":" + r.durationUs + "}");
                 act.runOnUiThread(() -> webView.evaluateJavascript(
-                    "window.onNativeShrink&&onNativeShrink(\\"" + id + "\\",true," + out.length() + ",null)", null));
+                    "window.onNativeShrink&&onNativeShrink(\"" + id + "\",true," + out.length() + ",null)", null));
             } catch (Exception e) {
                 String msg = e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage());
                 act.runOnUiThread(() -> webView.evaluateJavascript(
-                    "window.onNativeShrink&&onNativeShrink(\\"" + id + "\\",false,0," + jsString(msg) + ")", null));
+                    "window.onNativeShrink&&onNativeShrink(\"" + id + "\",false,0," + jsString(msg) + ")", null));
             } }).start();
         }
         @JavascriptInterface
