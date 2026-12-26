@@ -14,8 +14,10 @@ A checker that cannot fail checks nothing. So each of these tests breaks
 something on purpose and expects the checker to say so.
 
 And of the PDFs: the two that were uploaded to OSF stay byte for byte as
-they are, and the corrected copies are what tools/generate_pdfs.py makes."""
-import hashlib, json, shutil, subprocess, sys, tempfile, unicodedata, unittest
+they are, and the corrected copies are what tools/generate_pdfs.py makes.
+
+And of the package for PyPI: it names what it needs, and its page works there."""
+import hashlib, json, re, shutil, subprocess, sys, tempfile, unicodedata, unittest
 from decimal import Decimal
 from pathlib import Path
 
@@ -343,6 +345,27 @@ class TestTheRerunTool(unittest.TestCase):
         self.assertEqual(earlier["environment"]["engine"], "0.5.2-intelligent")
         tool = (ROOT / "tools" / "rerun_benchmark.py").read_text()
         self.assertIn('f"RERUN_{today}_engine-{engine.VERSION.split(\'-\')[0]}.json"', tool)
+
+
+class TestPackage(unittest.TestCase):
+    PROJECT = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+
+    def test_the_package_brings_what_it_needs(self):
+        """1.3.0 and 1.3.1 named nothing: photos and sounds stopped with an error (P9)."""
+        named = json.loads(re.search(r"^dependencies = (\[.*\])$", self.PROJECT, re.M).group(1))
+        listed = [line for line in (ROOT / "requirements.txt").read_text().splitlines() if line and line[0] != "#"]
+        self.assertEqual(named, listed)
+
+    def test_the_release_has_one_number_and_its_page_works_on_pypi(self):
+        number = re.search(r'^version = "(.+)"$', self.PROJECT, re.M).group(1)
+        self.assertIn(f"\nversion: {number}\n", (ROOT / "CITATION.cff").read_text(encoding="utf-8"))
+        self.assertEqual(json.loads((ROOT / "codemeta.json").read_text(encoding="utf-8"))["version"], number)
+        self.assertTrue((ROOT / f"docs/RELEASE_v{number}.md").is_file())
+        page = (ROOT / re.search(r'^readme = "(.+)"$', self.PROJECT, re.M).group(1)).read_text(encoding="utf-8")
+        links = re.findall(r"\]\(([^)]*)\)", page)
+        self.assertGreater(len(links), 5)
+        for link in links:                               # PyPI knows no other file of this repository
+            self.assertRegex(link, r"^https://")
 
 
 if __name__ == "__main__":

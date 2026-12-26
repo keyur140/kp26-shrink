@@ -17,7 +17,7 @@ This page lists what exists, what comes next, and what is only an idea. Nothing 
 | 25 Dec 2026 | Five open points fixed (engine 0.5.3, app 1.1.2): one layout for a container, every sound channel and transparency kept, one meaning of "exact", plain compressors tried on every file, and profiles that do what their names say |
 | 25 Dec 2026 | App 1.2.0: opens every kind of `.kp26` that holds a file and gives the original back, bundles, a copy that finds its original, "Is this the original?", the signature check, and a question before something is lost. |
 | 25 Dec 2026 | App 1.2.1 and release v1.2.1: a new Android app, built and tried on virtual phones. Saving works on Android 8 and 9 too, large files go in pieces, and several files can be shared to it at once |
-| 26 Dec 2026 | Releases v1.3.0 and v1.3.1, and the Python package on PyPI. App 1.3.2 and engine 0.5.6, in no release so far: sounds get smaller too, the Advanced page for settings of your own, picture and sound of a smaller video stay together, and a test that taps through the app in a real browser |
+| 26 Dec 2026 | Releases v1.3.0 and v1.3.1, and the Python package on PyPI. Release v1.3.2 (app 1.3.2, engine 0.5.6) with a new Android app: sounds get smaller too, the Advanced page for settings of your own, picture and sound of a smaller video stay together, and a test that taps through the app in a real browser |
 
 ## Next: what the registered test needs
 
