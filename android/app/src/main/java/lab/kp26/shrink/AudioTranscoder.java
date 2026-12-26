@@ -84,9 +84,9 @@ public final class AudioTranscoder {
             int eidx = encoder.dequeueInputBuffer(10000);
             if (eidx >= 0) {
                 ByteBuffer buf = encoder.getInputBuffer(eidx);
-                int cap = buf.capacity();
+                int room = buf.capacity();
                 int frameBytes = outCh * 2;
-                int want = Math.min(pending.size(), cap - (cap % frameBytes));
+                int want = Math.min(pending.size(), room - (room % frameBytes));
                 if (want > 0) {
                     byte[] all = pending.toByteArray();
                     buf.clear(); buf.put(all, 0, want);
