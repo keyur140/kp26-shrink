@@ -65,8 +65,9 @@ jobs:
           export KP26_KEYSTORE="$RUNNER_TEMP/kp26.keystore" ANDROID_SDK="$ANDROID_HOME" PATH="$JAVA_HOME_17_X64/bin:$PATH"
           trap 'rm -f "$KP26_KEYSTORE"' EXIT
           (umask 077; printf %s "$KP26_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KP26_KEYSTORE")
-          # Pasted text often ends with a line break. That is no part of the password.
-          KP26_KEYSTORE_PASSWORD="$(printf %s "$KP26_KEYSTORE_PASSWORD" | tr -d '\r\n')"
+          # A phone's keyboard often puts a space or a line break around a pasted word. That is no part of the password.
+          KP26_KEYSTORE_PASSWORD="$(printf %s "$KP26_KEYSTORE_PASSWORD" | tr -d '\r\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+          echo "::add-mask::$KP26_KEYSTORE_PASSWORD"
           keytool -list -keystore "$KP26_KEYSTORE" -storepass:env KP26_KEYSTORE_PASSWORD > /dev/null \
             || { echo "::error::The secret KP26_KEYSTORE_PASSWORD does not open the key. Nothing is published."; exit 1; }
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34" > /dev/null
