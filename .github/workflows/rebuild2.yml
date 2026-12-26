@@ -2,7 +2,7 @@ name: Rebuild mirrors and checksums
 on:
   workflow_dispatch:
   push:
-    branches: [feature/advanced-1.3.0]
+    branches: [fix/advanced-toggle-1.3.2]
 permissions:
   contents: write
 jobs:
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: feature/advanced-1.3.0
+          ref: fix/advanced-toggle-1.3.2
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -20,49 +20,46 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg zstd xz-utils
           python3 -m pip install -q numpy Pillow brotli
-      - name: Prepare Advanced release fixes and audit versions
+      - name: Fix Advanced toggle and audit versions
         run: |
           python3 - <<'PY'
           import pathlib, re
           p = pathlib.Path("app/app.js")
           s = p.read_text()
-          s = re.sub(r"\n/\* KP26 Advanced.*?\n/\* KP26 Advanced", "\n/* KP26 Advanced", s, flags=re.S)
-          s = s.replace("const mk=(t,c,x)=>el(t,c,x);", "const mk=(t,c,x)=>el(t,c?{class:c}:null,x||null);")
-          s = s.replace("videoBitsPerSecond:targetBps", "videoBitsPerSecond:(window.KP26_ADVANCED&&KP26_ADVANCED.active?KP26_ADVANCED.vbit*1000:targetBps)")
+          old = 'const show=on=>{if(on){const smart=document.getElementById("modeSmart");if(smart)smart.click();}'
+          new = 'let switching=false;const show=on=>{S.active=!!on;panel.hidden=!on;btn.classList.toggle("active",!!on);btn.setAttribute("aria-expanded",String(!!on));if(on&&!switching){switching=true;try{const smart=document.getElementById("modeSmart");if(smart)smart.click();}finally{switching=false;}S.active=true;panel.hidden=false;btn.classList.add("active");btn.setAttribute("aria-expanded","true");}'
+          assert old in s or new in s, "show toggle not found"
+          s = s.replace(old, new)
+          s = s.replace('b.addEventListener("click",()=>show(false))', 'b.addEventListener("click",()=>{if(!switching)show(false);})')
+          s = re.sub(r'APP_VERSION\s*=\s*"1\.3\.[0-9]+"', 'APP_VERSION="1.3.2"', s)
           p.write_text(s)
           for name in ("CITATION.cff", "codemeta.json", "pyproject.toml"):
               q = pathlib.Path(name)
-              q.write_text(q.read_text().replace("1.2.3", "1.3.0").replace("1.2.1", "1.3.0").replace("2026-12-25", "2026-12-26"))
-          for q in pathlib.Path(".").glob("*.md"):
-              q.write_text(q.read_text().replace("215 tests", "222 tests"))
-          q = pathlib.Path("android/build-apk.sh")
-          q.write_text(q.read_text().replace("0009-0008-5201-043X", "0009-0008-5261-043X"))
-          r = pathlib.Path(".github/workflows/release.yml")
-          t = r.read_text()
-          old = '[ -n "$KP26_KEYSTORE_BASE64" ] || { echo "::error::The secret KP26_KEYSTORE_BASE64 is not set"; exit 1; }'
-          new = '[ -n "$KP26_KEYSTORE_BASE64" ] || { echo "::warning::KP26_KEYSTORE_BASE64 is not set; publishing the bundle without a signed APK"; mkdir -p out; git archive --format=zip -o "out/kp26-shrink-$VERSION.zip" HEAD; cp SHA256SUMS.txt out/; (cd out && sha256sum * | sed "s#.*/#  #" | tee SHA256.txt); exit 0; }'
-          assert old in t or new in t, "signing guard not found"
-          t = t.replace(old, new).replace("out/*.apk", "out/*")
-          r.write_text(t)
+              q.write_text(re.sub(r"1\.3\.[0-9]+", "1.3.2", q.read_text()))
+          for q in pathlib.Path("tests").glob("*.py"):
+              q.write_text(q.read_text().replace("1.3.1", "1.3.2").replace("1.3.0", "1.3.2"))
+          nl = chr(10)
+          c = pathlib.Path("CHANGELOG.md")
+          ct = c.read_text()
+          entry = nl.join(["## [1.3.2] - 2026-12-26", "", "### Fixed", "- Advanced button now expands the Advanced panel in the live app: selecting Advanced no longer lets the underlying Smart mode click hide the panel again (re-entrancy guard, aria-expanded set before switching).", "", ""])
+          if "[1.3.2]" not in ct:
+              c.write_text(re.sub(r"(?m)^(## )", entry + r"\1", ct, count=1))
+          notes = pathlib.Path("docs/RELEASE_v1.3.2.md")
+          if not notes.exists():
+              notes.write_text(nl.join(["# KP26 Shrink v1.3.2", "", "Patch release fixing the Advanced interface toggle in the live app.", "", "- Advanced button expands the Advanced panel only when selected; the normal page, colours, logo and design are unchanged.", "- Selecting Exact, Smart or Max shrink hides the Advanced panel again.", "- All Advanced facilities from v1.3.0 remain: target size, quality, resolution, video and audio bitrate, frame rate, passes, denoise, sharpen, formats, timestamp and audio controls, preset create/read/update/duplicate/delete and estimate, with limits, minus/plus, sliders, entry and select/choose presets.", "- Version files audited and aligned: app, CITATION.cff, codemeta.json, pyproject.toml, CHANGELOG.md and these release notes.", "", "Signed APK: only when the signing secret is provided by the maintainer; otherwise the release bundle is published without an APK.", ""]))
           checks = {
-              "app/app.js": r'APP_VERSION\s*=\s*"1\.3\.0"',
-              "CITATION.cff": r"version:\s*1\.3\.0",
-              "codemeta.json": r'"version":\s*"1\.3\.0"',
-              "pyproject.toml": r'version\s*=\s*"1\.3\.0"',
-              "docs/RELEASE_v1.3.0.md": r"1\.3\.0",
+              "app/app.js": r'APP_VERSION\s*=\s*"1\.3\.2"',
+              "CITATION.cff": r"version:\s*1\.3\.2",
+              "codemeta.json": r'"version":\s*"1\.3\.2"',
+              "pyproject.toml": r'version\s*=\s*"1\.3\.2"',
+              "CHANGELOG.md": r"1\.3\.2",
+              "docs/RELEASE_v1.3.2.md": r"1\.3\.2",
           }
           for name, pat in checks.items():
               assert re.search(pat, pathlib.Path(name).read_text()), name
-              print("AUDIT OK", name, "1.3.0")
-          for q in sorted(pathlib.Path(".").rglob("*")):
-              if q.is_file() and ".git" not in q.parts and q.suffix in {".md", ".py", ".js", ".json", ".toml", ".cff", ".yml", ".sh", ".html"}:
-                  try:
-                      txt = q.read_text(errors="ignore")
-                  except Exception:
-                      continue
-                  for i, line in enumerate(txt.splitlines(), 1):
-                      if re.search(r"1\.[0-9]+\.[0-9]+", line):
-                          print("VERSION-LINE", q, i, line.strip()[:160])
+              print("AUDIT OK", name, "1.3.2")
+          assert "switching" in p.read_text()
+          print("AUDIT OK advanced toggle guard")
           PY
       - name: Regenerate mirrors and checksums
         run: |
@@ -76,4 +73,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git diff --cached --quiet || git commit -m "chore: regenerate mirrors and checksums [skip ci]"
-          git push origin HEAD:feature/advanced-1.3.0
+          git push origin HEAD:fix/advanced-toggle-1.3.2
