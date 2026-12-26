@@ -2012,9 +2012,7 @@ bReset.onclick=()=>{const active=S.active;Object.assign(S,{...DEF,active});
 sync();say("Reset to Smart defaults.")};
 bExport.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S,null,2));
 say("Settings JSON copied.")}catch(e){say("Copy blocked; JSON is shown below.")}};
-function show(on){
-if(on){const smart=document.getElementById("modeSmart");
-if(smart)smart.click();
+let switching=false;function show(on){if(on){S.active=true;panel.hidden=false;btn.setAttribute("aria-expanded","true");if(!switching){switching=true;try{const smart=document.getElementById("modeSmart");if(smart)smart.click();}finally{switching=false;}}S.active=true;panel.hidden=false;btn.setAttribute("aria-expanded","true");
 S.active=true;panel.hidden=false;
 row.querySelectorAll(".modeBtn").forEach(b=>b.classList.toggle("active",b===btn));
 btn.setAttribute("aria-expanded","true");
