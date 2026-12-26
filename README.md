@@ -165,7 +165,7 @@ On your computer (Python 3.10 or newer, with `ffmpeg`, `zstd` and `xz`; the full
 git clone https://github.com/keyur140/kp26-shrink && cd kp26-shrink
 python3 tools/sums.py --check                  # every file has the SHA-256 that is listed
 pip install -r requirements.txt
-python3 -m unittest discover -s tests          # 215 tests
+python3 -m unittest discover -s tests          # 222 tests
 python3 tools/check_numbers.py                 # every number on this page comes from a saved result
 python3 kp26shrink.py pack photo.jpg --mode exact -o photo.kp26
 python3 kp26verify.py photo.kp26               # a second program, which shares no code with the first

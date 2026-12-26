@@ -20,7 +20,7 @@ You need Python 3.10 or newer, and the tools `ffmpeg`, `zstd` and `xz`. The test
 git clone https://github.com/keyur140/kp26-shrink
 cd kp26-shrink
 pip install -r requirements.txt
-python3 -m unittest discover -s tests      # 215 tests
+python3 -m unittest discover -s tests      # 222 tests
 ```
 
 ### 1. Exact gives back the same file

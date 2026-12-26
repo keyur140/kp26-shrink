@@ -1,8 +1,8 @@
 {
   "app": "KP26 Shrink OS",
   "licence": "AGPL-3.0-only",
-  "app_version": "1.2.3",
-  "version": "1.2.3+b57a994ffc5b",
+  "app_version": "1.3.0",
+  "version": "1.3.0+574842927040",
   "built": "2026-12-26",
   "notes": [
     "Version 1.2.1 is for the new Android app: it saves files on Android 8 and 9 too, and takes large files and several files at once from other apps. In the browser it works as 1.2.0 does. New since 1.2.0:",
@@ -12,10 +12,10 @@
     "The app says in plain words that Smart and Max do not keep the original, and it asks before the last exact copy is removed. A smaller copy of an Exact item is now added beside it instead of replacing it.",
     "A signed container can be checked in the app with the public key of its signer."
   ],
-  "digest": "b57a994ffc5be2d5ff5510c80c750693a30e6f0571689e73c0e13775c27688dd",
+  "digest": "57484292704048de94c95988ef46ea879529e355bcf16daa6b8bd864914df4a3",
   "files": {
     "index.html": "6a181ed060b22d35c451707ad9ce46ff4c75d4fb9c3a6d87666c463b6a249566",
-    "app.js": "e96ed1edfe3107313a840f6cc89e05ded964d6a34d09064ed0b6f51123df0c45",
+    "app.js": "42bd722e1cb23fd8dd8a233867d58ceaa363d42eb412f5b9f880014667a2eaab",
     "unpack.js": "fbd80cad7207628502e5fde8deefe49f12efee6467b174df037cb65367c60571",
     "brotli-words.js": "5bc06b29270c0760ba574d7fa7c309b76af6614f90438e4a0169230a5d093ab3",
     "app.css": "8e06cc960592b3b5a873c136c783cea8b9a00b7a280d64eccf750608aad3e146",
