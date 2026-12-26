@@ -1,3 +1,7 @@
+## Release v1.3.0 - 2026-12-26
+
+- Advanced interface in the existing design, shown only when selected: target size, quality, resolution, video and audio bitrate, frame rate, passes, denoise, sharpen, formats, timestamp and audio controls, preset create/read/update/duplicate/delete and estimate, with limits, minus/plus, sliders, entry and select/choose presets.
+
 ## Release v1.2.2 - 2026-12-26
 
 ## Unreleased v1.2.3 (app v1.2.3, engine v0.5.5-intelligent)
