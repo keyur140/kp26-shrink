@@ -692,7 +692,7 @@ async function shrinkVideo(file){
         const targetBps=Math.max(400000,Math.min(2500000,
           Math.floor(file.size*8/Math.max(1,video.duration)*(packMode==='max'?0.18:0.35))));
         const rec=new MediaRecorder(stream,{mimeType:mime,
-          videoBitsPerSecond:targetBps,audioBitsPerSecond:(window.KP26_ADVANCED&&KP26_ADVANCED.active?KP26_ADVANCED.abit*1000:96000)});
+          videoBitsPerSecond:(window.KP26_ADVANCED&&KP26_ADVANCED.active?KP26_ADVANCED.vbit*1000:targetBps),audioBitsPerSecond:(window.KP26_ADVANCED&&KP26_ADVANCED.active?KP26_ADVANCED.abit*1000:96000)});
         const chunks=[];rec.ondataavailable=e=>chunks.push(e.data);
         rec.onstop=async()=>{
           askChannels();
@@ -1862,150 +1862,6 @@ if(_diagBtn)_diagBtn.onclick=runDiagnostics;
 runDiagnostics().catch(()=>{});
 
 /* Advanced interface (v1.3.0): normal page unchanged; the Advanced page
-   appears only when ⚙ Advanced is selected in the existing mode row.
-   Same colours/logo/design: reuses .modeBtn, .caps and .secondary. */
-(function(){
-"use strict";
-const row=document.querySelector(".modeRow"),note=document.getElementById("modeNote");
-if(!row||!note||document.getElementById("modeAdvanced"))return;
-const clamp=(v,a,b)=>Math.min(b,Math.max(a,+v||a));
-const F=[
-["target","Target size",1,500,1,"MB",[[1,"1 MB"],[5,"5 MB"],[10,"10 MB"],[16,"16 MB messaging"],[25,"25 MB email"],[100,"100 MB"]]],
-["quality","Quality",1,100,1,"%",[[50,"50 small"],[62,"62 Max"],[75,"75"],[82,"82 Smart"],[90,"90 high"],[100,"100 maximum"]]],
-["width","Resolution max width",16,7680,16,"px",[[320,"320"],[640,"640"],[864,"864"],[1280,"1280 720p"],[1920,"1920 1080p"],[2560,"2560 1440p"],[3840,"3840 4K"]]],
-["height","Resolution max height",16,4320,8,"px",[[240,"240"],[480,"480"],[720,"720"],[1080,"1080"],[1440,"1440"],[2160,"2160 4K"]]],
-["vbit","Video bitrate",100,50000,100,"kbps",[[400,"400 tiny"],[800,"800"],[1200,"1200 Max"],[2500,"2500 Smart"],[5000,"5000 HD"],[12000,"12000 4K"]]],
-["abit","Audio bitrate",8,512,8,"kbps",[[32,"32 speech"],[48,"48 Max"],[96,"96 Smart"],[128,"128"],[192,"192"],[320,"320 high"]]],
-["fps","Frame rate cap",1,120,1,"fps",[[12,"12"],[24,"24 film"],[25,"25"],[30,"30"],[60,"60"],[120,"120"]]],
-["passes","Encoding passes",1,5,1,"",[[1,"1 fast"],[2,"2 balanced"],[3,"3"],[5,"5 best fit"]]],
-["denoise","Denoise",0,100,5,"%",[[0,"Off"],[25,"Light"],[50,"Medium"],[80,"Strong"]]],
-["sharpen","Sharpen after resize",0,100,5,"%",[[0,"Off"],[25,"Light"],[50,"Medium"],[80,"Strong"]]],
-["sampleMB","Estimate sample input",10,10000,10,"MB",[[10,"10 MB"],[100,"100 MB"],[1000,"1 GB"]]],
-["duration","Estimate duration",10,86400,10,"s",[[30,"30 s"],[60,"1 min"],[600,"10 min"],[3600,"1 hour"]]]];
-const SEL=[
-["targetOn","Target size",[["true","On enforce cap"],["false","Off quality-led"]]],
-["aspect","Aspect ratio",[["true","Lock aspect ratio"],["false","Free width x height"]]],
-["fit","Fit within box",[["contain","Contain no crop"],["cover","Cover crop to fill"],["stretch","Stretch may distort"]]],
-["img","Image format",[["auto","Auto WebP"],["webp","WebP"],["avif","AVIF"],["jpeg","JPEG"],["png","PNG lossless"]]],
-["vid","Video format",[["auto","Auto"],["webm","WebM VP9/Opus"],["mp4","MP4 H.264/AAC"]]],
-["aud","Audio format",[["auto","Auto Opus"],["opus","Opus"],["aac","AAC"],["mp3","MP3"]]],
-["channels","Audio channels",[["original","Original"],["stereo","Stereo"],["mono","Mono"]]],
-["sampleRate","Audio sample rate",[["original","Original"],["48000","48 kHz"],["44100","44.1 kHz"],["32000","32 kHz"],["16000","16 kHz speech"]]],
-["timestamp","Timestamp",[["preserve","Preserve original timestamp"],["file","Use file modified time"],["now","Use sealing time (now)"],["custom","Custom timestamp below"]]],
-["meta","Metadata",[["strip","Strip EXIF/location"],["keep","Keep metadata"]]],
-["alpha","Transparency",[["preserve","Preserve alpha"],["flatten","Flatten"]]],
-["colour","Colour profile",[["preserve","Preserve ICC"],["srgb","Convert to sRGB"]]],
-["upscale","Upscaling",[["never","Never upscale"],["allow","Allow up to box"]]]];
-const DEF={target:10,quality:82,width:1920,height:1080,vbit:2500,abit:96,fps:30,passes:2,denoise:0,sharpen:25,sampleMB:100,duration:60,targetOn:true,aspect:true,fit:"contain",img:"auto",vid:"auto",aud:"auto",channels:"original",sampleRate:"original",timestamp:"preserve",timestampCustom:"",meta:"strip",alpha:"preserve",colour:"preserve",upscale:"never"};
-let S={...DEF};
-try{S={...DEF,...JSON.parse(localStorage.getItem("kp26-advanced-v1")||"{}")}}catch(e){}
-S.active=false;window.KP26_ADVANCED=S;
-const btn=document.createElement("button");
-btn.className="modeBtn";btn.id="modeAdvanced";btn.type="button";
-btn.textContent="⚙ Advanced";btn.setAttribute("aria-expanded","false");
-row.appendChild(btn);
-const panel=document.createElement("section");
-panel.className="caps";panel.id="advancedPanel";panel.hidden=true;
-panel.innerHTML="<h2 style='color:#f5b942'>⚙ Advanced</h2>"
-+"<p style='font-size:12px'>All facilities: minus/plus, slider, direct entry, limits and select/choose presets. Values clamp to limits.</p>"
-+"<div id='advGrid' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px'></div>"
-+"<h3 style='color:#f5b942;margin-top:14px'>Choose formats, timestamp and audio</h3>"
-+"<div id='advSel' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px'></div>"
-+"<div style='margin-top:10px'><label>Custom timestamp <input id='advTs' type='datetime-local'></label></div>"
-+"<h3 style='color:#f5b942;margin-top:14px'>Presets: create, read, update, delete</h3>"
-+"<div style='display:flex;gap:7px;flex-wrap:wrap;margin-top:8px'><input id='advName' placeholder='Preset name, e.g. Email under 10 MB' style='flex:1;min-width:150px'><select id='advList' aria-label='Saved presets'></select></div>"
-+"<div style='display:flex;gap:7px;flex-wrap:wrap;margin-top:8px'>"
-+"<button id='advCreate'>＋ Create</button><button class='secondary' id='advLoad'>Load / read</button>"
-+"<button class='secondary' id='advUpdate'>Update selected</button><button class='secondary' id='advDup'>Duplicate</button>"
-+"<button class='secondary' id='advDel'>Delete</button><button class='secondary' id='advReset'>Reset defaults</button>"
-+"<button class='secondary' id='advExport'>Export JSON</button></div>"
-+"<p id='advMsg' role='status' style='font-size:12px;margin-top:6px'></p>"
-+"<h3 style='color:#f5b942;margin-top:14px'>Effective settings and estimate</h3><pre id='advSummary' style='white-space:pre-wrap;font-size:12px;margin-top:8px'></pre>";
-note.after(panel);
-const $=id=>document.getElementById(id);
-$("advGrid").innerHTML=F.map(f=>"<div style='background:var(--panel);border:1px solid #ffffff14;border-radius:14px;padding:12px'>"
-+"<label for='adv-n-"+f[0]+"' style='font-weight:700'>"+f[1]+"</label>"
-+"<div style='display:flex;gap:6px;align-items:center;margin-top:8px'>"
-+"<button class='secondary adv-pm' data-k='"+f[0]+"' data-d='-1' aria-label='Decrease "+f[1]+"'>−</button>"
-+"<input type='number' id='adv-n-"+f[0]+"' min='"+f[2]+"' max='"+f[3]+"' step='"+f[4]+"' style='width:88px'><span>"+f[5]+"</span>"
-+"<button class='secondary adv-pm' data-k='"+f[0]+"' data-d='1' aria-label='Increase "+f[1]+"'>+</button></div>"
-+"<div style='display:flex;gap:6px;align-items:center;margin-top:8px'>"
-+"<input type='range' id='adv-r-"+f[0]+"' min='"+f[2]+"' max='"+f[3]+"' step='"+f[4]+"' aria-label='"+f[1]+" slider' style='flex:1;accent-color:var(--gold)'>"
-+"<select id='adv-s-"+f[0]+"' aria-label='Choose "+f[1]+" preset'><option value=''>Choose…</option>"
-+f[7].map(o=>"<option value='"+o[0]+"'>"+o[1]+"</option>").join("")+"</select></div>"
-+"<div style='font-size:12px;color:var(--muted)'>Limits "+f[2]+"–"+f[3]+" "+f[5]+" · step "+f[4]+"</div></div>").join("");
-$("advSel").innerHTML=SEL.map(s=>"<div style='background:var(--panel);border:1px solid #ffffff14;border-radius:14px;padding:12px'>"
-+"<label for='adv-x-"+s[0]+"' style='font-weight:700'>"+s[1]+"</label>"
-+"<div style='margin-top:8px'><select id='adv-x-"+s[0]+"' style='width:100%'>"
-+s[2].map(o=>"<option value='"+o[0]+"'>"+o[1]+"</option>").join("")+"</select></div></div>").join("");
-function save(){try{const{active,...rest}=S;localStorage.setItem("kp26-advanced-v1",JSON.stringify(rest))}catch(e){}}
-function sync(){
-F.forEach(f=>{const k=f[0];S[k]=clamp(S[k],f[2],f[3]);
-$("adv-n-"+k).value=S[k];$("adv-r-"+k).value=S[k];
-panel.querySelectorAll("[data-k='"+k+"']").forEach(b=>{b.disabled=(+b.dataset.d<0&&S[k]<=f[2])||(+b.dataset.d>0&&S[k]>=f[3])})});
-SEL.forEach(s=>{$("adv-x-"+s[0]).value=String(S[s[0]])});
-$("advTs").value=S.timestampCustom||"";
-const est=S.targetOn?S.target+" MB (target cap)":(((S.vbit+S.abit)*S.duration/8)/1024).toFixed(2)+" MB from bitrates";
-$("advSummary").textContent=JSON.stringify({...S,estimatedOutput:est,
-estimatedSaving:Math.max(0,100-(parseFloat(est)/S.sampleMB*100)).toFixed(1)+"%"},null,2);
-save();}
-F.forEach(f=>{const k=f[0];
-$("adv-n-"+k).addEventListener("input",e=>{S[k]=e.target.value;sync()});
-$("adv-r-"+k).addEventListener("input",e=>{S[k]=e.target.value;sync()});
-$("adv-s-"+k).addEventListener("change",e=>{if(e.target.value){S[k]=e.target.value;sync()}})});
-panel.querySelectorAll(".adv-pm").forEach(b=>b.addEventListener("click",()=>{
-const f=F.find(x=>x[0]===b.dataset.k);S[f[0]]=+S[f[0]]+ +b.dataset.d*f[4];sync()}));
-SEL.forEach(s=>$("adv-x-"+s[0]).addEventListener("change",e=>{
-S[s[0]]=e.target.value==="true"?true:e.target.value==="false"?false:e.target.value;sync()}));
-$("advTs").addEventListener("change",e=>{S.timestampCustom=e.target.value;sync()});
-const KEY="kp26-advanced-presets-v1";
-const loadAll=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){return{}}};
-const saveAll=o=>localStorage.setItem(KEY,JSON.stringify(o));
-const say=t=>{$("advMsg").textContent=t};
-function refreshList(sel){const o=loadAll(),list=$("advList");list.innerHTML="";
-const names=Object.keys(o);
-if(!names.length){const op=document.createElement("option");op.value="";op.textContent="No presets yet";list.appendChild(op)}
-names.forEach(n=>{const op=document.createElement("option");op.textContent=n;op.value=n;list.appendChild(op)});
-if(sel)list.value=sel}
-$("advCreate").onclick=()=>{const n=$("advName").value.trim();
-if(!n)return say("Name the preset first.");const o=loadAll();
-if(o[n])return say("That name exists; use Update selected.");
-const{active,...rest}=S;o[n]={...rest};saveAll(o);refreshList(n);say("Created preset "+n+".")};
-$("advLoad").onclick=()=>{const o=loadAll(),n=$("advList").value;
-if(!o[n])return say("Choose a saved preset.");
-Object.assign(S,o[n]);$("advName").value=n;sync();say("Loaded "+n+".")};
-$("advUpdate").onclick=()=>{const o=loadAll(),n=$("advList").value;
-if(!o[n])return say("Choose a preset to update.");
-const{active,...rest}=S;o[n]={...rest};saveAll(o);say("Updated "+n+".")};
-$("advDup").onclick=()=>{const o=loadAll(),n=$("advList").value;
-if(!o[n])return say("Choose a preset to duplicate.");
-let c=n+" copy",i=2;while(o[c])c=n+" copy "+(i++);
-o[c]={...o[n]};saveAll(o);refreshList(c);say("Duplicated as "+c+".")};
-$("advDel").onclick=()=>{const o=loadAll(),n=$("advList").value;
-if(!o[n])return say("Choose a preset to delete.");
-delete o[n];saveAll(o);refreshList();say("Deleted "+n+".")};
-$("advReset").onclick=()=>{const active=S.active;Object.assign(S,{...DEF,active});sync();say("Reset to Smart defaults.")};
-$("advExport").onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S,null,2));
-say("Settings JSON copied.")}catch(e){say("Copy blocked; JSON is shown below.")}};
-function show(on){
-S.active=on;panel.hidden=!on;
-btn.classList.toggle("on",on);btn.setAttribute("aria-expanded",String(on));
-if(on){const smart=document.getElementById("modeSmart");
-if(smart)smart.click();
-row.querySelectorAll(".modeBtn").forEach(b=>b.classList.toggle("on",b===btn));
-S.active=true;panel.hidden=false;btn.classList.add("on");btn.setAttribute("aria-expanded","true");
-note.textContent="Advanced — target size, quality, resolution, bitrate, timestamp and audio under your control.";}
-sync();}
-btn.addEventListener("click",()=>{
-if(panel.hidden)show(true);
-else{const smart=document.getElementById("modeSmart");if(smart)smart.click();}});
-["modeExact","modeSmart","modeMax"].forEach(id=>{
-const b=document.getElementById(id);
-if(b)b.addEventListener("click",()=>{S.active=false;panel.hidden=true;
-btn.classList.remove("on");btn.setAttribute("aria-expanded","false");sync()})});
-refreshList();sync();
-})();
-/* Advanced interface (v1.3.0): normal page unchanged; the Advanced page
    appears only when Advanced is selected in the existing mode row.
    Same colours/logo/design: reuses .modeBtn, .caps and .secondary.
    Built with DOM nodes only, like the rest of the UI. */
@@ -2045,7 +1901,7 @@ const DEF={target:10,quality:82,width:1920,height:1080,vbit:2500,abit:96,fps:30,
 let S={...DEF};
 try{S={...DEF,...JSON.parse(localStorage.getItem("kp26-advanced-v1")||"{}")}}catch(e){}
 S.active=false;window.KP26_ADVANCED=S;
-function mk(tag,cls,text,parent,attrs){const n=el(tag,cls||null,text||null);
+function mk(tag,cls,text,parent,attrs){const n=el(tag,cls?{class:cls}:null,text||null);
 if(attrs)Object.keys(attrs).forEach(k=>n.setAttribute(k,attrs[k]));
 if(parent)parent.appendChild(n);return n}
 function grid(parent){const g=mk("div",null,null,parent);
