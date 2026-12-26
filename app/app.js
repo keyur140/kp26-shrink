@@ -550,13 +550,13 @@ async function shrinkImage(file,bytes){
       lastShrinkError="the picture is an animation; a shrunk copy would keep only its first frame";
       return null;}
     const bmp=await createImageBitmap(file);
-    const maxEdge=packMode==="max"?1280:1920;
+    const maxEdge=(window.KP26_ADVANCED&&KP26_ADVANCED.active)?Math.max(KP26_ADVANCED.width,KP26_ADVANCED.height):packMode==="max"?1280:1920;
     const scale=Math.min(1,maxEdge/Math.max(bmp.width,bmp.height));
     const canvas=document.createElement("canvas");
     canvas.width=Math.max(1,Math.round(bmp.width*scale));
     canvas.height=Math.max(1,Math.round(bmp.height*scale));
     canvas.getContext("2d").drawImage(bmp,0,0,canvas.width,canvas.height);
-    const qualities=packMode==="max"?[0.68,0.5,0.38]:[0.82,0.68];
+    const qualities=(window.KP26_ADVANCED&&KP26_ADVANCED.active)?[KP26_ADVANCED.quality/100,Math.max(0.1,KP26_ADVANCED.quality/100-0.14)]:packMode==="max"?[0.68,0.5,0.38]:[0.82,0.68];
     let best=null,written=0,reached=0;const trials=[];
     for(const q of qualities){
       const blob=await new Promise(r=>canvas.toBlob(r,"image/webp",q));
@@ -834,7 +834,7 @@ function audioTarget(file,mode,duration,channels,sampleRate){
     bitrate:Math.round(Math.max(24000,Math.min(40000,srcBps?srcBps*0.45:40000)))};
   const ch=Math.min(Math.max(channels,1),2);
   return{channels:ch,sampleRate:Math.min(sampleRate,44100),
-    bitrate:Math.round(Math.max(32000,Math.min(ch>1?96000:64000,srcBps?srcBps*0.72:96000)))};
+    bitrate:(window.KP26_ADVANCED&&KP26_ADVANCED.active)?KP26_ADVANCED.abit*1000:Math.round(Math.max(32000,Math.min(ch>1?96000:64000,srcBps?srcBps*0.72:96000)))};
 }
 async function decodeAudioBlob(blob){
   const Ctx=window.AudioContext||window.webkitAudioContext;
