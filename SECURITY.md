@@ -57,11 +57,11 @@ Each line has tests in [`tests/`](tests). They run on every change, on five vers
 | 13 | `sign` puts no signature on a container whose seal does not hold | `test_what_is_kept.py`: hardening |
 | 14 | The app's unpackers for zstd, xz, bzip2 and Brotli treat their input as hostile: every length is checked, the output never grows past the declared size, and the result is handed out as an original only when its SHA-256 is right | `test_unpack.py`. `test_app.py`: open any container |
 
-The app was also driven in a real browser by hand ([`ISSUES.md`](ISSUES.md), A8).
+A test also taps through the app in a real browser on every change ([`tests/app_in_browser.mjs`](tests/app_in_browser.mjs); its limits are in [`ISSUES.md`](ISSUES.md), A8).
 
 ## Which version gets fixes
 
-Release v1.2.1, `main` and the website: app 1.2.1 and engine 0.5.3. **Release v1.1.0 and its Android app file do not have the fixes of 25 December 2026** ([`ISSUES.md`](ISSUES.md), A4 and P2). Use the Android app file of v1.2.1.
+The newest release (v1.3.1: app 1.3.1 and engine 0.5.5), `main` (app 1.3.2 and engine 0.5.6) and the website (app 1.3.2). **Release v1.1.0 and its Android app file do not have the fixes of 25 December 2026** ([`ISSUES.md`](ISSUES.md), A4 and P2). Use the Android app file of v1.2.1.
 
 ## Open points that are known
 

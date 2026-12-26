@@ -3,8 +3,10 @@
 # ORCID: https://orcid.org/0009-0008-5261-043X
 # License: AGPL-3.0-only, or commercial licence (see COMMERCIAL.md).
 #
-# Two jobs on every change:
+# Three jobs on every change:
 #   test                      the tests, on every Python the project supports
+#   app in a browser          Chrome opens the app, taps the buttons, changes every setting of the Advanced page
+#                             and looks at the files that come out (tests/app_in_browser.mjs)
 #   fingerprints and numbers  every file has the SHA-256 that SHA256SUMS.txt lists, every number on the
 #                             front page, the wiki and the diagrams comes from a saved result, and the
 #                             copies of the app are the app in app/
@@ -37,6 +39,34 @@ jobs:
         run: pip install numpy Pillow brotli
       - name: Run tests
         run: python3 -m unittest discover -s tests -v
+
+  browser:
+    name: app in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      # Chrome and Node are on the machine already.
+      - name: Install system tools
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Tap through the app
+        run: |
+          google-chrome --version; node --version
+          node tests/app_in_browser.mjs "$RUNNER_TEMP/seen"
+      - name: Keep what was seen
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: seen-in-the-browser
+          path: |
+            ${{ runner.temp }}/seen/advanced.png
+            ${{ runner.temp }}/seen/out-*.kp26
+          retention-days: 7
 
   checks:
     name: fingerprints and numbers

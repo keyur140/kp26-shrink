@@ -92,6 +92,11 @@ Required fields: `format` (`kp26shrink/2` or `kp26shrink-bundle/2`),
 Optional since engine 0.5.3 and app 1.1.2: `canonical_exact`,
 `canonical_form`, `reductions`, `fallback_to_exact` (see "What comes
 back").
+Optional since app 1.3.2, written only for a file that was added on the
+app's Advanced page: `advanced_settings`, an object with the settings
+that count for that kind of file, and `original_modified_at`, the date
+that the person wanted to keep, as ISO 8601 text in UTC. Both only say
+something about the past. No tool acts on them.
 
 **Numbers are kept as their maker wrote them.** Canonical form is a rule
 about the text of the manifest: key order, separators and string

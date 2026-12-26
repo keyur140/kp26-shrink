@@ -395,7 +395,8 @@ class TestSound(Case):
         src = self.tmp / "hiss.wav"
         x = tones(src, (440,), rate=8000, loud=6000, noise=3000)    # no lossy way passes
         _, cands = ks.evaluate(src, "small")
-        flac, opus, mp3 = self.tried(cands, SOUND_WAYS)
+        # 128,000 bits a second in the original: MP3 gets 45 % of them.
+        flac, opus, mp3 = self.tried(cands, ("flac-lossless", "opus-48k", "mp3-57k"))
         self.assertFalse(opus["passes_gate"] or mp3["passes_gate"])
         self.assertIs(flac["exact"], False)
         self.assertIs(flac["canonical_exact"], True)
@@ -503,7 +504,7 @@ class TestVideo(Case):
         # Up to 0.5.2 small mode stored the sound track of the Ogg film alone.
         kind, cands = ks.evaluate(ogg_film, "small")
         self.assertEqual(kind, "video")
-        self.assertFalse({c["strategy"] for c in cands} & set(SOUND_WAYS))
+        self.assertFalse({c["strategy"].split("-")[0] for c in cands} & {"flac", "opus", "mp3"})
         _, box = self.pack(ogg_film)
         _, out, _ = ks.unpack(box, self.tmp / "back.ogv")
         self.assertIn("video", [st.get("codec_type") for st in ks.probe_streams(out)])

@@ -13,9 +13,10 @@ restoring, the update list) and the service worker app/sw.js, each with small
 stand-ins for the few browser things they touch. Nothing here is a copy of
 the app's logic: the tests read the files that are served.
 
-What a browser alone can show (the page under its content security policy,
-the screen, the move from one version to the next on a real device) is
-checked by hand with Playwright before a release; see CHANGELOG.md.
+What a browser alone can show (the page under its content security policy, the
+buttons, and what comes out of the browser's own encoders) is tried in a real
+one by tests/app_in_browser.mjs. The move from one version to the next is
+checked by hand before a release; see CHANGELOG.md.
 
 Run: python3 -m unittest discover -s tests -v   (from the repository root)"""
 import gzip, hashlib, json, random, re, shutil, subprocess, sys, tempfile, unittest, zipfile
@@ -858,16 +859,69 @@ return out;""", {"files": list(expect), "whole": str(self.dir / "file6.webm")})
         self.assertEqual(got["empty"], {"channels": None, "length": None})
         self.assertGreater(len(whole), 700)
 
+    def test_a_video_says_itself_whether_it_has_a_sound(self):
+        # A browser and a phone say nothing of a sound they do not know, such
+        # as AC-3, PCM or DTS. So the app asks the file, and makes no silent copy.
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not available")
+        picture = ["-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10:duration=1"]
+        tone = ["-f", "lavfi", "-i", "sine=frequency=440:duration=1"]
+        x264, vp8 = ["-c:v", "libx264"], ["-c:v", "libvpx"]
+        kinds = {
+            "none.mp4": (picture, x264, False),
+            "aac.mp4": (picture + tone, x264 + ["-c:a", "aac"], True),
+            "ac3.mp4": (picture + tone, x264 + ["-c:a", "ac3"], True),
+            "pieces.mp4": (picture + tone, x264 + ["-c:a", "aac", "-movflags", "frag_keyframe+empty_moov"], True),
+            "pieces-none.mp4": (picture, x264 + ["-movflags", "frag_keyframe+empty_moov"], False),
+            "front.mp4": (picture + tone, x264 + ["-c:a", "aac", "-movflags", "+faststart"], True),
+            "pcm.mov": (picture + tone, x264 + ["-c:a", "pcm_s16le"], True),
+            "none.mov": (picture, x264, False),
+            "phone.3gp": (picture + tone, x264 + ["-c:a", "aac"], True),
+            "sound.m4a": (tone, ["-c:a", "aac"], True),
+            "opus.webm": (picture + tone, vp8 + ["-c:a", "libopus"], True),
+            "none.webm": (picture, vp8, False),
+            "ac3.mkv": (picture + tone, x264 + ["-c:a", "ac3"], True),
+        }
+        expect = {}
+        for name, (source, how, sound) in kinds.items():
+            subprocess.run(["ffmpeg", "-y", "-v", "error", *source, *how, str(self.dir / name)],
+                           capture_output=True, check=True)
+            expect[name] = sound
+        whole = (self.dir / "aac.mp4").read_bytes()
+        # The size of the box with the film itself, written with eight bytes, and as "up to the end".
+        at = whole.index(b"mdat") - 4
+        size = int.from_bytes(whole[at:at + 4], "big")
+        rest = whole[at + size:]
+        for name, data in {
+                "long.mp4": whole[:at] + b"\0\0\0\1mdat" + (size + 8).to_bytes(8, "big") + whole[at + 8:],
+                "end.mp4": whole[:at] + rest + b"\0\0\0\0mdat" + whole[at + 8:at + size]}.items():
+            (self.dir / name).write_bytes(data)
+            expect[name] = True
+        for name, data in {"text.mp4": b"this is no film " * 99, "nothing.mp4": b"",
+                           "boxes.mp4": (8).to_bytes(4, "big") + b"moov", "zeros.mp4": bytes(5000),
+                           "deep.mp4": b"".join((80000 - i).to_bytes(4, "big") + b"moov" for i in range(0, 80000, 8))}.items():
+            (self.dir / name).write_bytes(data)
+            expect[name] = None
+        got = in_app(self, r"""const fs=require("fs"),out={files:{},odd:0};
+for(const f of input.names)out.files[f]=hasSoundTrack(new Uint8Array(fs.readFileSync(input.dir+"/"+f)));
+// a file cut anywhere, and one with any byte of its list of tracks turned: an answer comes each time
+const whole=new Uint8Array(fs.readFileSync(input.dir+"/front.mp4")),n=Math.min(whole.length,3000);
+for(let at=0;at<n;at++){
+  const copy=whole.slice();copy[at]^=0xFF;
+  for(const said of[hasSoundTrack(whole.subarray(0,at)),hasSoundTrack(copy)])
+    if(![true,false,null].includes(said))out.odd++;}
+return out;""", {"names": list(expect), "dir": str(self.dir)})
+        self.assertEqual(got["files"], expect)
+        self.assertEqual(got["odd"], 0)
+
     def test_a_recorded_video_says_what_became_of_its_sound(self):
         cases = {
-            "cannot": dict(canHandOver=False, soundTracks=0, soundChannels=None, facts={"channels": 0, "length": False}),
-            "none": dict(canHandOver=True, soundTracks=0, soundChannels=None, facts={"channels": 0, "length": False}),
-            "unwritten": dict(canHandOver=True, soundTracks=1, soundChannels=2, facts={"channels": 0, "length": False}),
-            "kept": dict(canHandOver=True, soundTracks=1, soundChannels=2, facts={"channels": 2, "length": False}),
-            "mixed": dict(canHandOver=True, soundTracks=1, soundChannels=6, facts={"channels": 2, "length": False}),
-            "to one": dict(canHandOver=True, soundTracks=1, soundChannels=2, facts={"channels": 1, "length": True}),
-            "unread": dict(canHandOver=True, soundTracks=1, soundChannels=6, facts={"channels": None, "length": None}),
-            "unknown": dict(canHandOver=True, soundTracks=1, soundChannels=None, facts={"channels": 2, "length": True}),
+            "none": dict(soundTracks=0, soundChannels=None, facts={"channels": 0, "length": False}),
+            "kept": dict(soundTracks=1, soundChannels=2, facts={"channels": 2, "length": False}),
+            "mixed": dict(soundTracks=1, soundChannels=6, facts={"channels": 2, "length": False}),
+            "to one": dict(soundTracks=1, soundChannels=2, facts={"channels": 1, "length": True}),
+            "unread": dict(soundTracks=1, soundChannels=6, facts={"channels": None, "length": None}),
+            "unknown": dict(soundTracks=1, soundChannels=None, facts={"channels": 2, "length": True}),
         }
         size = dict(width=640, height=360, originalWidth=1920, originalHeight=1080)
         got = in_app(self, r"""const out={};
@@ -884,9 +938,7 @@ return out;""", {"cases": cases, "size": size,
                 self.assertIsNone(v["refused"])       # the app accepts what it writes
                 self.assertEqual(len(sound[name]), 1)
                 self.assertIn("640 x 360 pixels (the original is 1920 x 1080)", " ".join(v["list"]))
-        self.assertIn("cannot pass the sound of a video on", sound["cannot"][0])
-        self.assertIn("found no sound track in the video", sound["none"][0])
-        self.assertIn("the recorder wrote no sound track", sound["unwritten"][0])
+        self.assertIn("no sound track was found in the video", sound["none"][0])
         plain = "the sound is recorded again with a lossy codec"
         self.assertEqual(sound["kept"][0], plain)
         self.assertEqual(sound["unknown"][0], plain)
@@ -914,7 +966,7 @@ return out;""", {"cases": cases, "size": size,
         self.assertEqual(got[2], "1 item(s) sealed into your library ✓ · moving.gif was kept exact: "
                                  "the picture is an animation")
         self.assertEqual(got[3], "2 files were not added; the first: Duplicate skipped (same SHA-256): a.jpg")
-        self.assertEqual(got[4], "2 item(s) sealed into your library ✓ · 2 pictures were kept exact; "
+        self.assertEqual(got[4], "2 item(s) sealed into your library ✓ · 2 files were kept exact; "
                                  "the first: a.png was kept exact: r1 · Cancelled: the files after that were not added")
         self.assertEqual(got[5], "")
         # and the screen code says it once, at the end, where nothing covers it

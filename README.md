@@ -41,6 +41,7 @@ The shrinking itself is done by well-known tools such as zstd, Brotli, WebP, Opu
 | ✅ 24 Dec 2026 | The plan for the real test (benchmark v2) was registered on OSF: [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3) |
 | ✅ 24 Dec 2026 | Release [v1.1.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.1.0): the Python tools, the app, and an Android app file. Archived on Zenodo: [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) |
 | ✅ 25 Dec 2026 | A check of the whole repository. Safety fixes, corrections, five of the open points fixed, and an app that opens every kind of `.kp26` with a file in it, as release [v1.2.1](https://github.com/keyur140/kp26-shrink/releases/tag/v1.2.1): app 1.2.1 with a new Android app file, engine 0.5.3 ([release notes](docs/RELEASE_v1.2.1.md), [what changed](CHANGELOG.md)) |
+| ✅ 26 Dec 2026 | Sounds that get smaller in the app too, smaller videos whose picture and sound stay together, the **Advanced** page for settings of your own, and the Python package [`kp26-shrink`](https://pypi.org/project/kp26-shrink/) ([what changed](CHANGELOG.md)). The releases of that day have a broken Advanced page and no Android app file. `main` and the app on the website are repaired ([known issues](ISSUES.md), A20 to A25, E22 and P8) |
 | ⏳ Next | Build benchmark v2 as it was registered, and run it once |
 | ⏳ Wanted | Someone outside the lab repeats a test ([how](https://github.com/keyur140/kp26-shrink/wiki/Check-it-yourself)) |
 
@@ -72,12 +73,13 @@ flowchart TB
 | Promise | In the Python tool | In the app | What you get back | How it is checked |
 |---|---|---|---|---|
 | **Exact** | `--mode exact` | Exact | The same file, byte for byte | The SHA-256 of what comes back must equal the original's. If it does not, nothing is written |
-| **Perceptual** | `small` (the default), `tiny` | Smart, Max | A smaller version, close to the original | The quality is measured against the original. In the Python tool: on average at least 30 dB (`small`) or 24 dB (`tiny`), and no part worse than 24 dB or 18 dB. A way of storing that stays below is refused |
+| **Perceptual** | `small` (the default), `tiny` | Smart, Max, Advanced | A smaller version, close to the original | The quality is measured against the original. In the Python tool: on average at least 30 dB (`small`) or 24 dB (`tiny`), and no part worse than 24 dB or 18 dB. A way of storing that stays below is refused |
 | **Regenerative** | `--mode regenerative` | not in the app | The file, made again from a recipe | The file is made again when you unpack. Its SHA-256 must equal the one that was sealed when it was packed |
 
 - The file stored as it is always counts as one of the ways. So the stored data never gets bigger than the file.
 - `small` and `tiny` mode also try the plain compressors. When one of them is smaller than every lossy way, or when no lossy way passes the check, the file is kept without loss, and the container says so. What a smaller version does not carry (tags, for one) is listed in its container.
-- **The app works differently in two points.** It also makes a large photo smaller in pixels, and measures the quality at the new size: at least 30 dB in Smart, 24 dB in Max. And it does **not** measure the quality of a video that it made smaller. The container says so. Sound and moving pictures recode in Smart/Max and are kept exact in Exact; all other files are always kept exact in the app. Audio Smart is stereo up to 44.1 kHz, AAC capped at 96 kbit/s; Max is mono up to 32 kHz, AAC capped at 40 kbit/s; both are also capped below the source bitrate, quality-gated (decoded SNR, duration and RMS checks), and fall back to the declared exact payload if recoding fails or is not smaller. Tags/cover art are not preserved in Smart/Max.
+- **The app works differently in three points.** It also makes a large photo smaller in pixels, and measures the quality at the new size: at least 30 dB in Smart, 24 dB in Max. It does **not** measure the quality of a video that it made smaller, and the container says so. And it measures a sound as a whole, as one channel: at least 15 dB in Smart, 8 dB in Max. Moving pictures and all other files are always kept exact in the app.
+- **Advanced** takes settings of your own, such as a size limit, pixels, a format or a bitrate. The limits for quality are those of Max, and the container lists the settings.
 - A fourth level, "the same meaning", is named in the specification as research only. It is not offered and not claimed.
 
 More: [Preservation contracts](https://github.com/keyur140/kp26-shrink/wiki/Preservation-Contracts) · [Container format](https://github.com/keyur140/kp26-shrink/wiki/Container-Format) · [The app](https://github.com/keyur140/kp26-shrink/wiki/Shrink-OS-App) · [Security model](https://github.com/keyur140/kp26-shrink/wiki/Security-Model)
@@ -165,7 +167,7 @@ On your computer (Python 3.10 or newer, with `ffmpeg`, `zstd` and `xz`; the full
 git clone https://github.com/keyur140/kp26-shrink && cd kp26-shrink
 python3 tools/sums.py --check                  # every file has the SHA-256 that is listed
 pip install -r requirements.txt
-python3 -m unittest discover -s tests          # 222 tests
+python3 -m unittest discover -s tests          # 233 tests
 python3 tools/check_numbers.py                 # every number on this page comes from a saved result
 python3 kp26shrink.py pack photo.jpg --mode exact -o photo.kp26
 python3 kp26verify.py photo.kp26               # a second program, which shares no code with the first
@@ -194,11 +196,11 @@ python3 kp26verify.py archive.kp26 --pubkey key.pem    # the second checker, als
 | [`kp26shrink.py`](kp26shrink.py) | The engine: pack, try, unpack, info, verify, sign |
 | [`kp26verify.py`](kp26verify.py) | A second checker, written from the [specification](docs/CONTAINER_SPEC.md). It shares no code with the engine |
 | [`app/`](app) | KP26 Shrink OS: the app for the browser, plain HTML, CSS and JavaScript with no outside code library (it carries the word list of the Brotli format, [see the notice](NOTICE.md)). [Open it](https://keyur140.github.io/kp26-shrink/) |
-| [`android/`](android) | A thin Android wrapper around the same app. The app file is in release [v1.2.1](https://github.com/keyur140/kp26-shrink/releases/tag/v1.2.1). It is built and tried on virtual phones by the workflow `android` |
+| [`android/`](android) | A thin Android wrapper around the same app. The newest app file is in release [v1.2.1](https://github.com/keyur140/kp26-shrink/releases/tag/v1.2.1), with app 1.2.1. It is built and tried on virtual phones by the workflow `android` |
 | [`kp26store.py`](kp26store.py) | An experiment: a store that cuts files into chunks, keeps each chunk once, and can rebuild one lost chunk per group |
 | [`benchmark.py`](benchmark.py), [`tools/`](tools) | The benchmark, and the checkers of this repository |
 
-The Python engine and the app are numbered separately: release v1.3.1 holds engine 0.5.5 and app 1.3.1. A release carries the number of the app.
+The Python engine and the app are numbered separately: release v1.3.1 holds engine 0.5.5 and app 1.3.1. `main` is one step ahead, with engine 0.5.6 and app 1.3.2, and the website has that app too. A release carries the number of the app.
 
 ## Find your way
 
@@ -222,6 +224,7 @@ The Python engine and the app are numbered separately: release v1.3.1 holds engi
 - **A smaller version is not the original, and the original is not kept beside it.** That holds for `small` and `tiny` mode and for Smart and Max in the app. What a smaller version does not carry is listed in its container. Use `exact` when the file itself matters.
 - **The sound of a video is not measured.** In `small` and `tiny` mode it is encoded again with a lossy codec. Only its channels and its timing are checked.
 - **The Android app of v1.1.0 does not have the safety fixes.** Use the one of v1.2.1. The Android app does not update by itself.
+- **The Android app can lose the sound of a video that it makes smaller**, on Android 11 and newer. The code is repaired, and the app file comes with the next release. Until then, play such a video before you delete its original ([known issues](ISSUES.md), A24).
 - **The app's update list is not signed.** It catches a damaged upload, not someone who controls the website.
 
 All known issues, open and fixed, are in [`ISSUES.md`](ISSUES.md).

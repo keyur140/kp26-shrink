@@ -16,57 +16,160 @@ import java.nio.ByteBuffer;
 
 /**
  * Native video transcoder: MediaExtractor -> MediaCodec decoder
- * -> FrameScaler (the whole picture at the new size) -> MediaCodec AVC encoder (720p max long edge 1280, ~35% of original
- * bitrate capped at 1.5 Mbps) -> MediaMuxer MP4. Audio track is copied
+ * -> FrameScaler (the whole picture at the new size) -> MediaCodec AVC encoder (Smart and Max: 720p max long edge 1280,
+ * ~35% of original bitrate capped at 1.5 Mbps; Advanced: as the person has set it) -> MediaMuxer MP4. Audio track is copied
  * compressed (passthrough) in a second muxing pass. Rotation metadata is
  * preserved via the muxer orientation hint.
+ *
+ * Picture and sound stay together: both keep their distance from one common start. When the picture starts later than
+ * the sound, the first picture is shown from the start. The gap could also be written as an "edit list", but Android 10
+ * and older do not read one, and there the sound would come at the wrong time.
  */
 public class VideoTranscoder {
     public interface Progress { void onProgress(int percent); }
 
-    public static void transcode(File in, File out, double ratio, Progress cb)
+    /** What the new video is to be like. As it stands here, it is Smart. */
+    public static final class Plan {
+        /** This part of the original's bitrate, when no bitrate is given. */
+        double ratio = 0.35;
+        /** Bits a second for the pictures; 0 means by the ratio. */
+        int bitrate = 0;
+        /** The picture as it is seen gets at most this size. */
+        int width = 1280, height = 1280;
+        /** At most so many pictures a second; 0 means all of them. */
+        int fps = 0;
+        /** Both sides on their own, instead of the same shape. */
+        boolean stretch = false;
+        /** A smaller picture is made larger, up to the size. */
+        boolean grow = false;
+        /** The whole file gets at most so many bytes; 0 means no limit. */
+        long limit = 0;
+    }
+
+    public static void transcode(File in, File out, Plan plan, Progress cb)
             throws Exception {
         File videoOnly = new File(out.getParent(), out.getName() + ".v.mp4");
         try {
-            transcodeVideo(in, videoOnly, ratio, cb);
-            remuxWithAudio(in, videoOnly, out);
+            long startUs = transcodeVideo(in, videoOnly, plan, cb);
+            addSound(in, videoOnly, out, startUs);
         } finally {
             if (videoOnly.exists()) videoOnly.delete();
         }
     }
 
-    private static void transcodeVideo(File in, File out, double ratio,
-                                       Progress cb) throws Exception {
-        MediaExtractor ex = new MediaExtractor();
-        ex.setDataSource(in.getAbsolutePath());
-        int vTrack = -1; MediaFormat vFmt = null;
-        for (int i = 0; i < ex.getTrackCount(); i++) {
-            MediaFormat f = ex.getTrackFormat(i);
-            String mime = f.getString(MediaFormat.KEY_MIME);
-            if (mime != null && mime.startsWith("video/")) { vTrack = i; vFmt = f; break; }
+    /** So much of a sound may lie before the start: a decoder needs a lead-in. */
+    private static final long LEAD_IN_US = 50000;
+
+    /** The first track of a kind ("video/" or "audio/"), read packet by packet. */
+    private static final class Track implements AutoCloseable {
+        final MediaExtractor from = new MediaExtractor();
+        MediaFormat format;   // null when the file has no such track
+        long missing;         // what Android leaves out of the times, see EditList
+
+        Track(File file, String kind) throws Exception {
+            try {
+                from.setDataSource(file.getAbsolutePath());
+                for (int i = 0; format == null && i < from.getTrackCount(); i++) {
+                    MediaFormat f = from.getTrackFormat(i);
+                    String mime = f.getString(MediaFormat.KEY_MIME);
+                    if (mime != null && mime.startsWith(kind)) { from.selectTrack(i); format = f; }
+                }
+                if (more()) missing = EditList.missing(file, kind.startsWith("v") ? "vide" : "soun", time());
+            } catch (Exception e) { from.release(); throw e; }
         }
-        if (vTrack < 0) { ex.release(); throw new Exception("no video track"); }
-        ex.selectTrack(vTrack);
+
+        /**
+         * Whether another packet is there. Its time cannot tell: since Android 11 the first packets of
+         * a sound may lie before zero. Up to app 1.3.1 that was taken for the end, and the sound was lost.
+         */
+        boolean more() { return format != null && from.getSampleTrackIndex() >= 0; }
+
+        long time() { return from.getSampleTime() + missing; }
+
+        ByteBuffer room() {
+            int most = format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)
+                    ? format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) : 0;
+            return ByteBuffer.allocate(Math.max(2 * 1024 * 1024, most));
+        }
+
+        @Override public void close() { from.release(); }
+    }
+
+    /** The first sound track, from where a player starts it. */
+    private static Track sound(File file) throws Exception {
+        Track sound = new Track(file, "audio/");
+        while (sound.more() && sound.time() < -LEAD_IN_US) sound.from.advance();
+        return sound;
+    }
+
+    private static int even(double side) {
+        return Math.max(2, (int) Math.round(side / 2) * 2);
+    }
+
+    /** The bytes of the first sound track: it is copied as it is. */
+    private static long soundBytes(File file) throws Exception {
+        try (Track sound = sound(file)) {
+            long sum = 0;
+            if (sound.more())
+                for (ByteBuffer buf = sound.room(); sound.more(); sound.from.advance())
+                    sum += Math.max(0, sound.from.readSampleData(buf, 0));
+            return sum;
+        }
+    }
+
+    /**
+     * First pass: the new pictures alone. Gives the moment of the original at which the new file starts:
+     * where its picture or its sound starts, whichever comes first.
+     */
+    private static long transcodeVideo(File in, File out, Plan plan,
+                                       Progress cb) throws Exception {
+        long soundUs = Long.MAX_VALUE;
+        try (Track sound = sound(in)) { if (sound.more()) soundUs = sound.time(); }
+        Track film = new Track(in, "video/");
+        if (!film.more()) { film.close(); throw new Exception("no video track"); }
+        MediaExtractor ex = film.from;
+        MediaFormat vFmt = film.format;
+        // Pictures that were cut away can still be in the file, with times
+        // below zero, and no player shows them. The last of them are decoded,
+        // because the next ones are built on them, and are then left out.
+        long lift = 0;   // a decoder gets no time below zero
+        if (film.time() < 0) {
+            ex.seekTo(-film.missing, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+            lift = 10000000L - Math.min(0L, film.time());
+        }
         int w = vFmt.getInteger(MediaFormat.KEY_WIDTH);
         int h = vFmt.getInteger(MediaFormat.KEY_HEIGHT);
         int rotation = vFmt.containsKey(MediaFormat.KEY_ROTATION)
                 ? vFmt.getInteger(MediaFormat.KEY_ROTATION) : 0;
         long durationUs = vFmt.containsKey(MediaFormat.KEY_DURATION)
                 ? vFmt.getLong(MediaFormat.KEY_DURATION) : 0;
-        double scale = Math.min(1.0, 1280.0 / Math.max(w, h));
-        int ow = Math.max(2, (int) Math.round(w * scale / 2) * 2);
-        int oh = Math.max(2, (int) Math.round(h * scale / 2) * 2);
+        // The size is meant for the picture as it is seen. A video that is
+        // stored lying on its side gets the two sides the other way round.
+        boolean lying = rotation == 90 || rotation == 270;
+        double most = plan.grow ? Double.MAX_VALUE : 1.0;
+        double sx = Math.min(most, (lying ? plan.height : plan.width) / (double) w);
+        double sy = Math.min(most, (lying ? plan.width : plan.height) / (double) h);
+        if (!plan.stretch) sx = sy = Math.min(sx, sy);
+        int ow = even(w * sx), oh = even(h * sy);
         long origBps = durationUs > 0
                 ? (long) (in.length() * 8.0 * 1000000.0 / durationUs) : 4000000;
-        int bitrate = (int) Math.max(250000,
-                Math.min(1500000, origBps * ratio));
+        int bitrate = plan.bitrate > 0 ? plan.bitrate : (int) Math.max(250000,
+                Math.min(1500000, origBps * plan.ratio));
+        if (plan.limit > 0 && durationUs > 0) {
+            // A tenth stays free for what a video file holds besides pictures and sound.
+            double room = plan.limit * 0.9 - soundBytes(in);
+            bitrate = (int) Math.min(bitrate, room * 8.0 * 1000000.0 / durationUs);
+            if (bitrate < 50000)
+                throw new Exception("the size limit is too small for a video of "
+                        + durationUs / 1000000 + " seconds");
+        }
 
         MediaFormat encFmt = MediaFormat.createVideoFormat(
                 MediaFormat.MIMETYPE_VIDEO_AVC, ow, oh);
         encFmt.setInteger(MediaFormat.KEY_COLOR_FORMAT,
                 MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
         encFmt.setInteger(MediaFormat.KEY_BIT_RATE, bitrate);
-        encFmt.setInteger(MediaFormat.KEY_FRAME_RATE, 30);
+        encFmt.setInteger(MediaFormat.KEY_FRAME_RATE, plan.fps > 0 ? plan.fps : 30);
         encFmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);
         MediaCodec encoder = MediaCodec.createEncoderByType(
                 MediaFormat.MIMETYPE_VIDEO_AVC);
@@ -89,7 +192,9 @@ public class VideoTranscoder {
         int muxTrack = -1; boolean muxStarted = false;
         MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         boolean inputDone = false, decoderDone = false, encoderDone = false;
-        long firstFrameUs = Long.MIN_VALUE; long firstEncoderUs = Long.MIN_VALUE; long lastEncoderUs = -1L;
+        long startUs = Long.MIN_VALUE;   // the start of the new file, in the time of the original
+        long dueUs = 0;   // when the next picture is wanted
+        boolean written = false;
         long stallDeadline = System.currentTimeMillis() + 120000;
         long lastProgress = -1;
         try {
@@ -107,7 +212,7 @@ public class VideoTranscoder {
                             inputDone = true;
                         } else {
                             decoder.queueInputBuffer(idx, 0, size,
-                                    ex.getSampleTime(), 0);
+                                    film.time() + lift, 0);
                             ex.advance();
                         }
                     }
@@ -117,13 +222,19 @@ public class VideoTranscoder {
                     if (idx >= 0) {
                         boolean eos = (info.flags
                                 & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
-                        boolean picture = info.size > 0;
-                        long time = info.presentationTimeUs;
+                        long time = info.presentationTimeUs - lift;
+                        // The picture that is just being shown at zero may have begun a little earlier.
+                        boolean picture = info.size > 0 && time > -33000;
+                        long at = 0;   // the first picture is shown from the start
+                        if (picture && startUs == Long.MIN_VALUE) startUs = Math.min(time, soundUs);
+                        else if (picture) at = time - startUs;
+                        if (picture && plan.fps > 0) {
+                            // Fewer pictures a second: one that comes too early is left out.
+                            if (at + 500 < dueUs) picture = false;
+                            else dueUs = Math.max(dueUs, at - 1000000L / plan.fps) + 1000000L / plan.fps;
+                        }
                         decoder.releaseOutputBuffer(idx, picture);
-                        if (picture) {
-                        if (firstFrameUs == Long.MIN_VALUE) firstFrameUs = time;
-                        scaler.pass(Math.max(0L, time - firstFrameUs));
-                    }
+                        if (picture) scaler.pass(at);
                         if (eos) {
                             decoderDone = true;
                             encoder.signalEndOfInputStream();
@@ -141,13 +252,14 @@ public class VideoTranscoder {
                     if (info.size > 0 && muxStarted) {
                         buf.position(info.offset);
                         buf.limit(info.offset + info.size);
-                        if (firstEncoderUs == Long.MIN_VALUE) firstEncoderUs = info.presentationTimeUs; info.presentationTimeUs = rebase(info.presentationTimeUs, firstEncoderUs, lastEncoderUs); lastEncoderUs = info.presentationTimeUs;
-                            muxer.writeSampleData(muxTrack, buf, info);
+                        if (!written) info.presentationTimeUs = 0;
+                        written = true;
+                        muxer.writeSampleData(muxTrack, buf, info);
+                        stallDeadline = System.currentTimeMillis() + 120000;
                         if (cb != null && durationUs > 0) {
                             long pct = Math.min(99,
                                     info.presentationTimeUs * 100 / durationUs);
-                            stallDeadline = System.currentTimeMillis() + 120000;
-                        if (pct != lastProgress) {
+                            if (pct != lastProgress) {
                                 lastProgress = pct; cb.onProgress((int) pct);
                             }
                         }
@@ -167,102 +279,50 @@ public class VideoTranscoder {
             surface.release();
             if (muxStarted) { try { muxer.stop(); } catch (Exception ignored) {} }
             muxer.release();
-            ex.release();
+            film.close();
         }
+        if (!written) throw new Exception("the new video has no pictures");
         if (cb != null) cb.onProgress(100);
+        return startUs;
     }
 
-    /** Second pass: copy transcoded video + original audio (passthrough). */
-    private static void remuxWithAudio(File orig, File videoOnly, File out)
+    /** Second pass: the new pictures, and the sound of the original as it is. */
+    private static void addSound(File original, File pictures, File out, long startUs)
             throws Exception {
-        MediaExtractor vEx = new MediaExtractor();
-        vEx.setDataSource(videoOnly.getAbsolutePath());
-        MediaExtractor aEx = new MediaExtractor();
-        aEx.setDataSource(orig.getAbsolutePath());
-        int vTrack = -1, aTrack = -1, rotation = 0;
-        for (int i = 0; i < vEx.getTrackCount(); i++) {
-            String m = vEx.getTrackFormat(i).getString(MediaFormat.KEY_MIME);
-            if (m != null && m.startsWith("video/")) { vTrack = i; break; }
-        }
-        for (int i = 0; i < aEx.getTrackCount(); i++) {
-            MediaFormat f = aEx.getTrackFormat(i);
-            String m = f.getString(MediaFormat.KEY_MIME);
-            if (m != null && m.startsWith("audio/")) aTrack = i;
-            if (m != null && m.startsWith("video/")
-                    && f.containsKey(MediaFormat.KEY_ROTATION))
-                rotation = f.getInteger(MediaFormat.KEY_ROTATION);
-        }
-        if (vTrack < 0) { vEx.release(); aEx.release();
-            throw new Exception("transcoded video missing"); }
-        if (aTrack < 0) { // no audio: video-only file is the result
-            vEx.release(); aEx.release();
+        long bytes = soundBytes(original);
+        if (bytes == 0) { // no sound: the pictures are the whole video
             if (out.exists()) out.delete();
-            if (!videoOnly.renameTo(out)) throw new Exception("rename failed");
+            if (!pictures.renameTo(out)) throw new Exception("rename failed");
             return;
         }
         MediaMuxer muxer = new MediaMuxer(out.getAbsolutePath(),
                 MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-        if (rotation != 0) muxer.setOrientationHint(rotation);
-        int outV = muxer.addTrack(vEx.getTrackFormat(vTrack));
-        int outA = muxer.addTrack(aEx.getTrackFormat(aTrack));
-        vEx.selectTrack(vTrack); aEx.selectTrack(aTrack);
-        muxer.start();
-        long firstVideoUs = vEx.getSampleTime();
-        long firstAudioUs = aEx.getSampleTime();
-        long baseUs = firstAudioUs < 0 ? Math.max(0L, firstVideoUs) : firstVideoUs < 0 ? Math.max(0L, firstAudioUs) : Math.min(firstVideoUs, firstAudioUs);
-        long lastVideoUs = -1L;
-        long lastAudioUs = -1L;
-        // Interleave by timestamp: MediaMuxer rejects/stalls on
-        // all-video-then-all-audio (non-chronological) sample order.
-        ByteBuffer vBuf = ByteBuffer.allocate(2 * 1024 * 1024);
-        ByteBuffer aBuf = ByteBuffer.allocate(1024 * 1024);
-        MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-        boolean vDone = false, aDone = false;
-        while (!vDone || !aDone) {
-            long vTime = vDone ? Long.MAX_VALUE : vEx.getSampleTime();
-            long aTime = aDone ? Long.MAX_VALUE : aEx.getSampleTime();
-            if (vTime < 0) { vDone = true; continue; }
-            if (aTime < 0) { aDone = true; continue; }
-            if (vTime <= aTime) {
-                int size = vEx.readSampleData(vBuf, 0);
-                if (size < 0) { vDone = true; continue; }
-                info.offset = 0; info.size = size;
-                info.presentationTimeUs = rebase(vTime, baseUs, lastVideoUs); lastVideoUs = info.presentationTimeUs;
-                info.flags = vEx.getSampleFlags();
-                muxer.writeSampleData(outV, vBuf, info);
-                vEx.advance();
-            } else {
-                int size = aEx.readSampleData(aBuf, 0);
-                if (size < 0) { aDone = true; continue; }
-                info.offset = 0; info.size = size;
-                info.presentationTimeUs = rebase(aTime, baseUs, lastAudioUs); lastAudioUs = info.presentationTimeUs;
-                info.flags = aEx.getSampleFlags();
-                muxer.writeSampleData(outA, aBuf, info);
-                aEx.advance();
+        try (Track picture = new Track(pictures, "video/"); Track sound = sound(original)) {
+            if (picture.format.containsKey(MediaFormat.KEY_ROTATION))
+                muxer.setOrientationHint(picture.format.getInteger(MediaFormat.KEY_ROTATION));
+            int outV = muxer.addTrack(picture.format);
+            int outA = muxer.addTrack(sound.format);
+            muxer.start();
+            ByteBuffer vBuf = picture.room(), aBuf = sound.room();
+            MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+            // Interleave by timestamp: MediaMuxer rejects/stalls on
+            // all-video-then-all-audio (non-chronological) sample order.
+            while (picture.more() || sound.more()) {
+                long vTime = picture.more() ? picture.time() : Long.MAX_VALUE;
+                long aTime = sound.more() ? sound.time() - startUs : Long.MAX_VALUE;
+                boolean video = vTime <= aTime;
+                Track next = video ? picture : sound;
+                ByteBuffer buf = video ? vBuf : aBuf;
+                info.offset = 0;
+                info.size = next.from.readSampleData(buf, 0);
+                info.presentationTimeUs = video ? vTime : aTime;
+                info.flags = next.from.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC;
+                muxer.writeSampleData(video ? outV : outA, buf, info);
+                next.from.advance();
             }
-        }
-        muxer.stop(); muxer.release(); vEx.release(); aEx.release();
-    }
-
-    private static void copyTrack(MediaExtractor ex, MediaMuxer muxer, int track) {
-        ByteBuffer buf = ByteBuffer.allocate(1024 * 1024);
-        MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-        long copyBaseUs = Math.max(0L, ex.getSampleTime()); long copyLastUs = -1L;
-        while (true) {
-            int size = ex.readSampleData(buf, 0);
-            if (size < 0) break;
-            info.offset = 0; info.size = size;
-            info.presentationTimeUs = rebase(ex.getSampleTime(), copyBaseUs, copyLastUs); copyLastUs = info.presentationTimeUs;
-            info.flags = ex.getSampleFlags();
-            muxer.writeSampleData(track, buf, info);
-            ex.advance();
-        }
-    }
-
-    // Rebase to the common zero shared by both tracks, preserving
-    // relative A/V offset and strict monotonicity per track.
-    private static long rebase(long t, long base, long last) {
-        long pts = Math.max(0L, t - base);
-        return pts <= last ? last + 1L : pts;
+            muxer.stop();
+        } finally { muxer.release(); }
+        // Looked at in the finished file: a video must not lose its sound without a word.
+        if (soundBytes(out) != bytes) throw new Exception("the sound did not get into the new video");
     }
 }

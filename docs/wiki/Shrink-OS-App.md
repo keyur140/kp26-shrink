@@ -12,6 +12,7 @@
 |---|---|
 | **＋ Add to library** | Photos, videos, sound and any other file are packed into sealed `.kp26` containers and kept in your library |
 | **Exact · identical**, **Smart shrink**, **Max shrink** | Choose the promise before you add: the same file, a smaller version, or the smallest version ([what each one promises](Preservation-Contracts)) |
+| **Advanced** | A smaller version with [settings of your own](#advanced-settings-of-your-own) |
 | **Open .kp26** | Open a container, also one made by the Python tool. Its layout and its seal are checked before anything is shown |
 | **Verify all seals** | Check every container in the library again: every entry hash and the Merkle root |
 | **Download file** | Get the original back. For an exact container the SHA-256 is checked first, and a file that does not match is refused |
@@ -28,18 +29,43 @@ The same file is not added twice: the app notices the same SHA-256 and says so.
 | **Photo** | kept as the same file | WebP, longer side at most 1920 pixels, measured quality at least 30 dB | WebP, longer side at most 1280 pixels, measured quality at least 24 dB |
 | **Moving picture** | kept as the same file | kept as the same file | kept as the same file |
 | **Video** | kept as the same file | recorded again, smaller. **Quality is not measured** | recorded again, smaller still. **Quality is not measured** |
-| **Sound, other files** | kept as the same file | kept as the same file | kept as the same file |
+| **Sound** | kept as the same file | encoded again at up to 96 kbit/s, one or two channels, measured quality at least 15 dB | encoded again at up to 40 kbit/s, one channel, measured quality at least 8 dB |
+| **Other files** | kept as the same file | kept as the same file | kept as the same file |
 
 - "Kept as the same file" means: packed with gzip when that helps, and checked by SHA-256 when it comes back.
 - **Smart and Max keep no original.** What they store is a smaller version. Keep the original yourself, or use Exact, when the file itself matters.
 - For a photo, quality is measured as PSNR against the original at the new size. Transparency counts in the number, and the stored copy keeps it. If no try reaches the limit, the photo is kept as the same file, and the app says so.
+- For a sound, the copy is decoded again and compared with the original, both as one channel. A copy starts a few milliseconds later than the original, so its start is found first. The number is the SNR: how much stronger the sound is than the difference. A sound codec changes what the ear hardly hears, so this number is far lower than the one of a photo. The app writes AAC where the browser can, or else Opus. If no try reaches the limit, or the sound is longer than 15 minutes, it is kept as the same file, and the app says why.
 - A moving picture (an animated GIF, PNG, WebP or AVIF) is kept as the same file in every mode. A smaller copy would hold only its first frame. Until app 1.1.1 that is what Smart and Max stored ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A9).
-- For a video the container says honestly `quality_db: null` and `quality_measured: false`. If the video cannot be made smaller, it is kept as the same file and the app shows the reason. A video that the browser records again keeps at most two sound channels, and the recorded file states no length. That was seen in Chromium.
-- A copy made by Smart or Max lists what it does not carry: tags such as camera data, date and place, the picture's own colour profile (the browser converts the colours to sRGB), a smaller size, and for a video what became of its sound. The detail view shows this as "Not carried". It also says what comes back: the original file, the same content in a new file, or a smaller version.
+- For a video the container says honestly `quality_db: null` and `quality_measured: false`. If the video cannot be made smaller, it is kept as the same file and the app shows the reason. A video that the browser records again keeps at most two sound channels, and the recorded file states no length. That was seen in Chromium. A video whose sound the browser cannot read, or does not hand over, is kept as the same file, so that no silent copy is made. Safari, also on the iPhone, and Firefox before version 149 hand over no sound: they make only videos without a sound smaller.
+- **In the browser a video takes as long as it lasts.** The browser plays it, unheard, and records it. The screen stays on meanwhile, where the browser allows that. When you leave the page, the video waits and goes on when you come back. When something stops it, the file is kept as the same file, and the app says why. Music from another app may stop meanwhile. The Android app uses the phone's own encoder instead.
+- A copy made by Smart or Max lists what it does not carry: tags such as camera data, date and place, anything else inside the file, such as the film of a motion photo, the picture's own colour profile (the browser converts the colours to sRGB), a smaller size, and for a video what became of its sound. The detail view shows this as "Not carried". It also says what comes back: the original file, the same content in a new file, or a smaller version.
 - When you add several files at once, one message at the end says what was added, what was kept exact and why, and what was not added and why.
 - **"Add a smaller copy (Max)"** on an Exact item puts a smaller copy beside it. The original stays.
 - **"Shrink again (Max)"** on a copy makes a still smaller one, which takes its place. The app asks first. The new quality is measured against the copy, not against the original, and the container says so.
 - Before the last exact copy of a file is removed from the library, the app asks.
+
+## Advanced: settings of your own
+
+A tap on **Advanced** opens a page under the buttons. The files you then add are made smaller the way you set it.
+
+| For | You can set |
+|---|---|
+| **Every file** | a size limit for each copy, and whether the date of the file is written into the container |
+| **Photos and videos** | the largest width and height, the shape (the whole picture, cut to fill, or stretched), and whether small pictures are made larger |
+| **Photos** | WebP, JPEG or PNG, the quality, see-through parts kept or white, less noise, sharper edges |
+| **Videos** | WebM or MP4, the bitrate, the most pictures a second |
+| **Sounds** | AAC or Opus, the bitrate, one channel, fewer samples a second |
+
+- A number can be typed, stepped, slid or picked from a list. Settings can be saved under a name.
+- The limits for quality are those of Max: 24 dB for a photo, 8 dB for a sound. A photo is compared with the picture you asked for, at its new size and shape. The quality of a video is not measured.
+- With a size limit the app lowers the quality or the bitrate until the copy fits. If nothing fits, the file is kept as the same file, and the app says so.
+- The container lists the settings (`advanced_settings`), so anyone can see how the copy was made.
+- A format that your browser cannot write is shown and cannot be picked.
+- Not offered, because a page in a browser cannot do it: AVIF and MP3, a second encoding pass, and carrying camera data, place or a colour profile over to the copy.
+- Text, documents and other files have no lossy way in the app. They are kept as the same file here too.
+
+Every one of these settings is changed in a real browser on each change of the code, and the file that comes out is measured ([the test](https://github.com/keyur140/kp26-shrink/blob/main/tests/app_in_browser.mjs)). In app 1.3.0 and 1.3.1 the button did nothing ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A20).
 
 ## Get the original back
 
@@ -61,7 +87,7 @@ The unpackers for zstd, xz, bzip2 and Brotli are written in this repository. The
 
 ## What the app cannot do
 
-- **Bring back an original that was never stored.** Smart and Max keep a smaller copy only.
+- **Bring back an original that was never stored.** Smart, Max and Advanced keep a smaller copy only.
 - **Make a file from a recipe**, or unpack a file of more than 2 GiB. Use the Python tool.
 - **Open by a double click on a computer.** Use the button, or drop the file on the page ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A16).
 - **Keep your library safe for ever.** The library is in the browser's storage. A browser may clear it when space is short. Keep exports of what matters.
@@ -74,11 +100,11 @@ Two honest limits. The list is not signed, so the check catches a damaged upload
 
 ## The Android app
 
-Release [v1.2.1](https://github.com/keyur140/kp26-shrink/releases/tag/v1.2.1) has the Android app file (APK), for Android 8 and newer. It is the same app with the same functions, and it carries its own copy of the page: it does not ask for the internet permission, and it does not update by itself. A new version comes as a new file in a release.
+Release [v1.2.1](https://github.com/keyur140/kp26-shrink/releases/tag/v1.2.1) has the newest Android app file (APK), for Android 8 and newer. It holds app 1.2.1, so it has no Advanced page yet, and it keeps every sound as the same file. Releases v1.3.0 and v1.3.1 have no app file. It carries its own copy of the page: it does not ask for the internet permission, and it does not update by itself. A new version comes as a new file in a release.
 
 - **Open and share.** Open a `.kp26` from your file manager, or share one or several files to the app from another app.
 - **Save.** From Android 10 files go to Downloads/KP26. On Android 8 and 9 the app asks where.
-- **Video.** The phone's own encoder makes videos smaller. In the app of v1.1.0 a large video could show only its top left part afterwards, depending on the phone ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A18). Look at such videos before you delete an original.
+- **Video.** The phone's own encoder makes videos smaller. In the app of v1.1.0 a large video could show only its top left part afterwards, depending on the phone ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A18). Look at such videos before you delete an original. **The apps of v1.1.0 and v1.2.1 can also lose the sound of a video, on Android 11 and newer** (A24). Play a smaller video with the sound on before you delete its original. The repair comes with the next app file.
 - **Coming from v1.1.0?** That app does not have the safety fixes of 25 Dec 2026. Install the new file over it. The library stays.
 
 It is tried on virtual phones with Android 9, 11, 14 and 16 ([the test](https://github.com/keyur140/kp26-shrink/blob/main/android/test_on_phone.mjs)). Version 1.2.1 has not been tried on a real phone yet.

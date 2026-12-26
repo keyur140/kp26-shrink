@@ -60,7 +60,7 @@ The fields in full: [the specification](https://github.com/keyur140/kp26-shrink/
 | Picture size of a video | must stay the same | must stay the same |
 | Sound channels | every channel must be kept | every channel must be kept |
 
-Quality is measured against the original, in decibels (dB): PSNR for pictures and video, SNR for sound. More is better. "Worst part" stops an average from hiding damage in one place. For a picture it is the worst of 16 tiles (a 4 by 4 grid). For sound and for video it is the worst second. For sound with several channels it is the worst second of the worst channel.
+Quality is measured against the original, in decibels (dB): PSNR for pictures and video, SNR for sound. More is better. "Worst part" stops an average from hiding damage in one place. For a picture it is the worst of 16 tiles (a 4 by 4 grid). For sound and for video it is the worst second. For sound with several channels it is the worst second of the worst channel. The drift of a video compares when picture and sound start and end, in the original and in the copy.
 
 A picture is measured the way it is shown: turned as its orientation tag says, and with its transparency. The colours are compared the way they are seen, the transparency is compared as well, and the lower of the two numbers counts.
 
@@ -72,6 +72,8 @@ What the tool tries:
 | Sound | FLAC, Opus 48 kbit/s, MP3 64 kbit/s | FLAC, Opus 16 kbit/s, MP3 64 kbit/s |
 | Video | HEVC (CRF 28), AV1 (CRF 35), H.264 (CRF 23) | HEVC (CRF 34), AV1 (CRF 48), H.264 (CRF 32) |
 | Every file, of any kind | zstd, xz, LZMA, bzip2, gzip, Brotli, and "store as it is" | the same |
+
+When the original sound has few bits, Opus and MP3 get fewer still: at most 45 % of its bitrate in `small` and 32 % in `tiny` (since engine 0.5.5).
 
 A picture, a sound and a video get both: the ways of their kind and the plain compressors. So a shrink mode can never end larger than exact mode would. Until engine 0.5.2 the plain compressors were not tried on them ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), E4).
 
@@ -101,8 +103,10 @@ Every candidate goes into the manifest with its size, its quality, its worst par
 ### The limits of the app
 
 - **Picture.** It is scaled so that the longer side is at most 1920 pixels (Smart) or 1280 pixels (Max), and saved as WebP. Its quality is measured against the original at the new size, with its transparency. It must reach 30 dB (Smart) or 24 dB (Max). If no try reaches it, the picture is kept exact, and the container says so. A moving picture is always kept exact.
-- **Video.** It is recorded again, smaller, by the browser, or by the phone's own encoder in the Android app. The result is declared as perceptual. **Its quality is not measured in the app**: the container says `quality_db: null` and `quality_measured: false`. The app never claims a measured quality for video.
-- **Sound and other files** are always kept exact in the app.
+- **Video.** It is recorded again, smaller, by the browser, or by the phone's own encoder in the Android app. The result is declared as perceptual. **Its quality is not measured in the app**: the container says `quality_db: null` and `quality_measured: false`. The app never claims a measured quality for video. In the browser the copy is kept only when the video played through to its end.
+- **Sound.** It is encoded again as AAC or Opus, decoded, lined up with the original and compared as one channel. The SNR must reach 15 dB (Smart) or 8 dB (Max). If no try reaches it, the sound is kept exact, and the container says so.
+- **Advanced** takes settings of your own. The limits are those of Max.
+- **Other files** are always kept exact in the app.
 - Since app 1.1.2 a copy made by Smart or Max lists what it does not carry, like the Python tool does: tags, the picture's own colour profile, a smaller size, and for a video what became of its sound.
 
 ### Known limits at level 2
@@ -113,7 +117,8 @@ These are listed in the [known issues](https://github.com/keyur140/kp26-shrink/b
 - **The sound of a video is not measured** in the Python tool. It is encoded again with a lossy codec, and only its channels and its timing are checked (E21).
 - **Tags are not carried** by a picture, a sound or a video that is encoded again: camera data, date, place, cover pictures. The container says so.
 - **"Worst second" for sound has two rough edges.** A second in which the original is silent is left out, and a short piece at the end of a file counts as a whole second. A quiet end piece can fail a sound that passes everywhere else. Then the file is kept without loss (B8).
-- **A video that the app records again** keeps at most two sound channels, and the recorded file states no length. Seen in Chromium. The container says so (A13).
+- **A video that the browser records again** keeps at most two sound channels, and the recorded file states no length. Seen in Chromium. The container says so (A13). Copies from app 1.3.1 and older can be cut short, have a picture that stands still (A25) or have no sound (A27).
+- **A video that the Android app made smaller** can be without its sound: the app files of v1.1.0 and v1.2.1 on Android 11 and newer (A24).
 
 ## Level 3: Regenerative
 

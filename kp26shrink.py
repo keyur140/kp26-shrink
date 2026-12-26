@@ -26,7 +26,7 @@ from pathlib import Path
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tiff"}
 AUDIO_EXT = {".wav", ".flac", ".mp3", ".opus", ".ogg", ".m4a", ".aac"}
 VIDEO_EXT = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
-VERSION = "0.5.5-intelligent"  # multi-objective optimiser, hardware profiles
+VERSION = "0.5.6-intelligent"  # multi-objective optimiser, hardware profiles
 SEGMENT_TOLERANCE_DB = 6.0  # worst segment may sit this far below the floor
 MAX_AV_DRIFT_MS = 150.0
 MAX_UNPACKED_BYTES = 4 * 1024**3  # same ceiling as the hostile-archive checks
@@ -783,7 +783,8 @@ def image_candidates(src, mode, tmp):
                       "8 bits a channel in RGB" if opened.mode not in PICTURE_MODES else None)
             if reason:
                 return [not_tried(name, ext, reason) for name, _, _, ext in names]
-            reductions = ["tags such as camera data, date and place are not carried"]
+            reductions = ["tags such as camera data, date and place are not carried, nor is anything "
+                          "else inside the file, such as the film of a motion photo"]
             if opened.getexif().get(0x0112, 1) not in (1, None):
                 reductions.append("the picture is stored turned the way it is shown "
                                   "(its orientation tag is applied to the pixels)")
@@ -870,13 +871,16 @@ def audio_candidates(src, mode, tmp):
     # be added later. A payload is never edited, so none are reserved.
     specs = [("flac-lossless", "flac", ["-metadata_header_padding", "0"], "flac")]
     if mode in ("small", "tiny"):
-        br = "48k" if mode == "small" else "16k"
-        _d=_stream_durations(src); _dur=_d.get("audio")
-        _src=int(src.stat().st_size*8/_dur/1000) if _dur else 0
-        _cap=max(12,int(_src*(0.45 if mode=="small" else 0.32))) if _src else 0
-        br=str(min(int(br[:-1]),_cap))+"k" if _cap else br
-        specs += [(f"opus-{br}", "libopus", ["-b:a", br], "opus"),
-                  ("mp3-64k", "libmp3lame", ["-b:a", (str(max(16,min(64,_cap)))+"k" if _cap else "64k")], "mp3")]
+        opus, mp3, part = (48, 64, 0.45) if mode == "small" else (16, 64, 0.32)
+        # A sound of few bits gets fewer still, by this fixed rule. The name
+        # of the way says how many thousand bits a second it was given.
+        seconds = _stream_durations(src).get("audio")
+        own = int(src.stat().st_size * 8 / seconds / 1000) if seconds else 0
+        if own:
+            most = max(12, int(own * part))
+            opus, mp3 = min(opus, most), min(mp3, max(16, most))
+        specs += [(f"opus-{opus}k", "libopus", ["-b:a", f"{opus}k"], "opus"),
+                  (f"mp3-{mp3}k", "libmp3lame", ["-b:a", f"{mp3}k"], "mp3")]
     everything = probe_streams(src)
     sounds = [st for st in everything if st.get("codec_type") == "audio"]
     try:
@@ -985,6 +989,45 @@ def stream_rotation(st):
     except (TypeError, ValueError):
         return 0
 
+def spans_shown(path, picture, sound):
+    """When the picture and the sound of a video start and end, in seconds
+    from the start of the file: ((start, end), (start, end)). By the times of
+    all packets that a player shows, because the head of a file may say
+    nothing: Matroska names no length for its streams. None when one of the
+    two streams has no packet."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                        "packet=stream_index,pts_time,duration_time,flags",
+                        "-of", "csv=p=0", str(path)], capture_output=True, text=True)
+    spans = {}
+    for line in r.stdout.splitlines():
+        stream, start, length, flags = (line.split(",") + [""] * 4)[:4]
+        try:
+            stream, start = int(stream), float(start)
+        except ValueError:
+            continue                    # a packet without a time
+        if "D" in flags:
+            continue                    # only there for the decoder, never shown
+        try:
+            end = start + float(length)
+        except ValueError:
+            end = start
+        a, b = spans.get(stream, (start, end))
+        spans[stream] = min(a, start), max(b, end)
+    if picture not in spans or sound not in spans:
+        return None
+    zero = min(spans[picture][0], spans[sound][0])
+    return tuple((a - zero, b - zero) for a, b in (spans[picture], spans[sound]))
+
+def drift_between(was, now):
+    """How far picture and sound of a copy are apart, in milliseconds, next to
+    the original: how much sooner or later the sound ends, seen from the
+    picture, or how much is missing at the beginning. A picture that starts
+    later than its sound may be shown from the start in the copy: ffmpeg
+    fills an MP4 that way, and both stay together."""
+    moved = abs((now[1][1] - now[0][1]) - (was[1][1] - was[0][1]))
+    missing = max(n[0] - w[0] for n, w in zip(now, was))
+    return round(max(moved, missing) * 1000, 1)
+
 def video_candidates(src, mode, tmp):
     streams = probe_streams(src)
     pictures = [st for st in streams if st.get("codec_type") == "video"
@@ -1012,13 +1055,13 @@ def video_candidates(src, mode, tmp):
     specs = [(f"hevc-crf{crf_hevc}+aac", "libx265",
               ["-crf", str(crf_hevc), "-preset", "faster", "-pix_fmt", "yuv420p",
                "-tag:v", "hvc1"],
-              ["-af", "asetpts=PTS-STARTPTS", "-c:a", "aac", "-b:a", "96k"] if has_audio else ["-an"], "mp4"),
+              ["-c:a", "aac", "-b:a", "96k"] if has_audio else ["-an"], "mp4"),
              (f"av1-crf{crf_av1}+opus", "libsvtav1",
               ["-crf", str(crf_av1), "-preset", "8", "-pix_fmt", "yuv420p"],
-              ["-af", "asetpts=PTS-STARTPTS", "-c:a", "libopus", "-b:a", abr] if has_audio else ["-an"], "mkv"),
+              ["-c:a", "libopus", "-b:a", abr] if has_audio else ["-an"], "mkv"),
              (f"h264-crf{crf_h}+aac", "libx264",
               ["-crf", str(crf_h), "-preset", "veryfast", "-pix_fmt", "yuv420p"],
-              ["-af", "asetpts=PTS-STARTPTS", "-c:a", "aac", "-b:a", "96k"] if has_audio else ["-an"], "mp4")]
+              ["-c:a", "aac", "-b:a", "96k"] if has_audio else ["-an"], "mp4")]
     # A re-encode keeps one picture stream and one sound stream. A file that
     # holds more than that, or a picture these encoders cannot carry, is not
     # encoded again: it would lose content that no quality number measures.
@@ -1061,6 +1104,7 @@ def video_candidates(src, mode, tmp):
     except (KeyError, TypeError, ValueError):
         return [not_tried(name, ext, "ffprobe did not number the streams of this file")
                 for name, _, _, _, ext in specs]
+    spans = spans_shown(src, picture_at, sound_at) if has_audio else None
     streams_kept = ["-map", f"0:{picture_at}"] + (["-map", f"0:{sound_at}"] if has_audio else [])
     out = []
     for name, codec, extra, audio_args, ext in specs:
@@ -1070,8 +1114,8 @@ def video_candidates(src, mode, tmp):
             # Speed gate: a strategy that takes >240s on one file is recorded
             # as a failed candidate, not allowed to hang the toolkit.
             subprocess.run(["ffmpeg", "-y", "-i", str(src), *streams_kept,
-                            "-vf", f"fps={fps},setpts=PTS-STARTPTS",
-                            "-c:v", codec, *extra, *audio_args, "-avoid_negative_ts", "make_zero", str(enc)],
+                            "-vf", f"fps={fps}",
+                            "-c:v", codec, *extra, *audio_args, str(enc)],
                            check=True, capture_output=True, timeout=240)
         except subprocess.TimeoutExpired:
             out.append(dict(strategy=name + " (timeout>240s)", ext=ext, data=b"",
@@ -1085,7 +1129,7 @@ def video_candidates(src, mode, tmp):
         stats = tmp / f"psnr_{name.replace('+','_')}.log"
         r = subprocess.run(["ffmpeg", "-i", str(enc), "-i", str(src),
                             "-filter_complex",
-                            f"[0:v:0]fps={fps},setpts=PTS-STARTPTS[a];[1:{picture_at}]fps={fps},setpts=PTS-STARTPTS[b];"
+                            f"[0:v:0]fps={fps}[a];[1:{picture_at}]fps={fps}[b];"
                             f"[a][b]psnr=stats_file={stats}",
                             "-f", "null", "-"],
                            capture_output=True, text=True)
@@ -1105,14 +1149,12 @@ def video_candidates(src, mode, tmp):
                 segs = [sum(per_frame[i:i + fps]) / len(per_frame[i:i + fps])
                         for i in range(0, len(per_frame), fps)]
                 seg = round(min(segs), 2)
-        # A/V sync + geometry checks: duration drift, the size of the picture
-        # as it is shown, and the number of sound channels.
-        orig_d, enc_d = _stream_durations(src), _stream_durations(enc)
-        drift_ms = None
-        if has_audio and "audio" in orig_d and "audio" in enc_d \
-                and "video" in orig_d and "video" in enc_d:
-            drift_ms = round(abs((enc_d["audio"] - enc_d["video"]) -
-                                 (orig_d["audio"] - orig_d["video"])) * 1000, 1)
+        # A/V sync + geometry checks: whether picture and sound are still
+        # together, the size of the picture as it is shown, and the number of
+        # sound channels.
+        orig_d, enc_d = shown_size, _stream_durations(enc)
+        now = spans_shown(enc, 0, 1) if spans else None
+        drift_ms = drift_between(spans, now) if now else None
         checks = {"fps_normalised": fps, "av_drift_ms": drift_ms,
                   "resolution_match": (orig_d.get("width"), orig_d.get("height"))
                   == (enc_d.get("width"), enc_d.get("height")),
@@ -1120,13 +1162,17 @@ def video_candidates(src, mode, tmp):
         if has_audio:
             made = [st for st in probe_streams(enc) if st.get("codec_type") == "audio"]
             checks["channels_kept"] = bool(made) and \
-                made[0].get("channels") == sounds[0].get("channels")
+                made[0].get("channels") == sounds[0].get("channels") and \
+                (spans is None or now is not None)  # an empty track is no sound
+        held = [] if not now or spans[0][0] - now[0][0] < 0.1 else [
+            f"the first picture is shown from the start (in the original it "
+            f"comes {spans[0][0]:.1f} s after the sound begins)"]
         out.append(dict(strategy=name, ext=ext, data=enc.read_bytes(),
                         exact=False,    # a re-encoded video is never the same file
                         canonical_exact=False,
                         quality_db=q, segment_min_db=seg,
                         encode_seconds=encode_seconds, checks=checks,
-                        reductions=list(reductions),
+                        reductions=reductions + held,
                         canonical_sha=sha_file(src), canonical_form=form))
     return out
 

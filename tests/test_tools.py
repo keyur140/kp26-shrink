@@ -15,7 +15,7 @@ something on purpose and expects the checker to say so.
 
 And of the PDFs: the two that were uploaded to OSF stay byte for byte as
 they are, and the corrected copies are what tools/generate_pdfs.py makes."""
-import hashlib, json, shutil, subprocess, sys, tempfile, unittest
+import hashlib, json, shutil, subprocess, sys, tempfile, unicodedata, unittest
 from decimal import Decimal
 from pathlib import Path
 
@@ -237,6 +237,23 @@ class TestTheRepositoryItself(unittest.TestCase):
         yes, no = cn.count_checklist(ROOT), text.count("\n| ❌ ")
         self.assertEqual(yes + no, 20)
         self.assertIn(f"**Score: {yes} yes, {no} not yet.**", text)
+
+    def test_no_file_holds_hidden_characters(self):
+        # On 26 December 2026 the front pages of other repositories held codes
+        # for the colours of a terminal. A browser does not show them, and a
+        # reader or a program that copies the text gets them all the same.
+        found = []
+        for line in (ROOT / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
+            name = line.split("  ", 1)[1]
+            data = (ROOT / name).read_bytes()
+            try:
+                text = data.decode("utf-8")
+            except UnicodeDecodeError:
+                continue                       # a picture, a PDF or another file that is no text
+            for at, sign in enumerate(text):
+                if sign not in "\n\t" and (unicodedata.category(sign) in ("Cc", "Cf") or sign in "\u2028\u2029"):
+                    found.append(f"{name}, line {text.count(chr(10), 0, at) + 1}: U+{ord(sign):04X}")
+        self.assertEqual(found, [])
 
     def test_a_wrong_number_on_a_page_fails_the_check(self):
         with tempfile.TemporaryDirectory() as td:
