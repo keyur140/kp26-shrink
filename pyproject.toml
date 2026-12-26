@@ -1,19 +1,24 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 [project]
 name = "kp26-shrink"
-version = "1.3.1"
+version = "1.3.2"
 description = "Verifiable adaptive storage and reconstruction engine (KP26 Research Lab)"
-readme = "README.md"
+readme = "docs/PYPI.md"
 requires-python = ">=3.10"
-license = {text = "AGPL-3.0-only"}
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "LICENSE-DOCS.md", "NOTICE.md"]
 authors = [{name = "Keyur Shaileshkumar Patel"}]
 keywords = ["compression","preservation","verification","reproducibility","kp26"]
+dependencies = ["numpy", "Pillow", "brotli"]
 [project.urls]
 Homepage = "https://github.com/keyur140/kp26-shrink"
+App = "https://keyur140.github.io/kp26-shrink/"
+Changelog = "https://github.com/keyur140/kp26-shrink/blob/main/CHANGELOG.md"
+Issues = "https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md"
 OSF = "https://doi.org/10.17605/OSF.IO/SBDA3"
-Zenodo = "https://doi.org/10.5281/zenodo.25616748"
+Zenodo = "https://doi.org/10.5281/zenodo.25616747"
 
 [project.scripts]
 kp26shrink = "kp26shrink:main"

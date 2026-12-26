@@ -1,4 +1,4 @@
-## On `main` and on the website, in no release yet (2026-12-26: app v1.3.2, engine v0.5.6-intelligent)
+## [1.3.2] - 2026-12-26 (app v1.3.2, engine v0.5.6-intelligent)
 
 **The Advanced page works now.** In app 1.3.0 and 1.3.1 a tap on its
 button did nothing: the script stopped while it built the page (A20).
@@ -82,6 +82,10 @@ Opus and MP3 get at most 45 % (`tiny`: 32 %) of the bitrate of the
 original. The MP3 one was called `mp3-64k` all the same. Now it is called
 what it is, such as `mp3-57k`.
 
+**The Python package brings what it needs (P9).** `pip install kp26-shrink`
+left out numpy, Pillow and brotli, so `small` and `tiny` stopped with an
+error for photos and sounds. The package has a page of its own on PyPI now.
+
 **How it is tried from now on**
 - `tests/app_in_browser.mjs` opens the app in Chrome, taps, types, picks
   files and looks at the files that come out. It changes every setting of
@@ -96,6 +100,8 @@ what it is, such as `mp3-57k`.
   there is a sound track. It also makes three videos with settings of its
   own, and a sound.
 - No file of the repository may hold hidden control characters.
+- The package for PyPI is installed in an empty place and packs a photo
+  and a sound before it is published.
 - The workflow `release` stops when the signing key is missing. It only
   warned before, so v1.3.0 and v1.3.1 have no Android app file (P8).
 

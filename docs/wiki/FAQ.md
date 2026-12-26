@@ -63,7 +63,7 @@ On the website the video waits when you leave the page or the screen goes dark, 
 No. It tells you when there is a newer version and what is new. You press Update. Every new file is checked against a list of SHA-256 values before the app switches. [More](Shrink-OS-App#updates-you-decide).
 
 **Is the Android app up to date?**
-Nearly. The newest app file is in release [v1.2.1](https://github.com/keyur140/kp26-shrink/releases/tag/v1.2.1), with all safety fixes. Install that file. What came after it, the Advanced page and smaller sounds, is on the website only, because releases v1.3.0 and v1.3.1 have no app file. One fault is still in the app file: on Android 11 and newer it can lose the sound of a video that it makes smaller ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A24). Keep the originals of such videos. The Android app of release v1.1.0 does not have the safety fixes of 25 Dec 2026, and the Android app does not update by itself.
+Yes. The newest app file is in release [v1.3.2](https://github.com/keyur140/kp26-shrink/releases/tag/v1.3.2). Install it over the older one: the library stays. The app does not update by itself. The app files of v1.1.0 and v1.2.1 can lose the sound of a video that they make smaller, on Android 11 and newer ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A24). Play such videos before you delete an original. The one of v1.1.0 also does not have the safety fixes of 25 Dec 2026.
 
 **Why is there no quality number for video in the app?**
 Because the app does not measure it, and it does not pretend to. The container says `quality_measured: false`. The Python tool does measure video quality.
@@ -83,7 +83,7 @@ Check its seal: "Verify all seals" in the app, or `python3 kp26verify.py file.kp
 No. Anyone can seal anything. Only a signature, checked with the maker's public key, says who made it. [More](Security-Model).
 
 **Is it safe to open a `.kp26` file from a stranger?**
-In the live app, in the Android app of v1.2.1, and with the Python files of release v1.2.1 or newer: the tools treat everything inside as untrusted, and three faults of this kind were fixed on 25 Dec 2026. With the Android app and the Python files of release v1.1.0: no, those do not have the fixes.
+In the live app, and with the Android app and the Python files of release v1.2.1 or newer: the tools treat everything inside as untrusted, and three faults of this kind were fixed on 25 Dec 2026. With the Android app and the Python files of release v1.1.0: no, those do not have the fixes.
 
 **Has anyone outside the lab checked this?**
 No. Not the results, and not the security. That is the most important open point.
@@ -111,7 +111,7 @@ KEYUR SHAILESHKUMAR PATEL, as an independent project under the name KP26 Researc
 The author's own way of working, so that research can be checked and not only trusted. [The method](https://github.com/keyur140/kp26-method). [How this project scores](KP26-checklist).
 
 **Why are there two version numbers?**
-The Python engine counts 0.5.x. The app and the releases count 1.x. Release v1.1.0 holds engine 0.5.0. Release v1.2.1 holds app 1.2.1 and engine 0.5.3. Release v1.3.1 holds app 1.3.1 and engine 0.5.5.
+The Python engine counts 0.5.x. The app and the releases count 1.x. Release v1.1.0 holds engine 0.5.0. Release v1.2.1 holds app 1.2.1 and engine 0.5.3. Release v1.3.2 holds app 1.3.2 and engine 0.5.6.
 
 **How do I cite it?**
 Use the "Cite this repository" button on GitHub, or [CITATION.cff](https://github.com/keyur140/kp26-shrink/blob/main/CITATION.cff). The archived release has the DOI [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748).
