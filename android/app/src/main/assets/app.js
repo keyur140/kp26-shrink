@@ -936,27 +936,40 @@ async function recordVideo(file,named,a,factor,straight){
     rec.onerror=()=>fail("the browser's recorder stopped before the end");
     // A page that is not seen draws nothing. So the screen is kept on, and when
     // the page is left, the video and the recorder wait until it is back.
-    let waits=false,left=0,waited=0;
+    // And when the sound stalls for a moment, a browser lets the picture run
+    // ahead of it. The clock of the video stands still then, while the picture
+    // is of a later moment. The two go on from where the sound was, and each
+    // time the sound gets twice as long to come.
+    let waits=false,turns=false,away=false,left=0,waited=0,seen=0,moved=0,shows=0,patience=50;
+    const ahead=()=>video.currentTime===seen&&shows>seen+0.1;
+    const watch=(_,frame)=>{shows=frame.mediaTime;if(!over)video.requestVideoFrameCallback(watch)};
+    if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(watch);
     const percent=()=>Math.min(99,Math.round(video.currentTime/seconds*100))||0;
     const keepOn=()=>{if(navigator.wakeLock)navigator.wakeLock.request("screen").then(l=>{if(over)l.release();else lamp=l}).catch(()=>{})};
     const turn=async()=>{
-      const now=performance.now();
-      if(document.hidden&&!waits){
-        waits=true;left=now;video.pause();rec.pause();
-        progress(percent(),'The video goes on when this page is seen again');
-      }else if(!document.hidden&&waits){
-        waited+=now-left;left=now;keepOn();rec.resume();
+      if(turns||over)return;
+      turns=true;
+      if(!waits&&(document.hidden||ahead())){waits=true;left=performance.now();video.pause();rec.pause()}
+      if(waits&&document.hidden){away=true;progress(percent(),'The video goes on when this page is seen again')}
+      if(waits&&!document.hidden){
+        if(ahead()){shows=0;video.currentTime=seen;await orFail(once(video,"seeked"))}
+        if(away)keepOn();
+        away=false;waited+=performance.now()-left;rec.resume();
         if(!video.ended)await video.play();
-        waits=false;if(document.hidden&&!over)await turn();
-      }};
-    look=()=>turn().catch(e=>fail("the video did not go on: "+e.message));
+        waits=false;moved=performance.now();
+      }
+      turns=false;
+      if(document.hidden!==waits)await turn();
+    };
+    look=()=>turn().catch(e=>fail(e.why||"the video did not go on: "+e.message));
     video.onpause=()=>{if(!waits&&!video.ended&&!document.hidden)fail("the video was stopped from outside while it was recorded")};
     if(document.hidden){progress(0,'The video starts when this page is seen again');await once(document,"visibilitychange")}
     // Both tracks start from the same zero: rewind, paint the first picture
     // before the recording starts, then play and draw.
     if(video.currentTime>0){video.currentTime=0;await orFail(once(video,"seeked"))}
     paint();keepOn();rec.start(500);
-    const began=performance.now();let at=0,still=0,moved=began;
+    const began=performance.now();let at=0,still=0,stands=began,back=0;
+    moved=began;
     await orFail(video.play());
     document.addEventListener("visibilitychange",look);look();
     await orFail(new Promise(done=>{
@@ -964,10 +977,15 @@ async function recordVideo(file,named,a,factor,straight){
         if(over)return;
         if(video.ended&&!waits){done();return}
         const now=performance.now(),t=video.currentTime;
-        if(waits||t!==at)moved=now;else if(now-moved>20000)fail("the video did not go on");
+        if(t!==seen)stands=now;else if(now-stands>20000&&!away)fail("the video did not go on");
+        if(away)stands=now;
+        if(waits||t!==seen)moved=now;
+        else if(ahead()&&now-moved>patience){patience*=2;back=t;look()}
+        if(t>back+1)patience=50;
         if(!waits){
           if(soundChannels===null)askChannels();
-          paint();still=Math.max(still,t-at);at=t;
+          if(!ahead())paint();
+          seen=t;still=Math.max(still,t-at);at=t;
           progress(percent(),'Shrinking video '+Math.round(t)+'s / '+Math.round(seconds)+'s')}
         requestAnimationFrame(draw)};
       draw()}));

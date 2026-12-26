@@ -2,7 +2,7 @@
   "app": "KP26 Shrink OS",
   "licence": "AGPL-3.0-only",
   "app_version": "1.3.2",
-  "version": "1.3.2+196e41e800e3",
+  "version": "1.3.2+9cbe4780d0ea",
   "built": "2026-12-26",
   "notes": [
     "The Advanced button opens its page now. Set your own size limit, pixels, shape, format, quality, bitrate, pictures a second, channels and date. Before, a tap on it did nothing.",
@@ -11,10 +11,10 @@
     "New since 1.2.0: open any .kp26 file and download the original inside it, whichever compressor packed it. \"Is this the original?\" compares a file with your library.",
     "Smart, Max and Advanced keep a smaller copy and not the original. Add a file in Exact mode when you want it back byte for byte."
   ],
-  "digest": "196e41e800e344ee1bc5b06a508b28bf196e57f0e8c6d516adfa1f0dcf22a35f",
+  "digest": "9cbe4780d0ea26b8976fc29fea6c9ecc4850b2c99f62193aaa61e7c8b9fc2937",
   "files": {
     "index.html": "b9fc4d43167e0a77e1710e2bb125aa44a08b7de406ff38c1cd1804d17f76a061",
-    "app.js": "e0b1ea75f9362b5629fb774bd653b731137e0e2f05ba482958922ce1bedc2af9",
+    "app.js": "6bbfc787ba673fa1e1edd59a580fba15433c128182728c2d53534ae619ecbb06",
     "unpack.js": "fbd80cad7207628502e5fde8deefe49f12efee6467b174df037cb65367c60571",
     "brotli-words.js": "5bc06b29270c0760ba574d7fa7c309b76af6614f90438e4a0169230a5d093ab3",
     "app.css": "74be660272f39ff69e13550fb82fb066dcb97737440290720cb4528781dbfffc",

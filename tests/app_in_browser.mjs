@@ -325,6 +325,10 @@ async function together(page){
     /goes on when/.test(said)&&now&&now.stands<0.5&&now.length<4.6&&Math.abs(now.late-was.late)<0.07,{was,now,said,r:short(r)});
   const lamps=await page.run("LAMPS.map(l=>l.on)");
   ok("video: the screen is asked to stay on, once more after the break, and is let go at the end",lamps.length===2&&!lamps[1],lamps);
+  // The sound stalls for 0.6 s, just before the flash. The browser lets the picture run on meanwhile.
+  await page.run("window.AudioContext=class extends AudioContext{constructor(o){super(o);setTimeout(()=>this.suspend(),1750);setTimeout(()=>this.resume(),2350)}}");
+  r=await own(page,{vbit:2350},"flash.webm");now=r.m&&!r.m.exact_reconstruction?inStep(r.path):null;
+  ok("video: when the sound stalls, the picture does not run ahead of it",now&&now.beep>2.3&&Math.abs(now.late-was.late)<0.07,{was,now,r:short(r)});
 }
 async function sounds(page){
   const base=await own(page,{},"song.wav");let s=base.m?stream(base.path,"a:0"):{};

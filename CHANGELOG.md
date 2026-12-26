@@ -53,7 +53,8 @@ missing.** All three programs had faults here, each one its own.
   went on. When the phone stopped the video, or the file broke off, the
   part up to there was kept as the copy. Now the two are in step, the
   screen stays on, the video waits until the page is back, and a copy that
-  is not whole is refused.
+  is not whole is refused. When the sound stalls for a moment, the browser
+  lets the picture run ahead of it. Both go on from where the sound was then.
 - *A sound that the app is not told of (A27).* A browser and a phone say
   nothing of a kind of sound they do not know, such as AC-3 or PCM, which
   many films and cameras have. Safari, also on the iPhone, and Firefox
