@@ -28,7 +28,7 @@ jobs:
           if first != -1 and second != -1:
               s = s[:first] + s[second:]
           s = s.replace("const n=el(tag,cls||null,text||null);", "const n=el(tag,cls?{class:cls}:null,text||null);")
-          p.write_text(s)
+          s=s.replace("videoBitsPerSecond:targetBps","videoBitsPerSecond:(window.KP26_ADVANCED&&KP26_ADVANCED.active?KP26_ADVANCED.vbit*1000:targetBps)"); p.write_text(s)
           for name in ("CITATION.cff", "codemeta.json"):
               q = pathlib.Path(name)
               if q.exists():
