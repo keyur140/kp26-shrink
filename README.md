@@ -1,4 +1,5 @@
-]633;E;git show ad897fa:README.md;446e33c9-bec8-47ea-be08-c2055047c73a]633;C<p align="center"><img src="assets/banner.svg" alt="KP26 Shrink: Verifiable Adaptive Storage and Reconstruction Engine. Exact, perceptual, regenerative: sealed, gated, checkable" width="100%"></p>
+<p align="center"><img src="assets/banner.svg" alt="KP26 Shrink: Verifiable Adaptive Storage and Reconstruction Engine. Exact, perceptual, regenerative: sealed, gated, checkable" width="100%"></p>
+
 <p align="center">
 <a href="https://keyur140.github.io/kp26-shrink/"><img src="https://img.shields.io/badge/live%20app-open-6a4ce2" alt="Open the live app"></a>
 <a href="https://doi.org/10.17605/OSF.IO/SBDA3"><img src="https://img.shields.io/badge/OSF-plan%20registered%20SBDA3-00b894" alt="Plan registered on OSF: SBDA3"></a>
