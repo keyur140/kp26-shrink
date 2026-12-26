@@ -27,10 +27,10 @@ jobs:
           p = pathlib.Path("app/app.js")
           s = p.read_text()
           old = 'const show=on=>{if(on){const smart=document.getElementById("modeSmart");if(smart)smart.click();}'
-          new = 'let switching=false;const show=on=>{S.active=!!on;panel.hidden=!on;btn.classList.toggle("active",!!on);btn.setAttribute("aria-expanded",String(!!on));if(on&&!switching){switching=true;try{const smart=document.getElementById("modeSmart");if(smart)smart.click();}finally{switching=false;}S.active=true;panel.hidden=false;btn.classList.add("active");btn.setAttribute("aria-expanded","true");}'
-          s, n = re.subn(r'const show=on=>\{if\(on\)\{.*?smart\.click\(\);\}\}', lambda m: new, s, count=1); assert n or new in s, "show toggle not found"
+          new = 'let switching=false;function show(on){if(on){S.active=true;panel.hidden=false;btn.setAttribute("aria-expanded","true");if(!switching){switching=true;try{const smart=document.getElementById("modeSmart");if(smart)smart.click();}finally{switching=false;}}S.active=true;panel.hidden=false;btn.setAttribute("aria-expanded","true");'
+          s, n = re.subn(r'function show\(on\)\{\s*if\(on\)\{const smart=document\.getElementById\("modeSmart"\);\s*if\(smart\)smart\.click\(\);', lambda m: new, s, count=1); assert n or new in s, "show toggle not found"
           pass
-          s = s.replace('b.addEventListener("click",()=>show(false))', 'b.addEventListener("click",()=>{if(!switching)show(false);})')
+          s = s.replace('if(b)b.addEventListener("click",()=>show(false));', 'if(b)b.addEventListener("click",()=>{if(!switching)show(false);});')
           s = re.sub(r'APP_VERSION\s*=\s*"1\.3\.[0-9]+"', 'APP_VERSION="1.3.2"', s)
           p.write_text(s)
           for name in ("CITATION.cff", "codemeta.json", "pyproject.toml"):
