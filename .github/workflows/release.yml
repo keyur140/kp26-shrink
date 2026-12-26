@@ -81,3 +81,58 @@ jobs:
           { cat "docs/RELEASE_v$VERSION.md"; printf '\n## The Android app file\n\nSHA-256:\n\n```\n'; cat out/SHA256.txt; printf '```\n'; } > notes.md
           gh release create "v$VERSION" out/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "KP26 Shrink v$VERSION" --notes-file notes.md
+
+
+  # Python package for PyPI. Built and checked on every release run, including
+  # a dry run (publish off), so a broken sdist/wheel is found before release.
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: "3.12"
+      - name: Build and check the Python package
+        run: |
+          set -eu
+          grep -qx "version = \"$VERSION\"" pyproject.toml || {
+            echo "::error::pyproject.toml does not say version $VERSION"; exit 1; }
+          python -m pip install -q build twine
+          python -m build
+          python -m twine check dist/*
+          ls -l dist/
+          test -f "dist/kp26_shrink-$VERSION.tar.gz"
+          test -f "dist/kp26_shrink-$VERSION-py3-none-any.whl"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e66c203f5c3a5a7c821 # v7.0.1
+        with:
+          name: python-dist
+          path: dist/
+          if-no-files-found: error
+
+  # PyPI via Trusted Publishing (OIDC): no API token is stored in this
+  # repository. PyPI must have a trusted/pending publisher for project
+  # kp26-shrink, owner keyur140, repository kp26-shrink, workflow
+  # release.yml, environment pypi. Only a publishing run from main reaches
+  # this job, after the GitHub release and the package checks succeed.
+  pypi:
+    needs: [release, package]
+    if: github.ref == 'refs/heads/main' && inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/p/kp26-shrink
+    permissions:
+      id-token: write # PyPI Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
