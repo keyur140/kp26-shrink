@@ -77,7 +77,7 @@ flowchart TB
 
 - The file stored as it is always counts as one of the ways. So the stored data never gets bigger than the file.
 - `small` and `tiny` mode also try the plain compressors. When one of them is smaller than every lossy way, or when no lossy way passes the check, the file is kept without loss, and the container says so. What a smaller version does not carry (tags, for one) is listed in its container.
-- **The app works differently in two points.** It also makes a large photo smaller in pixels, and measures the quality at the new size: at least 30 dB in Smart, 24 dB in Max. And it does **not** measure the quality of a video that it made smaller. The container says so. Sound, moving pictures and all other files are always kept exact in the app.
+- **The app works differently in two points.** It also makes a large photo smaller in pixels, and measures the quality at the new size: at least 30 dB in Smart, 24 dB in Max. And it does **not** measure the quality of a video that it made smaller. The container says so. Sound and moving pictures recode in Smart/Max and are kept exact in Exact; all other files are always kept exact in the app. Audio Smart is stereo up to 44.1 kHz, AAC capped at 96 kbit/s; Max is mono up to 32 kHz, AAC capped at 40 kbit/s; both are also capped below the source bitrate, quality-gated (decoded SNR, duration and RMS checks), and fall back to the declared exact payload if recoding fails or is not smaller. Tags/cover art are not preserved in Smart/Max.
 - A fourth level, "the same meaning", is named in the specification as research only. It is not offered and not claimed.
 
 More: [Preservation contracts](https://github.com/keyur140/kp26-shrink/wiki/Preservation-Contracts) · [Container format](https://github.com/keyur140/kp26-shrink/wiki/Container-Format) · [The app](https://github.com/keyur140/kp26-shrink/wiki/Shrink-OS-App) · [Security model](https://github.com/keyur140/kp26-shrink/wiki/Security-Model)
@@ -165,7 +165,7 @@ On your computer (Python 3.10 or newer, with `ffmpeg`, `zstd` and `xz`; the full
 git clone https://github.com/keyur140/kp26-shrink && cd kp26-shrink
 python3 tools/sums.py --check                  # every file has the SHA-256 that is listed
 pip install -r requirements.txt
-python3 -m unittest discover -s tests          # 211 tests
+python3 -m unittest discover -s tests          # 215 tests
 python3 tools/check_numbers.py                 # every number on this page comes from a saved result
 python3 kp26shrink.py pack photo.jpg --mode exact -o photo.kp26
 python3 kp26verify.py photo.kp26               # a second program, which shares no code with the first

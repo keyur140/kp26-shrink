@@ -85,7 +85,7 @@ declared, but video PSNR is not measured in-app (quality_db null). A
 shrunk copy lists what it does not carry (`reductions`), and a shrink
 that ended exact is recorded (`fallback_to_exact`). Smart and Max keep
 no original.
-Files/audio gzip exact; Download restores original bytes + name,
+Audio recodes in Smart/Max (AAC, source-capped, quality-gated) and is gzip exact in Exact; other files gzip exact; Download restores stored bytes + name,
 SHA-256 checked, and never past the size the manifest declares.
 Open/verify-all checks the layout of the container and recomputes all
 entry hashes and the Merkle root. The
