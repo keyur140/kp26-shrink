@@ -89,6 +89,7 @@ public class VideoTranscoder {
         int muxTrack = -1; boolean muxStarted = false;
         MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         boolean inputDone = false, decoderDone = false, encoderDone = false;
+        long firstFrameUs = Long.MIN_VALUE; long firstEncoderUs = Long.MIN_VALUE; long lastEncoderUs = -1L;
         long stallDeadline = System.currentTimeMillis() + 120000;
         long lastProgress = -1;
         try {
@@ -119,7 +120,10 @@ public class VideoTranscoder {
                         boolean picture = info.size > 0;
                         long time = info.presentationTimeUs;
                         decoder.releaseOutputBuffer(idx, picture);
-                        if (picture) scaler.pass(time);
+                        if (picture) {
+                        if (firstFrameUs == Long.MIN_VALUE) firstFrameUs = time;
+                        scaler.pass(Math.max(0L, time - firstFrameUs));
+                    }
                         if (eos) {
                             decoderDone = true;
                             encoder.signalEndOfInputStream();
@@ -137,7 +141,8 @@ public class VideoTranscoder {
                     if (info.size > 0 && muxStarted) {
                         buf.position(info.offset);
                         buf.limit(info.offset + info.size);
-                        muxer.writeSampleData(muxTrack, buf, info);
+                        if (firstEncoderUs == Long.MIN_VALUE) firstEncoderUs = info.presentationTimeUs; info.presentationTimeUs = rebase(info.presentationTimeUs, firstEncoderUs, lastEncoderUs); lastEncoderUs = info.presentationTimeUs;
+                            muxer.writeSampleData(muxTrack, buf, info);
                         if (cb != null && durationUs > 0) {
                             long pct = Math.min(99,
                                     info.presentationTimeUs * 100 / durationUs);
@@ -202,6 +207,11 @@ public class VideoTranscoder {
         int outA = muxer.addTrack(aEx.getTrackFormat(aTrack));
         vEx.selectTrack(vTrack); aEx.selectTrack(aTrack);
         muxer.start();
+        long firstVideoUs = vEx.getSampleTime();
+        long firstAudioUs = aEx.getSampleTime();
+        long baseUs = firstAudioUs < 0 ? Math.max(0L, firstVideoUs) : firstVideoUs < 0 ? Math.max(0L, firstAudioUs) : Math.min(firstVideoUs, firstAudioUs);
+        long lastVideoUs = -1L;
+        long lastAudioUs = -1L;
         // Interleave by timestamp: MediaMuxer rejects/stalls on
         // all-video-then-all-audio (non-chronological) sample order.
         ByteBuffer vBuf = ByteBuffer.allocate(2 * 1024 * 1024);
@@ -217,7 +227,7 @@ public class VideoTranscoder {
                 int size = vEx.readSampleData(vBuf, 0);
                 if (size < 0) { vDone = true; continue; }
                 info.offset = 0; info.size = size;
-                info.presentationTimeUs = vTime;
+                info.presentationTimeUs = rebase(vTime, baseUs, lastVideoUs); lastVideoUs = info.presentationTimeUs;
                 info.flags = vEx.getSampleFlags();
                 muxer.writeSampleData(outV, vBuf, info);
                 vEx.advance();
@@ -225,7 +235,7 @@ public class VideoTranscoder {
                 int size = aEx.readSampleData(aBuf, 0);
                 if (size < 0) { aDone = true; continue; }
                 info.offset = 0; info.size = size;
-                info.presentationTimeUs = aTime;
+                info.presentationTimeUs = rebase(aTime, baseUs, lastAudioUs); lastAudioUs = info.presentationTimeUs;
                 info.flags = aEx.getSampleFlags();
                 muxer.writeSampleData(outA, aBuf, info);
                 aEx.advance();
@@ -237,14 +247,22 @@ public class VideoTranscoder {
     private static void copyTrack(MediaExtractor ex, MediaMuxer muxer, int track) {
         ByteBuffer buf = ByteBuffer.allocate(1024 * 1024);
         MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+        long copyBaseUs = Math.max(0L, ex.getSampleTime()); long copyLastUs = -1L;
         while (true) {
             int size = ex.readSampleData(buf, 0);
             if (size < 0) break;
             info.offset = 0; info.size = size;
-            info.presentationTimeUs = ex.getSampleTime();
+            info.presentationTimeUs = rebase(ex.getSampleTime(), copyBaseUs, copyLastUs); copyLastUs = info.presentationTimeUs;
             info.flags = ex.getSampleFlags();
             muxer.writeSampleData(track, buf, info);
             ex.advance();
         }
+    }
+
+    // Rebase to the common zero shared by both tracks, preserving
+    // relative A/V offset and strict monotonicity per track.
+    private static long rebase(long t, long base, long last) {
+        long pts = Math.max(0L, t - base);
+        return pts <= last ? last + 1L : pts;
     }
 }

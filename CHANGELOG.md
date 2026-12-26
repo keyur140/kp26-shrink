@@ -1,3 +1,11 @@
+## Release v1.2.2 - 2026-12-26
+
+### The repair
+
+**A made-smaller video no longer holds its first picture while the sound plays.** Video and sound timestamps are now rebased to a common zero on every path - the Android transcoder, the browser fallback and the Python/ffmpeg toolkit - preserving their relative offset and keeping each track strictly increasing. Previously an absolute or edit-list offset could leave the picture frozen for about the original duration while audio played from the start.
+
+Regression tests cover all three paths, including an ffmpeg test that creates a video whose picture starts two seconds late and verifies both tracks start together after rebasing.
+
 ## Release v1.2.1 (2026-12-25: app v1.2.1, engine v0.5.3-intelligent)
 
 The first release since v1.1.0. It holds everything in the sections of

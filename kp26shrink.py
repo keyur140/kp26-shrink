@@ -26,7 +26,7 @@ from pathlib import Path
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tiff"}
 AUDIO_EXT = {".wav", ".flac", ".mp3", ".opus", ".ogg", ".m4a", ".aac"}
 VIDEO_EXT = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
-VERSION = "0.5.3-intelligent"  # multi-objective optimiser, hardware profiles
+VERSION = "0.5.4-intelligent"  # multi-objective optimiser, hardware profiles
 SEGMENT_TOLERANCE_DB = 6.0  # worst segment may sit this far below the floor
 MAX_AV_DRIFT_MS = 150.0
 MAX_UNPACKED_BYTES = 4 * 1024**3  # same ceiling as the hostile-archive checks
@@ -1008,13 +1008,13 @@ def video_candidates(src, mode, tmp):
     specs = [(f"hevc-crf{crf_hevc}+aac", "libx265",
               ["-crf", str(crf_hevc), "-preset", "faster", "-pix_fmt", "yuv420p",
                "-tag:v", "hvc1"],
-              ["-c:a", "aac", "-b:a", "96k"] if has_audio else ["-an"], "mp4"),
+              ["-af", "asetpts=PTS-STARTPTS", "-c:a", "aac", "-b:a", "96k"] if has_audio else ["-an"], "mp4"),
              (f"av1-crf{crf_av1}+opus", "libsvtav1",
               ["-crf", str(crf_av1), "-preset", "8", "-pix_fmt", "yuv420p"],
-              ["-c:a", "libopus", "-b:a", abr] if has_audio else ["-an"], "mkv"),
+              ["-af", "asetpts=PTS-STARTPTS", "-c:a", "libopus", "-b:a", abr] if has_audio else ["-an"], "mkv"),
              (f"h264-crf{crf_h}+aac", "libx264",
               ["-crf", str(crf_h), "-preset", "veryfast", "-pix_fmt", "yuv420p"],
-              ["-c:a", "aac", "-b:a", "96k"] if has_audio else ["-an"], "mp4")]
+              ["-af", "asetpts=PTS-STARTPTS", "-c:a", "aac", "-b:a", "96k"] if has_audio else ["-an"], "mp4")]
     # A re-encode keeps one picture stream and one sound stream. A file that
     # holds more than that, or a picture these encoders cannot carry, is not
     # encoded again: it would lose content that no quality number measures.
@@ -1066,8 +1066,8 @@ def video_candidates(src, mode, tmp):
             # Speed gate: a strategy that takes >240s on one file is recorded
             # as a failed candidate, not allowed to hang the toolkit.
             subprocess.run(["ffmpeg", "-y", "-i", str(src), *streams_kept,
-                            "-vf", f"fps={fps}",
-                            "-c:v", codec, *extra, *audio_args, str(enc)],
+                            "-vf", f"fps={fps},setpts=PTS-STARTPTS",
+                            "-c:v", codec, *extra, *audio_args, "-avoid_negative_ts", "make_zero", str(enc)],
                            check=True, capture_output=True, timeout=240)
         except subprocess.TimeoutExpired:
             out.append(dict(strategy=name + " (timeout>240s)", ext=ext, data=b"",
@@ -1081,7 +1081,7 @@ def video_candidates(src, mode, tmp):
         stats = tmp / f"psnr_{name.replace('+','_')}.log"
         r = subprocess.run(["ffmpeg", "-i", str(enc), "-i", str(src),
                             "-filter_complex",
-                            f"[0:v:0]fps={fps}[a];[1:{picture_at}]fps={fps}[b];"
+                            f"[0:v:0]fps={fps},setpts=PTS-STARTPTS[a];[1:{picture_at}]fps={fps},setpts=PTS-STARTPTS[b];"
                             f"[a][b]psnr=stats_file={stats}",
                             "-f", "null", "-"],
                            capture_output=True, text=True)
