@@ -10,7 +10,7 @@
    carries a content security policy that allows scripts and styles from these
    files only, so there is no script and no style inside index.html itself. */
 "use strict";
-const APP_VERSION="1.3.2";
+const APP_VERSION="1.3.1";
 // Phones with Android 8 and 9 can have a browser part from before 2019, which
 // cannot read a file this way yet.
 if(!Blob.prototype.arrayBuffer)

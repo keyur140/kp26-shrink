@@ -1,8 +1,3 @@
-## [1.3.2] - 2026-12-26
-
-### Fixed
-- Advanced button now expands the Advanced panel in the live app: selecting Advanced no longer lets the underlying Smart mode click hide the panel again (re-entrancy guard, aria-expanded set before switching).
-
 ## [1.3.1] - 2026-12-26
 
 Documentation only: the package description now records the Advanced interface (v1.3.0) and that kp26-shrink is published on PyPI. No code changes.
