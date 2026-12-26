@@ -20,46 +20,29 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg zstd xz-utils
           python3 -m pip install -q numpy Pillow brotli
-      - name: Fix Advanced toggle and audit versions
+      - name: Advanced toggle only, no version change
         run: |
           python3 - <<'PY'
           import pathlib, re
           p = pathlib.Path("app/app.js")
           s = p.read_text()
-          old = 'const show=on=>{if(on){const smart=document.getElementById("modeSmart");if(smart)smart.click();}'
-          new = 'let switching=false;function show(on){if(on){S.active=true;panel.hidden=false;btn.setAttribute("aria-expanded","true");if(!switching){switching=true;try{const smart=document.getElementById("modeSmart");if(smart)smart.click();}finally{switching=false;}}S.active=true;panel.hidden=false;btn.setAttribute("aria-expanded","true");'
-          s, n = re.subn(r'function show\(on\)\{\s*if\(on\)\{const smart=document\.getElementById\("modeSmart"\);\s*if\(smart\)smart\.click\(\);', lambda m: new, s, count=1); assert n or new in s, "show toggle not found"
-          pass
-          s = s.replace('if(b)b.addEventListener("click",()=>show(false));', 'if(b)b.addEventListener("click",()=>{if(!switching)show(false);});')
-          s = re.sub(r'APP_VERSION\s*=\s*"1\.3\.[0-9]+"', 'APP_VERSION="1.3.2"', s)
+          assert "switching" in s, "toggle guard missing"
+          s = re.sub(r'APP_VERSION\s*=\s*"1\.3\.2"', 'APP_VERSION="1.3.1"', s)
           p.write_text(s)
           for name in ("CITATION.cff", "codemeta.json", "pyproject.toml"):
               q = pathlib.Path(name)
-              q.write_text(re.sub(r"1\.3\.[0-9]+", "1.3.2", q.read_text()))
+              q.write_text(q.read_text().replace("1.3.2", "1.3.1"))
           for q in pathlib.Path("tests").glob("*.py"):
-              q.write_text(q.read_text().replace("1.3.1", "1.3.2").replace("1.3.0", "1.3.2"))
-          nl = chr(10)
+              q.write_text(q.read_text().replace("1.3.2", "1.3.1"))
           c = pathlib.Path("CHANGELOG.md")
           ct = c.read_text()
-          entry = nl.join(["## [1.3.2] - 2026-12-26", "", "### Fixed", "- Advanced button now expands the Advanced panel in the live app: selecting Advanced no longer lets the underlying Smart mode click hide the panel again (re-entrancy guard, aria-expanded set before switching).", "", ""])
-          if "[1.3.2]" not in ct:
-              c.write_text(re.sub(r"(?m)^(## )", entry + r"\1", ct, count=1))
+          ct = re.sub(r"(?ms)^## \[1\.3\.2\].*?(?=^## )", "", ct, count=1)
+          c.write_text(ct)
           notes = pathlib.Path("docs/RELEASE_v1.3.2.md")
-          if not notes.exists():
-              notes.write_text(nl.join(["# KP26 Shrink v1.3.2", "", "Patch release fixing the Advanced interface toggle in the live app.", "", "- Advanced button expands the Advanced panel only when selected; the normal page, colours, logo and design are unchanged.", "- Selecting Exact, Smart or Max shrink hides the Advanced panel again.", "- All Advanced facilities from v1.3.0 remain: target size, quality, resolution, video and audio bitrate, frame rate, passes, denoise, sharpen, formats, timestamp and audio controls, preset create/read/update/duplicate/delete and estimate, with limits, minus/plus, sliders, entry and select/choose presets.", "- Version files audited and aligned: app, CITATION.cff, codemeta.json, pyproject.toml, CHANGELOG.md and these release notes.", "", "Signed APK: only when the signing secret is provided by the maintainer; otherwise the release bundle is published without an APK.", ""]))
-          checks = {
-              "app/app.js": r'APP_VERSION\s*=\s*"1\.3\.2"',
-              "CITATION.cff": r"version:\s*1\.3\.2",
-              "codemeta.json": r'"version":\s*"1\.3\.2"',
-              "pyproject.toml": r'version\s*=\s*"1\.3\.2"',
-              "CHANGELOG.md": r"1\.3\.2",
-              "docs/RELEASE_v1.3.2.md": r"1\.3\.2",
-          }
-          for name, pat in checks.items():
-              assert re.search(pat, pathlib.Path(name).read_text()), name
-              print("AUDIT OK", name, "1.3.2")
-          assert "switching" in p.read_text()
-          print("AUDIT OK advanced toggle guard")
+          if notes.exists():
+              notes.unlink()
+          assert 'APP_VERSION="1.3.1"' in p.read_text()
+          print("AUDIT OK toggle guard, version unchanged 1.3.1")
           PY
       - name: Regenerate mirrors and checksums
         run: |
