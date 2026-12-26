@@ -10,7 +10,7 @@
    carries a content security policy that allows scripts and styles from these
    files only, so there is no script and no style inside index.html itself. */
 "use strict";
-const APP_VERSION="1.2.1";
+const APP_VERSION="1.2.2";
 // Phones with Android 8 and 9 can have a browser part from before 2019, which
 // cannot read a file this way yet.
 if(!Blob.prototype.arrayBuffer)
@@ -714,7 +714,13 @@ async function shrinkVideo(file){
             'Shrinking video '+Math.round(video.currentTime)+'s / '+
             Math.round(video.duration)+'s');
           requestAnimationFrame(draw);};
-        rec.start(500);await video.play();draw();
+        // Start both tracks from the same zero: rewind, paint frame 0
+        // into the canvas before recording, then play and draw.
+        if(video.currentTime>0)await new Promise(r=>{video.onseeked=()=>r();video.currentTime=0;});
+        ctx.drawImage(video,0,0,canvas.width,canvas.height);
+        rec.start(500);
+        await video.play();
+        draw();
       }catch(e){URL.revokeObjectURL(url);lastShrinkError="browser video shrink failed: "+e.message;resolve(null);}
     };
     video.onerror=()=>{URL.revokeObjectURL(url);

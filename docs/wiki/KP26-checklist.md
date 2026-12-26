@@ -28,7 +28,7 @@
 | 🧪 **Proof first** | |
 | ✅ 16. A test with a known answer passes before real results count | Exact copies must come back byte for byte: [the tests](https://github.com/keyur140/kp26-shrink/blob/main/tests/test_kp26shrink.py). Since engine 0.5.2 every exact candidate is also unpacked and compared while packing |
 | ✅ 17. A test without any effect finds nothing | Random bytes and noise stay at ×1.0 and are stored as they are: [benchmark table](https://github.com/keyur140/kp26-shrink/blob/main/benchmark/RESULTS.md), and a test on every change |
-| ✅ 18. Automatic tests run on every change | [tests](https://github.com/keyur140/kp26-shrink/actions/workflows/tests.yml): 207 tests, on five versions of Python |
+| ✅ 18. Automatic tests run on every change | [tests](https://github.com/keyur140/kp26-shrink/actions/workflows/tests.yml): 211 tests, on five versions of Python |
 | 📢 **Report everything** | |
 | ✅ 19. Decisions, deviations and issues are public | [Decisions](https://github.com/keyur140/kp26-shrink/blob/main/DECISIONS.md), [deviations](https://github.com/keyur140/kp26-shrink/blob/main/DEVIATIONS.md), [issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md) |
 | ✅ 20. Failed results are reported as clearly as good ones | Every failed candidate is in [RESULTS.json](https://github.com/keyur140/kp26-shrink/blob/main/benchmark/RESULTS.json). The claim that did not hold has its own section on the [evidence page](Benchmarks-and-Evidence#adaptive-beats-fixed-a-claim-that-did-not-hold) |

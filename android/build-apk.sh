@@ -13,7 +13,7 @@ JAR="$SDK/platforms/android-34/android.jar"
 python3 ../tools/build_app.py --check
 # The version shown on the phone is the app's own version, read from the app.
 VERSION_NAME="$(sed -n 's/^const APP_VERSION="\([0-9][0-9.]*\)";$/\1/p' ../app/app.js)"
-VERSION_CODE=14   # one higher for every APK that is given out
+VERSION_CODE=15   # one higher for every APK that is given out
 [ -n "$VERSION_NAME" ] || { echo "ERROR: no APP_VERSION line in ../app/app.js" >&2; exit 1; }
 echo "Building KP26 Shrink OS $VERSION_NAME (version code $VERSION_CODE)"
 mkdir -p build/classes build/dex
