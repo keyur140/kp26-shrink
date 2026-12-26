@@ -873,7 +873,7 @@ def audio_candidates(src, mode, tmp):
         br = "48k" if mode == "small" else "16k"
         _d=_stream_durations(src); _dur=_d.get("audio")
         _src=int(src.stat().st_size*8/_dur/1000) if _dur else 0
-        _cap=max(12,int(_src*(0.60 if mode=="small" else 0.40))) if _src else 0
+        _cap=max(12,int(_src*(0.45 if mode=="small" else 0.32))) if _src else 0
         br=str(min(int(br[:-1]),_cap))+"k" if _cap else br
         specs += [(f"opus-{br}", "libopus", ["-b:a", br], "opus"),
                   (f"mp3-{max(16,min(64,_cap))}k" if _cap else "mp3-64k", "libmp3lame", ["-b:a", (str(max(16,min(64,_cap)))+"k" if _cap else "64k")], "mp3")]

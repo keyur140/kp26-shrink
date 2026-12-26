@@ -543,15 +543,15 @@ public class MainActivity extends Activity {
                 AudioTranscoder.Result r = AudioTranscoder.transcode(in, out, mode, pct -> {
                     final int p2 = pct;
                     runOnUiThread(() -> webView.evaluateJavascript(
-                        "window.onNativeShrinkProgress&&onNativeShrinkProgress(\\\"" + id + "\\\"," + p2 + ")", null));
+                        "window.onNativeShrinkProgress&&onNativeShrinkProgress(\\"" + id + "\\"," + p2 + ")", null));
                 });
-                shrinkMeta.put(id, "{\\"codec\\":\\"aac\\",\\"bitrate\\":" + r.bitrate + ",\\"sampleRate\\":" + r.sampleRate + ",\\"channels\\":" + r.channels + ",\\"durationUs\\":" + r.durationUs + "}");
+                shrinkMeta.put(id, "{\"codec\":\"aac\",\"bitrate\":" + r.bitrate + ",\"sampleRate\":" + r.sampleRate + ",\"channels\":" + r.channels + ",\"durationUs\":" + r.durationUs + "}");
                 act.runOnUiThread(() -> webView.evaluateJavascript(
-                    "window.onNativeShrink&&onNativeShrink(\\\"" + id + "\\\",true," + out.length() + ",null)", null));
+                    "window.onNativeShrink&&onNativeShrink(\\"" + id + "\\",true," + out.length() + ",null)", null));
             } catch (Exception e) {
                 String msg = e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage());
                 act.runOnUiThread(() -> webView.evaluateJavascript(
-                    "window.onNativeShrink&&onNativeShrink(\\\"" + id + "\\\",false,0," + jsString(msg) + ")", null));
+                    "window.onNativeShrink&&onNativeShrink(\\"" + id + "\\",false,0," + jsString(msg) + ")", null));
             } }).start();
         }
         @JavascriptInterface
