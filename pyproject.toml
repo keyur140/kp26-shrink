@@ -14,3 +14,9 @@ keywords = ["compression","preservation","verification","reproducibility","kp26"
 Homepage = "https://github.com/keyur140/kp26-shrink"
 OSF = "https://doi.org/10.17605/OSF.IO/SBDA3"
 Zenodo = "https://doi.org/10.5281/zenodo.25616748"
+
+[project.scripts]
+kp26shrink = "kp26shrink:main"
+
+[tool.setuptools]
+py-modules = ["kp26shrink", "kp26store", "kp26verify", "kp26atom"]
