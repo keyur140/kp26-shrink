@@ -10,7 +10,7 @@
    carries a content security policy that allows scripts and styles from these
    files only, so there is no script and no style inside index.html itself. */
 "use strict";
-const APP_VERSION="1.2.2";
+const APP_VERSION="1.2.3";
 // Phones with Android 8 and 9 can have a browser part from before 2019, which
 // cannot read a file this way yet.
 if(!Blob.prototype.arrayBuffer)
@@ -353,7 +353,7 @@ function kindOf(name,type){
   if(type.startsWith("audio/"))return"audio";
   if(/\.(png|jpe?g|webp|gif|avif)$/i.test(name))return"image";
   if(/\.(mp4|webm|mov|mkv)$/i.test(name))return"video";
-  if(/\.(mp3|wav|opus|flac|m4a)$/i.test(name))return"audio";
+  if(/\.(mp3|wav|opus|flac|m4a|aac|ogg|oga|amr|awb|wma|aiff|aif|caf)$/i.test(name))return"audio";
   return"file";
 }
 let lastShrinkError="";
@@ -823,6 +823,161 @@ async function sealContainer(manifest,payload){
      data:new TextEncoder().encode(canonicalDeep(integrity))},
   ]);
 }
+// Audio recode for Smart/Max. Exact mode never reaches here: it stays
+// bit-for-bit gzip. Smart keeps stereo up to 96 kbit/s AAC; Max is
+// mono up to 40 kbit/s. Both are capped below the source bitrate so
+// an already-small file still shrinks, and both are quality-gated by
+// decoding the result and measuring SNR against the original.
+function audioTarget(file,mode,duration,channels,sampleRate){
+  const srcBps=duration>0?file.size*8/duration:0;
+  if(mode==="max")return{channels:1,sampleRate:Math.min(sampleRate,32000),
+    bitrate:Math.round(Math.max(24000,Math.min(40000,srcBps?srcBps*0.45:40000)))};
+  const ch=Math.min(Math.max(channels,1),2);
+  return{channels:ch,sampleRate:Math.min(sampleRate,44100),
+    bitrate:Math.round(Math.max(32000,Math.min(ch>1?96000:64000,srcBps?srcBps*0.72:96000)))};
+}
+async function decodeAudioBlob(blob){
+  const Ctx=window.AudioContext||window.webkitAudioContext;
+  if(!Ctx)throw new Error("Web Audio is not available in this browser");
+  const ctx=new Ctx();
+  try{return await ctx.decodeAudioData(await blob.arrayBuffer());}
+  finally{if(ctx.close)ctx.close().catch(()=>{});}
+}
+function audioMono(buffer){
+  const n=buffer.length,out=new Float32Array(n);
+  for(let c=0;c<buffer.numberOfChannels;c++){
+    const d=buffer.getChannelData(c);
+    for(let i=0;i<n;i++)out[i]+=d[i]/buffer.numberOfChannels;
+  } return out;
+}
+function audioQuality(original,decoded,mode){
+  const a=audioMono(original),b=audioMono(decoded);
+  const rate=16000,n=Math.floor(Math.min(original.duration,decoded.duration)*rate);
+  let sig=0,err=0,ra=0,rb=0;
+  const sample=(buf,data,t)=>{const p=t*buf.sampleRate,i=Math.min(data.length-2,Math.max(0,Math.floor(p)));
+    return data[i]+(data[i+1]-data[i])*(p-i);};
+  for(let i=0;i<n;i++){const t=i/rate,x=sample(original,a,t),y=sample(decoded,b,t);
+    sig+=x*x;err+=(x-y)*(x-y);ra+=x*x;rb+=y*y;}
+  const snr=err>0?10*Math.log10(sig/err):99;
+  const floor=mode==="max"?8:15;
+  const durDiff=Math.abs(original.duration-decoded.duration);
+  const rmsRatio=ra>0?Math.sqrt(rb/ra):0;
+  return{quality_db:Math.round(snr*10)/10,quality_floor_db:floor,
+    quality_measured:"audio SNR dB",duration_s:Math.round(decoded.duration*100)/100,
+    duration_diff_s:Math.round(durDiff*1000)/1000,rms_ratio:Math.round(rmsRatio*1000)/1000,
+    ok:snr>=floor&&durDiff<=0.35&&rmsRatio>=0.5&&rmsRatio<=2};
+}
+const ADTS_RATES=[96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000,7350];
+function adtsHeader(frameBytes,sampleRate,channels){
+  const idx=ADTS_RATES.indexOf(sampleRate); if(idx<0)throw new Error("unsupported AAC sample rate");
+  const len=frameBytes+7,h=new Uint8Array(7);
+  h[0]=0xff;h[1]=0xf1;h[2]=((1)<<6)|(idx<<2)|(channels>>2);
+  h[3]=((channels&3)<<6)|(len>>11);h[4]=(len>>3)&0xff;
+  h[5]=((len&7)<<5)|0x1f;h[6]=0xfc;return h;
+}
+async function encodeAacAdts(buffer,bitrate,onProgress){
+  if(typeof AudioEncoder==="undefined"||typeof AudioData==="undefined")throw new Error("WebCodecs audio encoding is not available");
+  const config={codec:"mp4a.40.2",sampleRate:buffer.sampleRate,
+    numberOfChannels:buffer.numberOfChannels,bitrate};
+  const support=await AudioEncoder.isConfigSupported(config);
+  if(!support||!support.supported)throw new Error("AAC encoding is not supported by this browser");
+  const parts=[];let failure=null;
+  const encoder=new AudioEncoder({output:chunk=>{
+      const data=new Uint8Array(chunk.byteLength);chunk.copyTo(data);
+      parts.push(adtsHeader(data.length,buffer.sampleRate,buffer.numberOfChannels),data);},
+    error:e=>{failure=e;}});
+  encoder.configure(config);
+  const frame=1024;
+  for(let off=0;off<buffer.length;off+=frame){
+    const n=Math.min(frame,buffer.length-off);
+    const planar=new Float32Array(n*buffer.numberOfChannels);
+    for(let c=0;c<buffer.numberOfChannels;c++)
+      planar.set(buffer.getChannelData(c).subarray(off,off+n),c*n);
+    const data=new AudioData({format:"f32-planar",sampleRate:buffer.sampleRate,
+      numberOfFrames:n,numberOfChannels:buffer.numberOfChannels,
+      timestamp:Math.round(off*1000000/buffer.sampleRate),data:planar});
+    encoder.encode(data);data.close();
+    if(onProgress&&(off%(frame*50)===0))onProgress(Math.round(off*100/buffer.length));
+    while(encoder.encodeQueueSize>20)await new Promise(r=>setTimeout(r,10));
+  }
+  await encoder.flush();encoder.close();
+  if(failure)throw failure;
+  return new Blob(parts,{type:"audio/aac"});
+}
+async function encodeAudioRecorder(buffer,bitrate){
+  if(typeof MediaRecorder==="undefined")throw new Error("MediaRecorder is not available");
+  const mimes=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/webm"];
+  const mime=mimes.find(m=>MediaRecorder.isTypeSupported(m));
+  if(!mime)throw new Error("no supported audio recording format");
+  const Ctx=window.AudioContext||window.webkitAudioContext;
+  const ctx=new Ctx({sampleRate:buffer.sampleRate});
+  try{
+    const dest=ctx.createMediaStreamDestination();
+    const src=ctx.createBufferSource();src.buffer=buffer;src.connect(dest);
+    const rec=new MediaRecorder(dest.stream,{mimeType:mime,audioBitsPerSecond:bitrate});
+    const parts=[];rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
+    const done=new Promise((resolve,reject)=>{rec.onstop=resolve;rec.onerror=e=>reject(e.error||new Error("audio recording failed"));});
+    rec.start(500);src.start();
+    await new Promise(r=>{src.onended=r;});
+    await new Promise(r=>setTimeout(r,150));rec.stop();await done;
+    const ext=mime.includes("ogg")?"ogg":mime.includes("mp4")?"m4a":"webm";
+    return{blob:new Blob(parts,{type:mime.split(";")[0]}),ext,mime:mime.split(";")[0]};
+  }finally{if(ctx.close)ctx.close().catch(()=>{});}
+}
+async function shrinkAudioNative(file,mode,onProgress){
+  const bridge=window.KP26Android;
+  if(!bridge||typeof bridge.finishAudioShrink!=="function")return null;
+  const id="a"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  if(!bridge.beginShrink(id))return null;
+  const buf=new Uint8Array(await file.arrayBuffer());
+  const CH=256*1024;
+  for(let off=0;off<buf.length;off+=CH){
+    if(!bridge.writeShrinkChunk(id,btoa(String.fromCharCode(...buf.subarray(off,Math.min(buf.length,off+CH))))))return null;
+    if(onProgress)onProgress(Math.round(off*20/buf.length));
+  }
+  const done=new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error("native audio recode timed out")),30*60*1000);
+    window.onNativeShrinkProgress=(got,pct)=>{if(got===id&&onProgress)onProgress(20+Math.round(pct*0.75));};
+    window.onNativeShrink=(got,ok,size,error)=>{if(got!==id)return;clearTimeout(timer);
+      if(ok)resolve(size);else reject(new Error(error||"native audio recode failed"));};
+  });
+  bridge.finishAudioShrink(id,mode);
+  const size=await done;
+  const parts=[];let got=0;
+  while(got<size){const b64=bridge.readResultChunk(id,got,Math.min(CH,size-got));
+    if(!b64)throw new Error("native audio result could not be read");
+    const bin=atob(b64);const chunk=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)chunk[i]=bin.charCodeAt(i);parts.push(chunk);got+=chunk.length;
+    if(onProgress)onProgress(95+Math.round(got*5/size));}
+  let meta={};try{meta=JSON.parse(bridge.shrinkMeta(id)||"{}");}catch(e){} if(bridge.cleanupShrink)bridge.cleanupShrink(id);
+  return{blob:new Blob(parts,{type:"audio/mp4"}),ext:"m4a",mime:"audio/mp4",meta};
+}
+async function shrinkAudio(file,mode,onProgress){
+  const original=await decodeAudioBlob(file);
+  const target=audioTarget(file,mode,original.duration,original.numberOfChannels,original.sampleRate);
+  let encoded=null,lastError=null;
+  try{encoded=await shrinkAudioNative(file,mode,onProgress);}catch(e){lastError=e;}
+  if(!encoded){
+    const frames=Math.ceil(original.duration*target.sampleRate);
+    const offline=new OfflineAudioContext(target.channels,frames,target.sampleRate);
+    const src=offline.createBufferSource();src.buffer=original;src.connect(offline.destination);src.start();
+    const rendered=await offline.startRendering();
+    try{const blob=await encodeAacAdts(rendered,target.bitrate,onProgress);
+      encoded={blob,ext:"aac",mime:"audio/aac",meta:{codec:"aac"}};}
+    catch(e){lastError=e;const rec=await encodeAudioRecorder(rendered,target.bitrate);
+      encoded={blob:rec.blob,ext:rec.ext,mime:rec.mime,meta:{codec:rec.ext}};}
+  }
+  const decoded=await decodeAudioBlob(encoded.blob);
+  const q=audioQuality(original,decoded,mode);
+  if(!q.ok)throw new Error("audio quality gate failed: SNR "+q.quality_db+" dB (floor "+q.quality_floor_db+"), duration difference "+q.duration_diff_s+" s");
+  const data=new Uint8Array(await encoded.blob.arrayBuffer());
+  return{data,ext:encoded.ext,mime:encoded.mime,strategy:"audio-recode-"+mode,exact:false,
+    quality_db:q.quality_db,quality_floor_db:q.quality_floor_db,quality_measured:q.quality_measured,
+    quality_trials:1,reductions:["audio bitrate to "+Math.round(target.bitrate/1000)+" kbit/s",
+      target.channels+" channel(s) at "+target.sampleRate+" Hz"],
+    audio_codec:(encoded.meta&&encoded.meta.codec)||encoded.ext,
+    audio_bitrate_bps:target.bitrate,audio_sample_rate_hz:target.sampleRate,
+    audio_channels:target.channels,audio_duration_s:q.duration_s};
+}
 async function packFile(file){
   if(!plainName(file.name))
     throw new Error("its name has characters a container cannot hold (a control character, / or \\, or a drive-style start such as C:). Rename the file and add it again");
@@ -854,6 +1009,19 @@ async function packFile(file){
       document.getElementById('errBox').style.display='block';
       toast('FAILED-SHRINK: '+reason);}
   }
+    if(packMode!=="exact"&&kind==="audio"){
+      toast("Shrinking audio ("+packMode+")...");
+      let shrunk=null;
+      try{shrunk=await shrinkAudio(file,packMode,pct=>toast("Shrinking audio... "+pct+"%"));}
+      catch(e){lastShrinkError=e&&e.message?e.message:String(e);}
+      if(shrunk&&shrunk.data.length<file.size){payload=shrunk.data;ext=shrunk.ext;strategy=shrunk.strategy;
+        exact=false;mode=packMode;quality=shrunk;}
+      else{mode="failed-shrink";
+        const reason=lastShrinkError||"recoded audio was not smaller";
+        document.getElementById("errText").textContent="Reason: "+reason+"\nFile: "+file.name+" ("+file.size+" bytes)";
+        document.getElementById("errBox").style.display="block";
+        toast("FAILED-SHRINK: "+reason);}
+    }
   const manifest={
     format:"kp26shrink/2",original_name:file.name,kind,mode,
     original_bytes:original.length,original_sha256:await sha256hex(original),
@@ -870,7 +1038,7 @@ async function packFile(file){
     ...(exact?{}:{reductions:quality.reductions||[]}),
     // Smart or Max was asked for and the file is kept exact after all. That
     // is written down here and in the decision, never only shown and gone.
-    ...(packMode==="exact"?{}:{fallback_to_exact:exact&&(kind==="image"||kind==="video")}),
+    ...(packMode==="exact"?{}:{fallback_to_exact:exact&&(kind==="image"||kind==="video"||kind==="audio")}),
     shrink_ratio:+(original.length/Math.max(1,payload.length)).toFixed(2),
     contract:{level:exact?"Level 1 — EXACT":"Level 2 — PERCEPTUAL",
       guarantee:exact?"bit-identical reconstruction; original SHA-256 must match"
@@ -879,7 +1047,7 @@ async function packFile(file){
           :"perceptual, declared; quality NOT measured in-app (quality_db null, never claimed); hashes of original and payload recorded")},
     decision:strategy+" selected in KP26 Shrink OS; seal verified on open."
       +(packMode==="exact"||!exact?""
-        :kind==="image"||kind==="video"
+        :kind==="image"||kind==="video"||kind==="audio"
         ?" Shrink attempted, fallback reason: "+(lastShrinkError||"already at max / not smaller")+"."
         :" The app has no lossy way for this kind of file: it is kept exact in every mode."),
     tool_version:"kp26-shrink-os/"+APP_VERSION,created_at:new Date().toISOString(),

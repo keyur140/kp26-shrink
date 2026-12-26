@@ -26,7 +26,7 @@ from pathlib import Path
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tiff"}
 AUDIO_EXT = {".wav", ".flac", ".mp3", ".opus", ".ogg", ".m4a", ".aac"}
 VIDEO_EXT = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
-VERSION = "0.5.4-intelligent"  # multi-objective optimiser, hardware profiles
+VERSION = "0.5.5-intelligent"  # multi-objective optimiser, hardware profiles
 SEGMENT_TOLERANCE_DB = 6.0  # worst segment may sit this far below the floor
 MAX_AV_DRIFT_MS = 150.0
 MAX_UNPACKED_BYTES = 4 * 1024**3  # same ceiling as the hostile-archive checks
@@ -871,8 +871,12 @@ def audio_candidates(src, mode, tmp):
     specs = [("flac-lossless", "flac", ["-metadata_header_padding", "0"], "flac")]
     if mode in ("small", "tiny"):
         br = "48k" if mode == "small" else "16k"
+        _d=_stream_durations(src); _dur=_d.get("audio")
+        _src=int(src.stat().st_size*8/_dur/1000) if _dur else 0
+        _cap=max(12,int(_src*(0.45 if mode=="small" else 0.32))) if _src else 0
+        br=str(min(int(br[:-1]),_cap))+"k" if _cap else br
         specs += [(f"opus-{br}", "libopus", ["-b:a", br], "opus"),
-                  ("mp3-64k", "libmp3lame", ["-b:a", "64k"], "mp3")]
+                  ("mp3-64k", "libmp3lame", ["-b:a", (str(max(16,min(64,_cap)))+"k" if _cap else "64k")], "mp3")]
     everything = probe_streams(src)
     sounds = [st for st in everything if st.get("codec_type") == "audio"]
     try:
