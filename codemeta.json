@@ -5,8 +5,8 @@
   "description": "Verifiable adaptive storage and reconstruction engine: exact, perceptual and regenerative preservation with measured quality gates and Merkle-sealed .kp26 containers.",
   "codeRepository": "https://github.com/keyur140/kp26-shrink",
   "license": "https://spdx.org/licenses/AGPL-3.0-only.html",
-  "version": "1.2.1",
-  "datePublished": "2026-12-25",
+  "version": "1.3.0",
+  "datePublished": "2026-12-26",
   "author": {
     "@type": "Person",
     "givenName": "Keyur Shaileshkumar",
