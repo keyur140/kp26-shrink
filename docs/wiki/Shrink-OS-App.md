@@ -100,14 +100,14 @@ Two honest limits. The list is not signed, so the check catches a damaged upload
 
 ## The Android app
 
-Release [v1.3.2](https://github.com/keyur140/kp26-shrink/releases/tag/v1.3.2) has the newest Android app file (APK), for Android 8 and newer. It holds app 1.3.2, with the Advanced page and smaller sounds. It carries its own copy of the page: it does not ask for the internet permission, and it does not update by itself. A new version comes as a new file in a release.
+Release [v1.4.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.4.0) has the newest Android app file (APK), for Android 8 and newer. It holds app 1.4.0, with the Studio History and Trash pages. It carries its own copy of the page: it does not ask for the internet permission, and it does not update by itself. A new version comes as a new file in a release.
 
 - **Open and share.** Open a `.kp26` from your file manager, or share one or several files to the app from another app.
 - **Save.** From Android 10 files go to Downloads/KP26. On Android 8 and 9 the app asks where.
-- **Video.** The phone's own encoder makes videos smaller. In the app of v1.1.0 a large video could show only its top left part afterwards, depending on the phone ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A18). Look at such videos before you delete an original. **The apps of v1.1.0 and v1.2.1 can also lose the sound of a video, on Android 11 and newer** (A24). Play a smaller video with the sound on before you delete its original. The app of v1.3.2 repairs that.
+- **Video.** The phone's own encoder makes videos smaller. In the app of v1.1.0 a large video could show only its top left part afterwards, depending on the phone ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A18). Look at such videos before you delete an original. **The apps of v1.1.0 and v1.2.1 can also lose the sound of a video, on Android 11 and newer** (A24). Play a smaller video with the sound on before you delete its original. The app of v1.3.2 and newer repairs that.
 - **Coming from an older version?** Install the new file over it. The library stays. The app of v1.1.0 does not have the safety fixes of 25 Dec 2026.
 
-It is tried on virtual phones with Android 9, 11, 14 and 16 ([the test](https://github.com/keyur140/kp26-shrink/blob/main/android/test_on_phone.mjs)). Version 1.3.2 has not been tried on a real phone yet.
+It is tried on virtual phones with Android 9, 11, 14 and 16 ([the test](https://github.com/keyur140/kp26-shrink/blob/main/android/test_on_phone.mjs)). Version 1.4.0 has not been tried on a real phone yet.
 
 On the author's own phone, with v1.1.0 on 24 Dec 2026, 6 items went from 139.18 MB to 5.93 MB in Smart mode. That is one device and one person's files. It is described on the [evidence page](Benchmarks-and-Evidence#one-phone-one-library).
 

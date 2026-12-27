@@ -10,7 +10,7 @@
    carries a content security policy that allows scripts and styles from these
    files only, so there is no script and no style inside index.html itself. */
 "use strict";
-const APP_VERSION="1.3.2";
+const APP_VERSION="1.4.0";
 // Phones with Android 8 and 9 can have a browser part from before 2019, which
 // cannot read a file this way yet.
 if(!Blob.prototype.arrayBuffer)
@@ -326,7 +326,8 @@ function viewOf(item){
     payloadSha:bundle?files.map(f=>f.payload_sha256).join(" "):typeof m.payload_sha256==="string"?m.payload_sha256:"",
     thumb:typeof it.thumb==="string"&&it.thumb.length<2000000&&
       /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+=*$/.test(it.thumb)?it.thumb:null,
-    addedAt:typeof it.addedAt==="number"&&Number.isFinite(it.addedAt)?it.addedAt:0};
+    addedAt:typeof it.addedAt==="number"&&Number.isFinite(it.addedAt)?it.addedAt:0,
+    trashedAt:typeof it.trashedAt==="number"&&Number.isFinite(it.trashedAt)?it.trashedAt:0};
 }
 
 /* ---------- library (IndexedDB, stays on device) ---------- */
@@ -1522,6 +1523,10 @@ async function restorePayload(opened){
       throw new Error("restored bytes do not match original SHA-256; download refused");
     return opened.restored={data,name:m.original_name,exactVerified:true};
   }
+  if(m.strategy==="jxl-jpeg")
+    throw new Error("this container holds the original JPEG repacked with JPEG XL. "+
+      "The app cannot undo that yet; restore the original with the Python tool: "+
+      "pip install 'kp26-shrink[jxl]', then kp26shrink.py unpack");
   if(isRecipe(m))
     throw new Error("this container holds a recipe, not a file. The Python tool makes the file from it: kp26shrink.py unpack");
   if(m.exact_reconstruction===true&&!/^(?:webp-lossless|png|flac-lossless|h264-lossless\+flac)$/.test(m.strategy))
@@ -1659,7 +1664,8 @@ async function saveToPhone(blob,name){
   setTimeout(()=>URL.revokeObjectURL(url),60000);
   toast("Downloading "+name);return true;
 }
-let items=[],views=[],filter="all",query="",sortMode="new",selectMode=false;const selected=new Set();let cancelFlag=false;
+let items=[],views=[],filter="all",query="",sortMode="new",selectMode=false,studioView="library";
+const TRASH_KEEP_MS=30*24*60*60*1000;  // removed items stay in Trash 30 daysconst selected=new Set();let cancelFlag=false;
 const ICONS={image:"🖼️",video:"🎬",audio:"🎵",file:"📄",bundle:"🗂️"};
 const KINDS=["all","image","video","audio","file"];
 function fmtBytes(n){if(n<1024)return n+" B";if(n<1048576)
@@ -1667,30 +1673,41 @@ function fmtBytes(n){if(n<1024)return n+" B";if(n<1048576)
   return(n/1048576).toFixed(2)+" MB";return(n/1073741824).toFixed(2)+" GB"}
 async function refresh(){
   try{items=await dbAll()}catch(e){items=[];toast("The library could not be read: "+e.message)}
+  // Trash is kept 30 days, then deleted for good.
+  for(const it of items)if(typeof it.trashedAt==="number"&&it.trashedAt&&Date.now()-it.trashedAt>TRASH_KEEP_MS)
+    try{await dbDel(it.id);it.trashedAt=0;it.container=null}catch(e){}
+  items=items.filter(it=>it.container);
   views=items.map(viewOf);
+  const inView=v=>studioView==="trash"?v.trashedAt>0:studioView==="history"?true:v.trashedAt===0;
+  for(const [id,name] of [["viewLibrary","library"],["viewHistory","history"],["viewTrash","trash"]]){
+    const b=$(id);if(b){b.classList.toggle("on",studioView===name);
+      b.setAttribute("aria-pressed",studioView===name?"true":"false")}}
   const saving=v=>v.orig-v.pay;
   views.sort(sortMode==="saving"?(a,b)=>saving(b)-saving(a):
     sortMode==="name"?(a,b)=>a.name.localeCompare(b.name):
     sortMode==="size"?(a,b)=>b.orig-a.orig:(a,b)=>b.addedAt-a.addedAt);
-  const orig=views.reduce((a,v)=>a+v.orig,0);
-  const stored=views.reduce((a,v)=>a+v.stored,0);
-  const best=views.reduce((a,v)=>Math.max(a,saving(v)),0);
+  const live=views.filter(v=>v.trashedAt===0);
+  const orig=live.reduce((a,v)=>a+v.orig,0);
+  const stored=live.reduce((a,v)=>a+v.stored,0);
+  const best=live.reduce((a,v)=>Math.max(a,saving(v)),0);
   const stat=(big,label)=>el("div",{class:"stat"},el("b",null,big),label);
   fill($("stats"),
-    stat(views.length,"items sealed"),
+    stat(live.length,"items sealed"),
     stat(fmtBytes(orig),"original"),
     stat(fmtBytes(stored),"stored"),
     stat(orig?"×"+(orig/Math.max(1,stored)).toFixed(2):"—","library shrink"),
     stat(fmtBytes(Math.max(0,orig-stored)),"total saved"),
-    stat(views.length?fmtBytes(best):"—","biggest win"));
+    stat(live.length?fmtBytes(best):"—","biggest win"));
   fill($("filters"),KINDS.map(k=>{
     const chip=el("button",{type:"button",class:"chip"+(filter===k?" on":""),
       "aria-pressed":filter===k?"true":"false"},k);
     chip.onclick=()=>{filter=k;refresh()};
     return chip}));
-  const shown=views.filter(v=>(filter==="all"||v.group===filter)&&
+  const shown=views.filter(v=>inView(v)&&(filter==="all"||v.group===filter)&&
     v.name.toLowerCase().includes(query));
-  fill($("empty"),shown.length?[]:(views.length?"Nothing matches.":
+  fill($("empty"),shown.length?[]:(studioView==="trash"?"Trash is empty. Removed items stay here for 30 days.":
+    studioView==="history"&&!views.length?"No history yet.":
+    views.length?"Nothing matches.":
     ["Your library is empty.",el("br"),"Add a photo or video — it gets sealed, shrunk where honest, and stays here for you to browse."]));
   fill($("grid"),shown.map(v=>{
     const id=v.item.id,sel=selected.has(id);
@@ -1706,7 +1723,11 @@ async function refresh(){
           v.refused?el("span",{class:"bad"},"refused ✗"):
             (v.exact?(v.bundle?v.files.length+" files · exact ✓":"exact ✓"):v.recipe?"recipe · sealed ✓":v.bundle?v.files.length+" files · sealed ✓"
               :v.sameContent?"same content, new file ✓"
-              :originalIn(v.sha,views,v)?"smaller copy · original here too ✓":"smaller copy · sealed ✓"))));
+              :originalIn(v.sha,views,v)?"smaller copy · original here too ✓":"smaller copy · sealed ✓"),
+          v.trashedAt?el("div",{class:"small"},"in Trash · deleted for good in "+
+            Math.max(0,Math.ceil((v.trashedAt+TRASH_KEEP_MS-Date.now())/86400000))+" day(s)"):
+          studioView==="history"&&v.addedAt?el("div",{class:"small"},"added "+
+            new Date(v.addedAt).toLocaleDateString("en-GB")):false)));
     const open=()=>{
       if(selectMode){selected.has(id)?selected.delete(id):selected.add(id);refresh();}
       else showDetail(v);};
@@ -1741,6 +1762,11 @@ async function addFiles(fileList,asContainers){
       if(asContainers||file.name.toLowerCase().endsWith(".kp26")){
         const opened=await openKp26(file);
         if(!opened.verification.ok){notAdded.push("SEAL BROKEN: "+file.name+" refused ("+opened.verification.failures.join("; ")+")");continue}
+        const inner=filesOf(opened.manifest).map(f=>f.original_name||"");
+        if(inner.some(n=>n.toLowerCase().endsWith(".kp26"))&&
+           !await ask("This container already holds a .kp26 file: it was shrunk twice. "+
+             "A second shrink does not make it smaller, but the original still restores. Open it anyway?","Open anyway")){
+          notAdded.push("Double-shrunk container not opened: "+file.name);continue}
         const held=storedLike(opened.manifest);
         if(held){show=held.item.id;notAdded.push("Already in your library: "+file.name);continue}
         show=await saveItem(opened.manifest,file,opened,file.name.replace(/\.kp26$/i,""));
@@ -1847,17 +1873,28 @@ function closeDetail(){$("detail").classList.remove("open");
 const button=(label,cls)=>el("button",{type:"button",class:cls||false},label);
 const mimeOf=(m,ext)=>["image","video","audio"].includes(m.kind)
   ?m.kind+"/"+(m.kind==="image"&&ext==="svg"?"svg+xml":ext==="jpg"?"jpeg":ext==="mov"?"quicktime":m.kind==="audio"&&ext==="mp3"?"mpeg":ext):"application/octet-stream";
-const comesBack=m=>givesOriginal(m)?"the original file, byte for byte"
+const comesBack=m=>m.strategy==="jxl-jpeg"?"the original JPEG, byte for byte (restored by the Python tool with its jxl extra)"
+  :givesOriginal(m)?"the original file, byte for byte"
   :isRecipe(m)?"a recipe: the Python tool makes the original file from it"
   :sameContentOnly(m)?"the same pixels or samples as the original, in a new file"
   :"a smaller version of the original — perceptual, declared";
+function restoreTrashBtn(v){
+  const b=button("Restore from Trash");
+  b.onclick=async()=>{delete v.item.trashedAt;await dbPut(v.item);
+    closeDetail();toast("Restored to your library");refresh()};
+  return b;
+}
 async function showDetail(v){
   const item=v.item;
   closeDetail();
   const closeBtn=button("Close","secondary"),delBtn=button("Remove from library","secondary");
   closeBtn.onclick=closeDetail;
-  delBtn.onclick=async()=>{if(!await mayRemove([v]))return;
-    await dbDel(item.id);closeDetail();toast("Removed");refresh()};
+  delBtn.textContent=v.trashedAt?"Delete forever":"Remove to Trash (30 days)";
+  delBtn.onclick=async()=>{
+    if(v.trashedAt){if(!await mayRemove([v]))return;
+      await dbDel(item.id);closeDetail();toast("Deleted forever");refresh();return}
+    item.trashedAt=Date.now();await dbPut(item);closeDetail();
+    toast("Moved to Trash — kept for 30 days");refresh()};
   const kp26Blob=()=>item.container instanceof Blob?item.container:new Blob([]);
   const dlKp26=button("Download .kp26","secondary");
   dlKp26.onclick=()=>saveToPhone(kp26Blob(),v.fileName+".kp26");
@@ -1918,7 +1955,7 @@ async function showDetail(v){
       opened.files.length>SHOW&&el("p",null,"… and "+(opened.files.length-SHOW)+" more. \u201cDownload all files\u201d gives them too."),
       el("table",null,row("Seal",seal,opened.sealOk?"ok":"bad"),
         row("Size",fmtBytes(v.orig)+" → "+fmtBytes(v.pay)+" (×"+v.ratio+")"),signedRow),
-      el("div",{class:"row"},dlKp26,delBtn));
+      el("div",{class:"row"},dlKp26,v.trashedAt&&restoreTrashBtn(v),delBtn));
     $("detail").classList.add("open");return;
   }
   const gives=givesOriginal(m),pair=gives?null:originalIn(m.original_sha256,views,v);
@@ -1980,7 +2017,7 @@ async function showDetail(v){
       signedRow,
       row("Original SHA-256",m.original_sha256,"hash"),
       row("Decision",m.decision||"")),
-    el("div",{class:"row"},dlKp26,!v.recipe&&shareBtn,
+    el("div",{class:"row"},dlKp26,v.trashedAt&&restoreTrashBtn(v),!v.recipe&&shareBtn,
       (v.group==="image"||v.group==="video")&&againBtn,checkBtn,copyShaBtn,delBtn));
   $("detail").classList.add("open");
   dlPayload.onclick=()=>give(opened);
@@ -2051,6 +2088,9 @@ function pickOne(id,then){
   input.click();
 }
 $("checkBtn").onclick=()=>pickOne("checkInput",checkFile);
+$("restoreBtn").onclick=()=>$("kp26Input").click();
+for(const [id,name] of [["viewLibrary","library"],["viewHistory","history"],["viewTrash","trash"]])
+  $(id).onclick=()=>{studioView=name;selected.clear();refresh()};
 $("addBtn").onclick=()=>$("fileInput").click();
 $("openBtn").onclick=()=>$("kp26Input").click();
 $("fileInput").onchange=pick(false);
@@ -2206,7 +2246,10 @@ $("cancelBtn").onclick=()=>{cancelFlag=true;progress(null);toast("Cancelling…"
 $("selectBtn").onclick=()=>{selectMode=!selectMode;selected.clear();$("selectBtn").textContent=selectMode?"Done":"Select";refresh()};
 $("bulkDel").onclick=async()=>{
   if(!await mayRemove(views.filter(v=>selected.has(v.item.id))))return;
-  for(const id of selected)await dbDel(id);toast(selected.size+" removed");selected.clear();refresh()};
+  for(const id of selected){const it=items.find(x=>x.id===id);
+    if(it){if(studioView==="trash")await dbDel(id);
+      else{it.trashedAt=Date.now();await dbPut(it)}}}
+  toast(selected.size+(studioView==="trash"?" deleted forever":" moved to Trash (30 days)"));selected.clear();refresh()};
 $("bulkDl").onclick=async()=>{let n=0;
   for(const v of views){if(!selected.has(v.item.id)||!(v.item.container instanceof Blob))continue;
     await saveToPhone(v.item.container,v.fileName+".kp26");n++;}

@@ -13,8 +13,8 @@
 | What | Where |
 |---|---|
 | **Try it** | [The app, live](https://keyur140.github.io/kp26-shrink/). It runs in your browser, on your device. Nothing is uploaded |
-| **Code** | [GitHub](https://github.com/keyur140/kp26-shrink). Release [v1.3.2](https://github.com/keyur140/kp26-shrink/releases/tag/v1.3.2), and on PyPI as [`kp26-shrink`](https://pypi.org/project/kp26-shrink/). Zenodo keeps the archived versions, DOI [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747) |
-| **Versions** | The live app: 1.3.2. Release v1.3.2: app 1.3.2 and engine 0.5.6, with a new Android app file. The Android app file of v1.1.0 does not have the safety fixes of 25 Dec 2026. See the [changelog](https://github.com/keyur140/kp26-shrink/blob/main/CHANGELOG.md) |
+| **Code** | [GitHub](https://github.com/keyur140/kp26-shrink). Release [v1.4.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.4.0), and on PyPI as [`kp26-shrink`](https://pypi.org/project/kp26-shrink/). Zenodo keeps the archived versions, DOI [10.5281/zenodo.25616747](https://doi.org/10.5281/zenodo.25616747) |
+| **Versions** | The live app: 1.4.0. Release v1.4.0: app 1.4.0 and engine 0.5.6, with a new Android app file. The Android app file of v1.1.0 does not have the safety fixes of 25 Dec 2026. See the [changelog](https://github.com/keyur140/kp26-shrink/blob/main/CHANGELOG.md) |
 | **The registered plan** | OSF, DOI [10.17605/OSF.IO/SBDA3](https://doi.org/10.17605/OSF.IO/SBDA3), public since 24 Dec 2026. It is the plan for a test that has **not been run yet** ([record](https://github.com/keyur140/kp26-shrink/blob/main/OSF_REGISTRATION.md)) |
 | **Licence** | Code: AGPL-3.0-only, or a commercial licence. Documents: CC BY-NC-ND 4.0, or a commercial licence ([notice](https://github.com/keyur140/kp26-shrink/blob/main/NOTICE.md)) |
 

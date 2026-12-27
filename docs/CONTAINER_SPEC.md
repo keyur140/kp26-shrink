@@ -182,7 +182,8 @@ one fails:
 - A compressed payload that ends early is refused.
 - `exact_reconstruction: true` is checked when the file is rebuilt. When
   the payload is the file's own bytes (strategy `stored-raw`, `zstd-19`,
-  `xz-9`, `lzma-9`, `bz2-9`, `brotli-11`, or one that starts with
+  `xz-9`, `lzma-9`, `bz2-9`, `brotli-11`, `jxl-jpeg` (a JPEG repacked
+  losslessly with JPEG XL by the Python tool), or one that starts with
   `gzip`), the SHA-256 of the result must equal `original_sha256`: the
   same file comes back. Exact mode (Level 1) writes only such payloads.
   The engine does so from 0.5.2 on, and it measures the promise when it
@@ -265,7 +266,7 @@ A payload is handed only to the decoder that its declared type names,
 never to whatever a decoder library would guess from the content:
 
 - byte strategies (`stored-raw`, `zstd-19`, `xz-9`, `lzma-9`, `bz2-9`,
-  `brotli-11`, and `gzip…` as the app writes it) are undone as bytes,
+  `brotli-11`, `jxl-jpeg`, and `gzip…` as the app writes it) are undone as bytes,
   whatever `kind` says;
 - picture payloads are opened as WebP, PNG or JPEG only;
 - sound payloads are read by the FLAC, Ogg (Opus), MP3 or WAV reader
@@ -284,7 +285,9 @@ file must have a payload entry of its own.
 
 The app undoes `stored-raw`, `gzip`, `zstd-19`, `xz-9`, `lzma-9`, `bz2-9`
 and `brotli-11` itself, never past `original_bytes` and up to 2 GiB, and
-hands out an original only when its SHA-256 is `original_sha256`. An
+hands out an original only when its SHA-256 is `original_sha256`. It does
+not undo `jxl-jpeg` yet: for that payload it points to the Python tool
+with its optional `jxl` extra. An
 xz payload must use the LZMA2 filter alone, and a zstd payload must need
 no dictionary: that is what the engine writes. For a recipe the app
 points to `kp26shrink.py unpack`. It checks `signature.json` with a

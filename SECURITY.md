@@ -61,7 +61,7 @@ A test also taps through the app in a real browser on every change ([`tests/app_
 
 ## Which version gets fixes
 
-The newest release (v1.3.2: app 1.3.2 and engine 0.5.6) and the website (app 1.3.2). **Release v1.1.0 and its Android app file do not have the fixes of 25 December 2026** ([`ISSUES.md`](ISSUES.md), A4 and P2). Use the Android app file of v1.3.2.
+The newest release (v1.4.0: app 1.4.0 and engine 0.5.6) and the website (app 1.4.0). **Release v1.1.0 and its Android app file do not have the fixes of 25 December 2026** ([`ISSUES.md`](ISSUES.md), A4 and P2). Use the Android app file of v1.4.0.
 
 ## Open points that are known
 

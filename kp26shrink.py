@@ -92,7 +92,7 @@ def shown(value):
 
 # Strategies that store the original file itself, byte for byte.
 BYTE_STRATEGIES = ("stored-raw", "zstd-19", "xz-9", "lzma-9", "bz2-9",
-                   "brotli-11")
+                   "brotli-11", "jxl-jpeg")
 
 def is_byte_strategy(strategy):
     """True when the payload is the original file, stored or losslessly
@@ -1218,6 +1218,25 @@ def file_candidates(src, mode, tmp):
         t0 = time.monotonic()
         add("brotli-11", "br", brotli.compress(data, quality=11),
             time.monotonic() - t0)
+    if data[:2] == b"\xff\xd8":  # a JPEG: JPEG XL can repack it losslessly
+        try:
+            import pylibjxl
+        except ImportError:
+            out.append(not_tried("jxl-jpeg", "jxl",
+                                 "the optional Python package pylibjxl is "
+                                 "not installed (pip install "
+                                 "'kp26-shrink[jxl]')"))
+        else:
+            t0 = time.monotonic()
+            try:
+                comp = pylibjxl.jpeg_to_jxl(data)
+            except Exception as e:  # some JPEGs cannot be repacked
+                out.append(not_tried("jxl-jpeg", "jxl",
+                                     f"JPEG XL refused this JPEG: {e}"))
+            else:
+                # add() undoes it again: exact only if the original
+                # JPEG comes back byte for byte, metadata included.
+                add("jxl-jpeg", "jxl", comp, time.monotonic() - t0)
     out.append(dict(strategy="stored-raw", ext="bin", data=data, exact=True,
                     quality_db=None, segment_min_db=None, encode_seconds=0.0,
                     canonical_sha=sha_bytes(data)))
@@ -1266,6 +1285,15 @@ def decompress_file(strategy, payload, limit=MAX_UNPACKED_BYTES):
              zlib.decompressobj(31))            # 31 = gzip wrapper
         data = d.decompress(payload, limit + 1)
         return _within(data, limit, d.eof)
+    if strategy == "jxl-jpeg":
+        try:
+            import pylibjxl
+        except ImportError:
+            raise ValueError("this container holds a JPEG XL repack of "
+                             "the original JPEG; install the optional "
+                             "extra to restore it: pip install "
+                             "'kp26-shrink[jxl]'")
+        return _within(pylibjxl.jxl_to_jpeg(payload), limit)
     if strategy == "brotli-11":
         import brotli
         d = brotli.Decompressor()

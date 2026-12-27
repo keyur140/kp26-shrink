@@ -1,3 +1,25 @@
+## [1.4.0] - 2026-12-27 (app v1.4.0, engine v0.5.6-intelligent)
+
+**JPEG photos can be repacked losslessly in Exact mode, and the app
+gained Studio History and Trash pages.**
+
+- With the optional extra (`pip install 'kp26-shrink[jxl]'`, Python
+  3.11 or newer) the Python tool tries a JPEG XL repack of a JPEG file
+  as one more Exact candidate. It is kept only when the original JPEG
+  comes back byte for byte, metadata included, checked by SHA-256;
+  otherwise the plain compressors are used as before. On the test
+  photos of 27 December 2026 this gave about 1.23 to 1.31 times
+  smaller containers with the original restored exactly. This is
+  exploratory, not a registered result.
+- The app keeps a History of what was sealed and restored, and deleted
+  items go to a Trash page first, where they can be brought back.
+  Entries carry a keep-until date 30 days ahead.
+- **Restore original** is now a clear button on every item whose
+  container holds the original. Smart and Max still keep a smaller
+  copy, not the original; use Exact when the file itself matters.
+- Shrinking an already shrunk `.kp26` file asks first and warns that
+  the second layer does not make it smaller.
+
 ## [1.3.2] - 2026-12-26 (app v1.3.2, engine v0.5.6-intelligent)
 
 **The Advanced page works now.** In app 1.3.0 and 1.3.1 a tap on its

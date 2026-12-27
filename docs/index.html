@@ -52,6 +52,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div class="modeNote" id="modeNote">Smart keeps a smaller copy of a photo, a video or a sound, NOT the original. Keep the original yourself, or add it in Exact mode too. Other files are always kept exact.</div>
 <button type="button" id="addBtn">＋ Add to library</button>
   <button type="button" class="secondary" id="openBtn">Open .kp26</button>
+  <button type="button" class="secondary" id="restoreBtn">Restore OG from .kp26</button>
   <button type="button" class="secondary" id="checkBtn">Is this the original?</button>
   <input type="search" id="search" placeholder="Search your library…" aria-label="Search your library">
   <input type="file" id="fileInput" multiple hidden>
@@ -61,6 +62,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 </div>
 <section class="caps" id="advancedPanel" aria-label="Advanced settings" hidden></section>
 <div class="hint" id="hint">Everything is sealed with SHA-256 and stays on this device.</div>
+<div class="toolbar tight" role="group" aria-label="Studio views">
+<button type="button" class="chip on" id="viewLibrary">Library</button>
+<button type="button" class="chip" id="viewHistory">History</button>
+<button type="button" class="chip" id="viewTrash">Trash · kept 30 days</button>
+</div>
 <div class="filters" id="filters" role="group" aria-label="Show only"></div>
 <div class="toolbar tight">
 <select id="sortSel" aria-label="Sort library"><option value="new">Newest first</option><option value="saving">Biggest saving</option><option value="name">Name A–Z</option><option value="size">Largest original</option></select>
@@ -88,7 +94,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <li><b>Smart / Max shrink:</b> photos shrink to WebP only if measured PSNR vs the original passes the gate (Smart &ge;30 dB, Max &ge;24 dB), else held exact and declared. Videos transcode natively on Android (MediaCodec AVC, 720p max) or in browser — video quality is declared perceptual and NOT measured in-app (quality_db null, never claimed). Sound is encoded again in Smart (at most 2 channels and 96 kbit/s) and Max (1 channel, at most 40 kbit/s), as AAC where the browser can write it, else as Opus. The copy is decoded and compared with the original (Smart &ge;15 dB, Max &ge;8 dB SNR, same length and loudness); otherwise the file is held exact and declared. Exact mode and other files use gzip exact, and Download restores the stored bytes + name, SHA-256 checked. Sound tags and cover art are not carried in Smart/Max. Every .kp26 open/verify recomputes all entry hashes and the Merkle root.</li>
 <li><b>Advanced:</b> your own size limit, pixels, shape, formats, quality, bitrates, pictures a second, channels and date. The gates are those of Max. The container lists the settings it was made with.</li>
 <li><b>Downloads:</b> Download file saves the real file to Downloads/KP26; Download .kp26 saves the sealed container there too.</li>
-<li><b>.kp26 files:</b> tap a downloaded .kp26 file and choose KP26 Shrink OS — it opens here, seal checked. Files made by the Python tool open here too, also bundles of several files. Where the container holds the original, Download gives it back byte for byte, whichever compressor packed it (gzip, zstd, xz, bzip2, brotli). Recipes are left to the Python tool.</li>
+<li><b>.kp26 files:</b> tap a downloaded .kp26 file and choose KP26 Shrink OS — it opens here, seal checked. Files made by the Python tool open here too, also bundles of several files. Where the container holds the original, Download gives it back byte for byte, whichever compressor packed it (gzip, zstd, xz, bzip2, brotli). A JPEG repacked with JPEG XL by the Python tool (strategy jxl-jpeg) is restored by that tool with its optional jxl extra, not in the app. Recipes are left to the Python tool. Removed items stay in Trash for 30 days, then are deleted; History lists everything in the library by the day it was added.</li>
 <li><b>Is this the original?</b> Pick any file and the app says whether it is, byte for byte, the original of something in your library. A smaller copy also finds its original by itself when both are in the library.</li>
 <li><b>Signature:</b> if a container is signed, you can check it here with the public key of the person who signed it.</li>
 <li><b>A .kp26 file is data, not a friend:</b> the seal proves the file is unchanged since it was sealed, not who sealed it. Nothing inside a file is run, and every name and number in it is checked before it is shown.</li>
