@@ -63,7 +63,7 @@ On the website the video waits when you leave the page or the screen goes dark, 
 No. It tells you when there is a newer version and what is new. You press Update. Every new file is checked against a list of SHA-256 values before the app switches. [More](Shrink-OS-App#updates-you-decide).
 
 **Is the Android app up to date?**
-Yes. The newest app file is in release [v1.3.2](https://github.com/keyur140/kp26-shrink/releases/tag/v1.3.2). Install it over the older one: the library stays. The app does not update by itself. The app files of v1.1.0 and v1.2.1 can lose the sound of a video that they make smaller, on Android 11 and newer ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A24). Play such videos before you delete an original. The one of v1.1.0 also does not have the safety fixes of 25 Dec 2026.
+Yes. The newest app file is in release [v1.4.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.4.0). Install it over the older one: the library stays. The app does not update by itself. The app files of v1.1.0 and v1.2.1 can lose the sound of a video that they make smaller, on Android 11 and newer ([known issues](https://github.com/keyur140/kp26-shrink/blob/main/ISSUES.md), A24). Play such videos before you delete an original. The one of v1.1.0 also does not have the safety fixes of 25 Dec 2026.
 
 **Why is there no quality number for video in the app?**
 Because the app does not measure it, and it does not pretend to. The container says `quality_measured: false`. The Python tool does measure video quality.
@@ -111,7 +111,7 @@ KEYUR SHAILESHKUMAR PATEL, as an independent project under the name KP26 Researc
 The author's own way of working, so that research can be checked and not only trusted. [The method](https://github.com/keyur140/kp26-method). [How this project scores](KP26-checklist).
 
 **Why are there two version numbers?**
-The Python engine counts 0.5.x. The app and the releases count 1.x. Release v1.1.0 holds engine 0.5.0. Release v1.2.1 holds app 1.2.1 and engine 0.5.3. Release v1.3.2 holds app 1.3.2 and engine 0.5.6.
+The Python engine counts 0.5.x. The app and the releases count 1.x. Release v1.1.0 holds engine 0.5.0. Release v1.2.1 holds app 1.2.1 and engine 0.5.3. Release v1.3.2 holds app 1.3.2 and engine 0.5.6. Release v1.4.0 holds app 1.4.0 and engine 0.5.6.
 
 **How do I cite it?**
 Use the "Cite this repository" button on GitHub, or [CITATION.cff](https://github.com/keyur140/kp26-shrink/blob/main/CITATION.cff). The archived release has the DOI [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748).

@@ -167,7 +167,7 @@ On your computer (Python 3.10 or newer, with `ffmpeg`, `zstd` and `xz`; the full
 git clone https://github.com/keyur140/kp26-shrink && cd kp26-shrink
 python3 tools/sums.py --check                  # every file has the SHA-256 that is listed
 pip install -r requirements.txt
-python3 -m unittest discover -s tests          # 235 tests
+python3 -m unittest discover -s tests          # 240 tests
 python3 tools/check_numbers.py                 # every number on this page comes from a saved result
 python3 kp26shrink.py pack photo.jpg --mode exact -o photo.kp26
 python3 kp26verify.py photo.kp26               # a second program, which shares no code with the first
@@ -198,11 +198,11 @@ python3 kp26verify.py archive.kp26 --pubkey key.pem    # the second checker, als
 | [`kp26shrink.py`](kp26shrink.py) | The engine: pack, try, unpack, info, verify, sign |
 | [`kp26verify.py`](kp26verify.py) | A second checker, written from the [specification](docs/CONTAINER_SPEC.md). It shares no code with the engine |
 | [`app/`](app) | KP26 Shrink OS: the app for the browser, plain HTML, CSS and JavaScript with no outside code library (it carries the word list of the Brotli format, [see the notice](NOTICE.md)). [Open it](https://keyur140.github.io/kp26-shrink/) |
-| [`android/`](android) | A thin Android wrapper around the same app. The newest app file is in release [v1.3.2](https://github.com/keyur140/kp26-shrink/releases/tag/v1.3.2). It is built and tried on virtual phones by the workflow `android` |
+| [`android/`](android) | A thin Android wrapper around the same app. The newest app file is in release [v1.4.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.4.0). It is built and tried on virtual phones by the workflow `android` |
 | [`kp26store.py`](kp26store.py) | An experiment: a store that cuts files into chunks, keeps each chunk once, and can rebuild one lost chunk per group |
 | [`benchmark.py`](benchmark.py), [`tools/`](tools) | The benchmark, and the checkers of this repository |
 
-The Python engine and the app are numbered separately: release v1.3.2 holds engine 0.5.6 and app 1.3.2, and the website has that app too. A release carries the number of the app.
+The Python engine and the app are numbered separately: release v1.4.0 holds engine 0.5.6 and app 1.4.0, and the website has that app too. A release carries the number of the app.
 
 ## Find your way
 
@@ -225,7 +225,7 @@ The Python engine and the app are numbered separately: release v1.3.2 holds engi
 - **Real photos and videos shrink far less than the made-up files.** In the tests so far they only got smaller with loss.
 - **A smaller version is not the original, and the original is not kept beside it.** That holds for `small` and `tiny` mode and for Smart and Max in the app. What a smaller version does not carry is listed in its container. Use `exact` when the file itself matters.
 - **The sound of a video is not measured.** In `small` and `tiny` mode it is encoded again with a lossy codec. Only its channels and its timing are checked.
-- **The Android app of v1.1.0 does not have the safety fixes.** Use the one of v1.3.2. The Android app does not update by itself.
+- **The Android app of v1.1.0 does not have the safety fixes.** Use the one of v1.4.0. The Android app does not update by itself.
 - **The Android app of v1.1.0 and v1.2.1 can lose the sound of a video that it makes smaller**, on Android 11 and newer. v1.3.2 repairs that. Play the videos that an older one made before you delete their originals ([known issues](ISSUES.md), A24).
 - **The app's update list is not signed.** It catches a damaged upload, not someone who controls the website.
 
@@ -237,9 +237,9 @@ Every part existed before: stores that keep each chunk once (restic, Borg), addr
 
 ## How to cite
 
-The code (release v1.3.2):
+The code (release v1.4.0):
 
-> PATEL, KEYUR SHAILESHKUMAR (2026). *KP26 Shrink: Verifiable Adaptive Storage and Reconstruction Engine* (Version 1.3.2) [Computer software]. KP26 Research Lab. Zenodo. https://doi.org/10.5281/zenodo.25616747
+> PATEL, KEYUR SHAILESHKUMAR (2026). *KP26 Shrink: Verifiable Adaptive Storage and Reconstruction Engine* (Version 1.4.0) [Computer software]. KP26 Research Lab. Zenodo. https://doi.org/10.5281/zenodo.25616747
 
 The registered plan:
 

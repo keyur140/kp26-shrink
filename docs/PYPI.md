@@ -19,6 +19,11 @@ It needs Python 3.10 or newer. It also uses the programs `zstd` and `xz`, and `f
 ```
 kp26shrink try    photo.jpg                 # every way of storing it, as a table. Nothing is kept
 kp26shrink pack   photo.jpg --mode exact    # the same file back, byte for byte
+# Optional, for JPEG files in Exact mode: pip install "kp26-shrink[jxl]"
+# adds a JPEG XL lossless repack candidate. It is kept only when the
+# original JPEG comes back byte for byte (metadata included); without
+# the extra, JPEG files use the plain compressors as before. The app
+# does not restore jxl-jpeg payloads yet; this tool does.
 kp26shrink pack   photo.jpg                 # a smaller version with measured quality
 kp26shrink info   photo.kp26                # the promise and all the evidence
 kp26shrink unpack photo.kp26 -o back.jpg    # check the seal, then give the file back
