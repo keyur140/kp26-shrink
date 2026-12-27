@@ -2,7 +2,7 @@
   "app": "KP26 Shrink OS",
   "licence": "AGPL-3.0-only",
   "app_version": "1.4.0",
-  "version": "1.4.0+1d56c7346c44",
+  "version": "1.4.0+39b363cdff42",
   "built": "2026-12-27",
   "notes": [
     "New: History and Trash pages. Everything you seal and restore is listed, deleted items can be brought back, and entries carry a keep-until date 30 days ahead.",
@@ -11,10 +11,10 @@
     "New since 1.2.0: open any .kp26 file and download the original inside it, whichever compressor packed it. \"Is this the original?\" compares a file with your library.",
     "Smart, Max and Advanced keep a smaller copy and not the original. Add a file in Exact mode when you want it back byte for byte."
   ],
-  "digest": "1d56c7346c4490b0583ed0c0f3ca83d22547612f087945652f5265d50fb92017",
+  "digest": "39b363cdff42d53e2155b8b7504f46e21ac974447910eafd2d1e26a0ecc7bf20",
   "files": {
     "index.html": "38731d6d3071927815d8b13078551a7c644add82577d363e6932b17f66534bd1",
-    "app.js": "4bfa06956d0e818d61e39b2fb3ec57a6be70fce0b10d07ec2fdcd7ce752dfb1d",
+    "app.js": "76a96a3c546247d7f0bf62652f8bbe7f4be5473e96be5212147fb6a453c8417d",
     "unpack.js": "fbd80cad7207628502e5fde8deefe49f12efee6467b174df037cb65367c60571",
     "brotli-words.js": "5bc06b29270c0760ba574d7fa7c309b76af6614f90438e4a0169230a5d093ab3",
     "app.css": "74be660272f39ff69e13550fb82fb066dcb97737440290720cb4528781dbfffc",

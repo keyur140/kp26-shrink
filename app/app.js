@@ -1665,7 +1665,8 @@ async function saveToPhone(blob,name){
   toast("Downloading "+name);return true;
 }
 let items=[],views=[],filter="all",query="",sortMode="new",selectMode=false,studioView="library";
-const TRASH_KEEP_MS=30*24*60*60*1000;  // removed items stay in Trash 30 daysconst selected=new Set();let cancelFlag=false;
+const TRASH_KEEP_MS=30*24*60*60*1000;  // removed items stay in Trash 30 days
+const selected=new Set();let cancelFlag=false;
 const ICONS={image:"🖼️",video:"🎬",audio:"🎵",file:"📄",bundle:"🗂️"};
 const KINDS=["all","image","video","audio","file"];
 function fmtBytes(n){if(n<1024)return n+" B";if(n<1048576)
