@@ -2,6 +2,8 @@
 
 <p align="center">
 <a href="https://keyur140.github.io/kp26-shrink/"><img src="https://img.shields.io/badge/live%20app-open-6a4ce2" alt="Open the live app"></a>
+<a href="https://pypi.org/project/kp26-shrink/"><img src="https://img.shields.io/pypi/v/kp26-shrink?label=PyPI%20kp26-shrink" alt="PyPI kp26-shrink"></a>
+<a href="https://huggingface.co/spaces/kp26-research-lab/kp26-shrink"><img src="https://img.shields.io/badge/Hugging%20Face-Space-ffcc4d" alt="Hugging Face Space"></a>
 <a href="https://doi.org/10.17605/OSF.IO/SBDA3"><img src="https://img.shields.io/badge/OSF-plan%20registered%20SBDA3-00b894" alt="Plan registered on OSF: SBDA3"></a>
 <a href="https://doi.org/10.5281/zenodo.25616747"><img src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25616747-1682d4" alt="DOI of all archived versions: 10.5281/zenodo.25616747"></a>
 <a href="https://github.com/keyur140/kp26-shrink/actions/workflows/tests.yml"><img src="https://github.com/keyur140/kp26-shrink/actions/workflows/tests.yml/badge.svg?branch=main" alt="tests"></a>
@@ -42,6 +44,7 @@ The shrinking itself is done by well-known tools such as zstd, Brotli, WebP, Opu
 | ✅ 24 Dec 2026 | Release [v1.1.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.1.0): the Python tools, the app, and an Android app file. Archived on Zenodo: [10.5281/zenodo.25616748](https://doi.org/10.5281/zenodo.25616748) |
 | ✅ 25 Dec 2026 | A check of the whole repository. Safety fixes, corrections, five of the open points fixed, and an app that opens every kind of `.kp26` with a file in it, as release [v1.2.1](https://github.com/keyur140/kp26-shrink/releases/tag/v1.2.1): app 1.2.1 with a new Android app file, engine 0.5.3 ([release notes](docs/RELEASE_v1.2.1.md), [what changed](CHANGELOG.md)) |
 | ✅ 26 Dec 2026 | Sounds that get smaller in the app too, smaller videos whose picture and sound stay together, the **Advanced** page for settings of your own, and the Python package [`kp26-shrink`](https://pypi.org/project/kp26-shrink/) ([what changed](CHANGELOG.md)). Release v1.3.2 holds all of it, with a new Android app. In v1.3.0 and v1.3.1 the Advanced page is broken and the Android app file is missing ([known issues](ISSUES.md), A20 to A25, E22 and P8) |
+| ✅ 27 Dec 2026 | Release [v1.4.0](https://github.com/keyur140/kp26-shrink/releases/tag/v1.4.0): JPEG photos can be repacked losslessly in Exact mode with the optional JPEG XL extra, kept only when the original JPEG comes back byte for byte, and the app gained Studio History and Trash pages and a clear **Restore original** button ([what changed](CHANGELOG.md)) |
 | ⏳ Next | Build benchmark v2 as it was registered, and run it once |
 | ⏳ Wanted | Someone outside the lab repeats a test ([how](https://github.com/keyur140/kp26-shrink/wiki/Check-it-yourself)) |
 
